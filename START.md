@@ -1,0 +1,9 @@
+# START — Agent entry point
+
+The human task prompt defines authorization. This file loads context; it does not authorize additional work.
+
+1. **Mandatory first read:** read [ENGINEERING.MD](ENGINEERING.MD) in full, from first to last line, before planning, editing or selecting tickets. No excerpts, summaries or delegation in place of this read. Then read [AGENTS.md](AGENTS.md).
+2. Inspect repository, branch, HEAD, status, upstream and existing work. Preserve unrelated changes. Read [documentation index](docs/01.INDEX.MD), owning specifications and relevant decisions.
+3. Read [.agents/skills-catalog.md](.agents/skills-catalog.md); select and read the actual relevant SKILL.md files in full and use their applicable procedures. Prefer a primary skill and only necessary complements. For ticket creation explicitly invoke [to-tickets](.agents/skills/09-engineering/to-tickets/SKILL.md). Read [ticket rules](tickets/TICKET-RULES.md) and [format](tickets/TICKET-FORMAT.md). Repository tracker configuration overrides the skill's generic tracker location and labels.
+4. Determine mode from the task: plan tickets, execute an approved ticket, or audit. If asked to plan, inspect existing tickets and code, propose slices and blocking edges, obtain approval (explicit approval in the prompt suffices), then write tickets. Do not implement during planning. If asked to execute, verify the ticket is eligible and scope authorized; state evidence before edits, implement, verify and prepare one focused PR as authorized.
+5. Before completion, read the applicable verification skill and follow ENGINEERING.MD. Report exact revision, changed paths, skills used, actual checks (PASS/FAIL/BLOCKED/NOT RUN), evidence, limitations and next eligible tickets. No automatic successor execution, merge, paid calls or deployment without authorization.
