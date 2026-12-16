@@ -36,7 +36,7 @@ When the same correction is given twice, convert it into a durable, enforceable 
 
 ## Repository execution
 
-Read [docs/01.INDEX.MD](docs/01.INDEX.MD), then the owning specification and relevant ticket in [docs/13.ROADMAP.MD](docs/13.ROADMAP.MD). Read ENGINEERING.MD when present. Respect the approved scope, SVG branding, security constraints and acceptance gates. Inspect current Git status and existing work before editing; never overwrite unrelated changes. Finish with evidence, changed files, unresolved risks and next action. Do not claim unimplemented features are complete.
+Start with [START.MD](START.MD), including the mandatory full read of [ENGINEERING.MD](ENGINEERING.MD) before planning or editing. Use the [ticket rules](tickets/TICKET-RULES.MD) for the root Markdown tracker and the [roadmap](docs/13.ROADMAP.MD) for approved scope and gates. Respect the approved scope, SVG branding, security constraints and acceptance gates. Inspect current Git status and existing work before editing; never overwrite unrelated changes. Finish with evidence, changed files, unresolved risks and next action. Do not claim unimplemented features are complete.
 
 ## Attribution
 
