@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { assessReleaseReadiness } from "@/services/release-readiness";
 import type { ReleaseResult } from "@/services/release-contract";
 
 export type GeneratedKit = Extract<ReleaseResult, { ok: true }>["kit"];
@@ -7,7 +8,12 @@ export type GeneratedKit = Extract<ReleaseResult, { ok: true }>["kit"];
 const strategies = ["cinematic", "emotional", "curiosity", "discovery", "minimalist"] as const;
 const strategy = z.enum(strategies);
 const revision = z.uuid();
-const titleDraft = z.string().max(500);
+// Storage guardrails, not publishing limits or Unicode character counts.
+export const editorialStorageLimits = {
+  title: 500, description: 12_000, hashtags: 2_000, tags: 2_000,
+} as const;
+
+const titleDraft = z.string().max(editorialStorageLimits.title);
 
 export const editorialDraft = z.strictObject({
   schemaVersion: z.literal(1),
@@ -15,21 +21,28 @@ export const editorialDraft = z.strictObject({
   approvedRevision: revision.nullable(),
   selectedTitle: strategy,
   titles: z.record(strategy, titleDraft),
-  description: z.string().max(12_000),
-  hashtags: z.string().max(2_000),
-  tags: z.string().max(2_000),
+  description: z.string().max(editorialStorageLimits.description),
+  hashtags: z.string().max(editorialStorageLimits.hashtags),
+  tags: z.string().max(editorialStorageLimits.tags),
 }).refine(draft => draft.approvedRevision === null || draft.approvedRevision === draft.revision);
 
 export type EditorialDraft = z.infer<typeof editorialDraft>;
 export type EditorialFields = Omit<EditorialDraft, "schemaVersion" | "revision" | "approvedRevision">;
 
-const plainText = z.string().refine(text => !/[<>\p{Cs}]/u.test(text));
 export const publicKit = z.strictObject({
-  title: plainText.pipe(z.string().trim().min(1).max(100).regex(/^[^\r\n]+$/u)),
-  description: plainText.pipe(z.string().trim().min(1).max(5000)),
-  hashtags: z.array(plainText.pipe(z.string().regex(/^#[^#\s]+$/u))).max(60),
-  tags: z.array(plainText.pipe(z.string().trim().min(1).max(100).regex(/^[^#\r\n]+$/u)))
-    .refine(tags => tags.map(tag => tag.includes(" ") ? '"' + tag + '"' : tag).join(",").length <= 500),
+  title: z.string().trim().max(editorialStorageLimits.title),
+  description: z.string().trim().max(editorialStorageLimits.description),
+  hashtags: z.array(z.string().max(editorialStorageLimits.hashtags)).max(editorialStorageLimits.hashtags),
+  tags: z.array(z.string().trim().max(editorialStorageLimits.tags)).max(editorialStorageLimits.tags),
+}).superRefine((kit, context) => {
+  for (const finding of assessReleaseReadiness(kit).findings) {
+    if (finding.severity !== "blocking") continue;
+    context.addIssue({
+      code: "custom",
+      path: finding.itemIndex === undefined ? [finding.field] : [finding.field, finding.itemIndex],
+      message: finding.message,
+    });
+  }
 });
 export type PublicKit = z.infer<typeof publicKit>;
 
@@ -44,13 +57,21 @@ export function initialEditorialDraft(kit: GeneratedKit): EditorialDraft {
   });
 }
 
-export function editorialProjection(draft: EditorialDraft) {
-  return publicKit.safeParse({
-    title: draft.titles[draft.selectedTitle],
-    description: draft.description.replace(/\r\n?/gu, "\n"),
+function selectedMetadata(draft: EditorialDraft): PublicKit {
+  return {
+    title: draft.titles[draft.selectedTitle].trim(),
+    description: draft.description.replace(/\r\n?/gu, "\n").trim(),
     hashtags: draft.hashtags.trim().split(/\s+/u).filter(Boolean),
     tags: draft.tags.split(/\r\n?|\n/u).map(tag => tag.trim()).filter(Boolean),
-  });
+  };
+}
+
+export function assessEditorialReadiness(draft: EditorialDraft) {
+  return assessReleaseReadiness(selectedMetadata(draft));
+}
+
+export function editorialProjection(draft: EditorialDraft) {
+  return publicKit.safeParse(selectedMetadata(draft));
 }
 
 export function approvedPublicKit(value: unknown, expectedRevision: string): PublicKit | null {

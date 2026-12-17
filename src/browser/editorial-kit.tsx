@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
-  getGuestEditorial, guestStorageMessage, saveGuestEditorial, type GuestEditorialScope,
+  getGuestEditorial, GuestProjectError, guestStorageMessage, saveGuestEditorial, type GuestEditorialScope,
 } from "@/browser/guest-project-store";
 import {
-  approvedPublicKit, editorialProjection, serializePublicKit,
+  approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits, serializePublicKit,
   type EditorialDraft, type EditorialFields, type GeneratedKit, type PublicKit,
 } from "@/services/editorial-kit";
 
 import { downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
+import { ReleasePassport } from "@/browser/release-passport";
+import type { LengthMeasurement, ReadinessField, ReadinessFinding } from "@/services/release-readiness";
 import type { ReleaseDownloadFormat } from "@/services/release-export";
 
 import styles from "./editorial-kit.module.css";
@@ -19,6 +21,41 @@ type CopyField = keyof PublicKit | "kit";
 const names: Record<CopyField, string> = {
   title: "title", description: "description", hashtags: "hashtags", tags: "YouTube tags", kit: "public kit",
 };
+
+const severityLabels = {
+  blocking: "Fix before approval", advisory: "Worth reviewing", unknown: "Not verified",
+} as const;
+
+function localCount(measurement: LengthMeasurement): string {
+  const { limit, utf16Units, codePoints, graphemeClusters } = measurement;
+  if (graphemeClusters === utf16Units) return `${utf16Units} locally counted; reference limit ${limit}.`;
+  if (graphemeClusters === null) return `${codePoints} code points, ${utf16Units} UTF-16 units; reference limit ${limit}.`;
+  return `${graphemeClusters}–${utf16Units} across local counts; reference limit ${limit}.`;
+}
+
+function Findings({ id, items }: { id: string; items: ReadinessFinding[] }) {
+  if (items.length === 0) return null;
+  const order = { blocking: 0, advisory: 1, unknown: 2 };
+  const ordered = [...items].sort((a, b) => order[a.severity] - order[b.severity]);
+
+  function listEntries(values: ReadinessFinding[]) {
+    return values.map((item, i) => (
+      <li key={i}><strong>{severityLabels[item.severity]}:</strong>{" "}
+        {item.itemIndex !== undefined && `Item ${item.itemIndex + 1}. `}{item.message}
+      </li>
+    ));
+  }
+
+  return (
+    <div className={styles.findings}>
+      <ul id={id} role="list">{listEntries(ordered.slice(0, 3))}</ul>
+      {items.length > 3 && <details>
+        <summary>Show {items.length - 3} more findings</summary>
+        <ul role="list">{listEntries(ordered.slice(3))}</ul>
+      </details>}
+    </div>
+  );
+}
 
 function textFor(kit: PublicKit, field: CopyField): string {
   switch (field) {
@@ -39,6 +76,8 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
   const [draft, setDraft] = useState<EditorialDraft | null>(null);
   const [savedRevision, setSavedRevision] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hadApproval, setHadApproval] = useState(false);
+  const [supersededRevision, setSupersededRevision] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [notice, setNotice] = useState("");
   const [manual, setManual] = useState<{ field: CopyField; text: string } | null>(null);
@@ -52,6 +91,8 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
         if (!active) return;
         setDraft(value);
         setSavedRevision(value.revision);
+        setHadApproval(approvedPublicKit(value, value.revision) !== null);
+        setSupersededRevision(null);
       },
       error => { if (active) setProblem(guestStorageMessage(error)); },
     );
@@ -64,11 +105,36 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
     manualInput.current?.select();
   }, [manual]);
 
-  if (!draft) return problem ? <p role="alert">{problem}</p> : <p role="status">Opening the editor…</p>;
+  const readiness = useMemo(() => draft ? assessEditorialReadiness(draft) : null, [draft]);
+  if (!draft || !readiness) return problem ? <p role="alert">{problem}</p> : <p role="status">Opening the editor…</p>;
 
   const current = draft;
   const dirty = current.revision !== savedRevision;
-  const isApproved = !dirty && approvedPublicKit(current, current.revision) !== null;
+  const stale = savedRevision !== null && supersededRevision === savedRevision;
+  const approvedKit = dirty || stale ? null : approvedPublicKit(current, current.revision);
+  const isApproved = approvedKit !== null;
+  const needsReview = !dirty && !stale && current.approvedRevision === current.revision && !isApproved;
+  const fields: Record<ReadinessField, string> = {
+    title: prefix + "-selected-title",
+    description: prefix + "-description",
+    hashtags: prefix + "-hashtags",
+    tags: prefix + "-tags",
+  };
+  const findings: Record<ReadinessField, ReadinessFinding[]> = { title: [], description: [], hashtags: [], tags: [] };
+  for (const item of readiness.findings) findings[item.field].push(item);
+  function describedBy(field: ReadinessField) {
+    const id = fields[field];
+    return id + "-hint" + (findings[field].length ? " " + id + "-findings" : "");
+  }
+  function fieldFindings(field: ReadinessField) {
+    return <Findings id={fields[field] + "-findings"} items={findings[field]} />;
+  }
+  function isInvalid(field: ReadinessField) {
+    return findings[field].some(item => item.severity === "blocking");
+  }
+  const blocking = readiness.findings.filter(item => item.severity === "blocking").length;
+  const advisory = readiness.findings.filter(item => item.severity === "advisory").length;
+  const unknown = readiness.findings.length - blocking - advisory;
 
   function change(patch: Partial<EditorialFields>) {
     if (working.current) return;
@@ -78,14 +144,20 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
     setManual(null);
   }
 
+  function markSavedRevisionChanged(error: unknown) {
+    if (error instanceof GuestProjectError && (error.issue === "stale" || error.issue === "missing")) {
+      setSupersededRevision(savedRevision);
+    }
+  }
+
   async function save(approve: boolean) {
-    if (working.current || savedRevision === null || (approve ? isApproved : !dirty)) return;
+    if (working.current || savedRevision === null || stale || (approve ? isApproved : !dirty)) return;
     if (approve) {
       const result = editorialProjection(current);
       if (!result.success) {
-        const issues = [...new Set(result.error.issues.map(issue => issue.path[0] as keyof PublicKit))];
-        const fields = issues.map(key => names[key] ?? "release text").join(", ");
-        setProblem("Check " + fields + " before approving. Keep the fields within their stated limits and remove angle brackets.");
+        const first = Object.values(findings).flat().find(item => item.severity === "blocking");
+        setProblem(first ? "Before approval: " + first.message : "Check the listed fields before approving.");
+        if (first) document.getElementById(fields[first.field])?.focus();
         return;
       }
     }
@@ -98,8 +170,10 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       const next = await saveGuestEditorial(project, kit.id, savedRevision, editable(current), approve);
       setDraft(next);
       setSavedRevision(next.revision);
+      if (approve) setHadApproval(true);
       setNotice(approve ? "Saved and approved this revision. Copy is now available." : "Saved edits to this browser.");
     } catch (error) {
+      markSavedRevisionChanged(error);
       setProblem(guestStorageMessage(error) + " Unsaved edits are still in the editor.");
     } finally {
       working.current = false;
@@ -118,6 +192,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       const persisted = await getGuestEditorial(project, kit.id);
       const approved = approvedPublicKit(persisted, current.revision);
       if (!approved) {
+        setSupersededRevision(savedRevision);
         setProblem("The saved revision changed. Reopen the project and approve it before copying.");
         return;
       }
@@ -134,6 +209,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
         setNotice("Clipboard access is unavailable. Copy the selected text manually.");
       }
     } catch (error) {
+      markSavedRevisionChanged(error);
       setProblem(guestStorageMessage(error));
     } finally {
       working.current = false;
@@ -152,6 +228,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       const persisted = await getGuestEditorial(project, kit.id);
       try {
         if (!downloadApprovedRelease(persisted, current.revision, format)) {
+          setSupersededRevision(savedRevision);
           setProblem("The saved revision changed. Reopen the project and approve it before downloading.");
           return;
         }
@@ -160,6 +237,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
         setProblem("This browser could not start the download. You can still copy the approved kit.");
       }
     } catch (error) {
+      markSavedRevisionChanged(error);
       setProblem(guestStorageMessage(error));
     } finally {
       working.current = false;
@@ -178,7 +256,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
           <p className={styles.eyebrow}>Editorial review</p>
           <h3 id={prefix + "-title"}>Make it yours.</h3>
         </div>
-        <p className={styles.badge}>{isApproved ? "Approved revision" : dirty ? "Unsaved edits" : "Draft revision"}</p>
+        <p className={styles.badge}>{isApproved ? "Approved revision" : stale ? "Saved revision changed" : dirty ? "Unsaved edits" : needsReview ? "Approval needs review" : "Draft revision"}</p>
       </header>
       <p>Choose a title angle and edit the public release text. Save edits before leaving this page.</p>
 
@@ -201,44 +279,58 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       </fieldset>
 
       <div className={styles.field}>
-        <div><label htmlFor={prefix + "-selected-title"}>Selected title</label>{copyButton("title")}</div>
-        <input id={prefix + "-selected-title"} value={current.titles[current.selectedTitle]}
-          maxLength={100} disabled={busy} aria-describedby={prefix + "-title-limit"}
+        <div><label htmlFor={fields.title}>Selected title</label>{copyButton("title")}</div>
+        <input id={fields.title} value={current.titles[current.selectedTitle]}
+          maxLength={editorialStorageLimits.title} disabled={busy} aria-invalid={isInvalid("title")} aria-describedby={describedBy("title")}
           onChange={event => change({ titles: { ...current.titles, [current.selectedTitle]: event.currentTarget.value } })} />
-        <small id={prefix + "-title-limit"}>Required. Up to 100 characters.</small>
+        <small id={fields.title + "-hint"}>Required, on one line. {localCount(readiness.lengths.title)}</small>
+        {fieldFindings("title")}
       </div>
       <div className={styles.field}>
-        <div><label htmlFor={prefix + "-description"}>Description</label>{copyButton("description")}</div>
-        <textarea id={prefix + "-description"} value={current.description}
-          maxLength={5000} rows={6} disabled={busy} aria-describedby={prefix + "-description-limit"}
+        <div><label htmlFor={fields.description}>Description</label>{copyButton("description")}</div>
+        <textarea id={fields.description} value={current.description}
+          maxLength={editorialStorageLimits.description} rows={6} disabled={busy} aria-invalid={isInvalid("description")} aria-describedby={describedBy("description")}
           onChange={event => change({ description: event.currentTarget.value })} />
-        <small id={prefix + "-description-limit"}>Required. Up to 5,000 characters.</small>
+        <small id={fields.description + "-hint"}>Required. {localCount(readiness.lengths.description)}</small>
+        {fieldFindings("description")}
       </div>
       <div className={styles.columns}>
         <div className={styles.field}>
-          <div><label htmlFor={prefix + "-hashtags"}>Hashtags</label>{copyButton("hashtags")}</div>
-          <textarea id={prefix + "-hashtags"} value={current.hashtags} maxLength={2000}
-            rows={4} disabled={busy} aria-describedby={prefix + "-hashtag-hint"}
+          <div><label htmlFor={fields.hashtags}>Hashtags</label>{copyButton("hashtags")}</div>
+          <textarea id={fields.hashtags} value={current.hashtags} maxLength={editorialStorageLimits.hashtags}
+            rows={4} disabled={busy} aria-invalid={isInvalid("hashtags")} aria-describedby={describedBy("hashtags")}
             onChange={event => change({ hashtags: event.currentTarget.value })} />
-          <small id={prefix + "-hashtag-hint"}>Up to 60. Start each with # and separate with spaces or new lines.</small>
+          <small id={fields.hashtags + "-hint"}>Use one # per entry, separated by spaces or new lines. {readiness.hashtags.separate} separate; {readiness.hashtags.inlineTotal} locally counted in the title and description.</small>
+          {fieldFindings("hashtags")}
         </div>
         <div className={styles.field}>
-          <div><label htmlFor={prefix + "-tags"}>YouTube tags</label>{copyButton("tags")}</div>
-          <textarea id={prefix + "-tags"} value={current.tags} maxLength={2000}
-            rows={4} disabled={busy} aria-describedby={prefix + "-tag-hint"}
+          <div><label htmlFor={fields.tags}>YouTube tags</label>{copyButton("tags")}</div>
+          <textarea id={fields.tags} value={current.tags} maxLength={editorialStorageLimits.tags}
+            rows={4} disabled={busy} aria-invalid={isInvalid("tags")} aria-describedby={describedBy("tags")}
             onChange={event => change({ tags: event.currentTarget.value })} />
-          <small id={prefix + "-tag-hint"}>One per line, without #. Up to 100 characters per tag and 500 total.</small>
+          <small id={fields.tags + "-hint"}>One per line, without #. {localCount(readiness.lengths.tags)}</small>
+          {fieldFindings("tags")}
         </div>
       </div>
 
-      <p>Approval saves this exact revision. Editing any field clears approval until you approve again.</p>
+      <section className={styles.readiness} aria-labelledby={prefix + "-readiness"}>
+        <h4 id={prefix + "-readiness"}>Release readiness</h4>
+        <p id={prefix + "-readiness-status"}>
+          {readiness.canApprove ? "No blocking local findings." : `Fix ${blocking} blocking ${blocking === 1 ? "finding" : "findings"} before approving.`}{advisory > 0 && ` ${advisory} to review.`}{unknown > 0 && ` ${unknown} not verified.`}
+        </p>
+        <p>These are local checks, not YouTube acceptance or a spoiler review. Approval saves only this revision; editing clears it.</p>
+      </section>
       <div className={styles.actions}>
-        <button type="button" disabled={busy || !dirty} onClick={() => void save(false)}>Save edits</button>
-        <button type="button" disabled={busy || isApproved} className={styles.approve}
-          onClick={() => void save(true)}>Approve revision</button>
-        {copyButton("kit")}
-        <ReleaseDownloads disabled={busy || !isApproved} onDownload={format => void download(format)} />
+        <button type="button" disabled={busy || stale || !dirty} onClick={() => void save(false)}>Save edits</button>
+        <button type="button" disabled={busy || stale || isApproved} className={styles.approve}
+          aria-describedby={prefix + "-readiness-status"} onClick={() => void save(true)}>Approve revision</button>
       </div>
+      <ReleasePassport kit={approvedKit} state={isApproved ? "approved" : stale ? "stale" : needsReview ? "blocked" : hadApproval ? "changed" : "draft"} actions={
+        <div className={styles.actions}>
+          {copyButton("kit")}
+          <ReleaseDownloads disabled={busy || !isApproved} onDownload={format => void download(format)} />
+        </div>
+      } />
       <p role="status" className={!notice ? "sr-only" : undefined}>{notice}</p>
       {problem && <p role="alert">{problem}</p>}
       {manual && (

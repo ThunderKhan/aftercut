@@ -1,8 +1,8 @@
 # AC-021 — Ground Deep analysis in supplied evidence
 
-- Status: OPEN
+- Status: BLOCKED
 - Priority: P1
-- Owner: Unassigned
+- Owner: Codex
 - Blocked by: [AC-019](AC-019-read-private-txt-and-srt-sources.md) (normalized text cues), [AC-020](AC-020-extract-an-artwork-palette-locally.md) (validated artwork)
 - Shared write scope: POST /api/context, Deep analysis and Evidence Lens
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T04, [03.PRD.MD](../docs/03.PRD.MD) R02, R04, R12, [05.UI-UX.MD](../docs/05.UI-UX.MD), [10.CONTRACTS.MD](../docs/10.CONTRACTS.MD), [11.AI-PIPELINE.MD](../docs/11.AI-PIPELINE.MD), [12.SECURITY.MD](../docs/12.SECURITY.MD)
@@ -27,12 +27,13 @@ Evidence plan: Source mapping and cache isolation tests, live capability result 
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: Codex · `ac/AC-021-evidence-tempo-port`
+- Base and tested revisions: Tempo main `282ca6f8dcc804147971af08d9c5607ee565e172` plus this source port; prior local-evidence implementation `62f3b4c6f1e5deed42aebf3f604a4a5d3978efe3`
+- PR and artifacts: [Tempo port branch](https://github.com/ThunderKhan/aftercut/tree/ac/AC-021-evidence-tempo-port) · [original evidence branch](https://github.com/ThunderKhan/aftercut/tree/62f3b4c6f1e5deed42aebf3f604a4a5d3978efe3) · [scoped evidence projection](../src/services/local-evidence.ts) · [local Evidence Lens](../src/browser/guest-evidence-lens.tsx)
+- PASS — `tsc --noEmit --incremental false` and `git diff --check` on the exact Tempo main source with this overlay. The evidence service is byte-identical to the original implementation; the UI is mounted within the existing private-input disclosure.
+- NOT RUN — Source-resolution fixtures, actual browser, consent/vision behavior, provider eligibility/probe, and full tests; deferred.
+- Limitations and outstanding blockers: No authorized supported-model call and no live evidence. The lens is a read-only, v1 browser inventory: exact data, parsed cues, measured palette, supplied protections, unvisited URLs and unknowns. It performs no model inference, provider downgrade or transfer, exposes no POST /api/context route, and does not satisfy Deep acceptance.
+- Review and acceptance: Blocked on supported-model and consented-vision evidence plus batch review; this branch does not alter any preview or main.
+- Handoff: The local resolver rejects unknown or ambiguously identified sources and mismatched owner/project/revision/capability tuple. Use the inventory as a provenance aid only. Do not release Deep dependents based on this branch.
 
 [Ticket rules](TICKET-RULES.md)

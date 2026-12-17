@@ -114,6 +114,32 @@ async function transact<T>(
   }
 }
 
+// Scope application reads and writes to the active local guest. This is not a
+// substitute for authenticated server authorization or same-origin isolation.
+function transactForGuest<T>(
+  stores: StoreName[], mode: IDBTransactionMode,
+  work: (ownerId: string | undefined, tx: IDBTransaction, read: Observe, finish: (value: T) => void) => void,
+): Promise<T> {
+  return transact<T>([...new Set<StoreName>([...stores, "meta"])], mode, (tx, read, finish) => {
+    read(tx.objectStore("meta").get(guestKey), (stored: unknown) => {
+      if (stored === undefined) {
+        work(undefined, tx, read, finish);
+        return;
+      }
+      const owner = guestProjectId.safeParse(stored);
+      if (!owner.success) throw new GuestProjectError("unreadable");
+      work(owner.data, tx, read, finish);
+    });
+  });
+}
+
+function isGuestRowOwnedBy(row: unknown, ownerId: string): boolean {
+  if (!row || typeof row !== "object" || !("owner" in row)) return false;
+  const { owner } = row;
+  return Boolean(owner && typeof owner === "object" && "scope" in owner && owner.scope === "guest" &&
+    "id" in owner && owner.id === ownerId);
+}
+
 function decodeProject(value: unknown): GuestProject {
   const parsed = guestProject.safeParse(value);
   if (!parsed.success) throw new GuestProjectError("unreadable");
@@ -121,9 +147,14 @@ function decodeProject(value: unknown): GuestProject {
 }
 
 export function listGuestProjects(): Promise<GuestProject[]> {
-  return transact(["projects"], "readonly", (tx, read, finish) => {
-    read(tx.objectStore("projects").getAll(), (rows) => finish(
-      rows.map(decodeProject).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)),
+  return transactForGuest<GuestProject[]>(["projects"], "readonly", (ownerId, tx, read, finish) => {
+    if (ownerId === undefined) {
+      finish([]);
+      return;
+    }
+    read(tx.objectStore("projects").getAll(), (rows: unknown[]) => finish(
+      rows.filter(row => isGuestRowOwnedBy(row, ownerId)).map(decodeProject)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)),
     ));
   });
 }
@@ -131,8 +162,14 @@ export function listGuestProjects(): Promise<GuestProject[]> {
 export function getGuestProject(id: string): Promise<GuestProject | null> {
   const parsed = guestProjectId.safeParse(id);
   if (!parsed.success) return Promise.resolve(null);
-  return transact(["projects"], "readonly", (tx, read, finish) => {
-    read(tx.objectStore("projects").get(parsed.data), (row) => finish(row === undefined ? null : decodeProject(row)));
+  return transactForGuest<GuestProject | null>(["projects"], "readonly", (ownerId, tx, read, finish) => {
+    if (ownerId === undefined) {
+      finish(null);
+      return;
+    }
+    read(tx.objectStore("projects").get(parsed.data), (row: unknown) => finish(
+      isGuestRowOwnedBy(row, ownerId) ? decodeProject(row) : null,
+    ));
   });
 }
 
@@ -165,10 +202,11 @@ function changeDraft<T>(
   id: string, expectedRevision: string, update: (store: IDBObjectStore, current: GuestProject, tx: IDBTransaction) => T,
   stores: StoreName[] = ["projects"],
 ): Promise<T> {
-  return transact(stores, "readwrite", (tx, read, finish) => {
+  return transactForGuest<T>(stores, "readwrite", (ownerId, tx, read, finish) => {
+    if (ownerId === undefined) throw new GuestProjectError("missing");
     const projects = tx.objectStore("projects");
     read(projects.get(id), (row) => {
-      if (row === undefined) throw new GuestProjectError("missing");
+      if (!isGuestRowOwnedBy(row, ownerId)) throw new GuestProjectError("missing");
       const current = decodeProject(row);
       if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
       finish(update(projects, current, tx));
@@ -277,14 +315,18 @@ export function deleteGuestProject(id: string, expectedRevision: string): Promis
 export type GuestEditorialScope = Pick<GuestProject, "id" | "owner" | "revision">;
 
 function currentEdition(row: unknown, project: GuestEditorialScope): boolean {
-  if (row === undefined) return false;
+  if (!isGuestRowOwnedBy(row, project.owner.id)) return false;
   const current = decodeProject(row);
   return current.id === project.id &&
     current.owner.id === project.owner.id && current.revision === project.revision;
 }
 
 export function getGuestQuickKit(project: GuestProject): Promise<QuickKit | null> {
-  return transact(["projects", "kits"], "readonly", (tx, read, finish) => {
+  return transactForGuest<QuickKit | null>(["projects", "kits"], "readonly", (ownerId, tx, read, finish) => {
+    if (ownerId !== project.owner.id) {
+      finish(null);
+      return;
+    }
     read(tx.objectStore("projects").get(project.id), (row) => {
       if (!currentEdition(row, project)) {
         finish(null);
@@ -308,7 +350,11 @@ export async function saveGuestQuickKit(project: GuestProject, result: QuickKit)
   const kit = readQuickFixture(result, { id: project.id, inputRevision: project.revision });
   if (!kit) return "unavailable";
   try {
-    return await transact<QuickSave>(["projects", "kits"], "readwrite", (tx, read, finish) => {
+    return await transactForGuest<QuickSave>(["projects", "kits"], "readwrite", (ownerId, tx, read, finish) => {
+      if (ownerId !== project.owner.id) {
+        finish("stale");
+        return;
+      }
       read(tx.objectStore("projects").get(project.id), (row) => {
         if (!currentEdition(row, project)) {
           finish("stale");
@@ -355,7 +401,8 @@ function accessEditorial<T>(
   mode: IDBTransactionMode,
   consume: (draft: EditorialDraft, save: (next: EditorialDraft) => void) => T,
 ): Promise<T> {
-  return transact<T>(["projects", "kits"], mode, (tx, read, finish) => {
+  return transactForGuest<T>(["projects", "kits"], mode, (ownerId, tx, read, finish) => {
+    if (ownerId !== project.owner.id) throw new GuestProjectError("stale");
     read(tx.objectStore("projects").get(project.id), row => {
       if (!currentEdition(row, project)) throw new GuestProjectError("stale");
       const kits = tx.objectStore("kits");

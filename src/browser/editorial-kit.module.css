@@ -122,3 +122,16 @@
   .cards,
   .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.readiness {
+  display: grid;
+  gap: .3rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+}
+.readiness h4 { font-size: 1.1rem; font-weight: 650; }
+.readiness p, .findings { font-size: .875rem; line-height: 1.5; }
+.field .findings { display: grid; gap: .35rem; }
+.findings ul { display: grid; gap: .25rem; }
+.findings summary { cursor: pointer; width: fit-content; }
+.findings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
