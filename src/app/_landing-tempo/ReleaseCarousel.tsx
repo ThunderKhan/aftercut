@@ -47,6 +47,8 @@ export function ReleaseCarousel() {
   const strip = useRef<HTMLUListElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const phase = useRef(0);
+  const pose = useRef(0);
+  const settleRaf = useRef(0);
   const current = useRef(0);
   const [selected, setSelected] = useState(0);
   const [reading, setReading] = useState(false);
@@ -74,10 +76,15 @@ export function ReleaseCarousel() {
       if (!list) return;
       const delta = previous === undefined ? 0 : Math.min(now - previous, 64);
       previous = now;
+      if (settleRaf.current) {
+        handle = requestAnimationFrame(advance);
+        return;
+      }
       phase.current = wrapIndex(phase.current + delta / 6800);
       // Drift slowly through a centered shot, then accelerate into the next.
       const turn = 2 * Math.PI;
       const position = phase.current - 0.52 * Math.sin(phase.current * turn) / turn;
+      pose.current = position;
       place(list, position);
       const nearest = wrapIndex(Math.round(position));
       if (nearest !== current.current) {
@@ -91,16 +98,51 @@ export function ReleaseCarousel() {
       cancelAnimationFrame(handle);
       window.removeEventListener("scroll", lift);
       window.removeEventListener("resize", lift);
-      list.style.removeProperty("--rise");
     };
   }, [running]);
 
+  useEffect(() => () => cancelAnimationFrame(settleRaf.current), []);
+
+  useEffect(() => {
+    if ((!paused && visible) || !settleRaf.current) return;
+    cancelAnimationFrame(settleRaf.current);
+    settleRaf.current = 0;
+    phase.current = pose.current = current.current;
+    if (strip.current) place(strip.current, pose.current);
+  }, [paused, visible]);
+
   function show(index: number) {
     const next = wrapIndex(index);
-    phase.current = next;
+    const from = pose.current;
+    // Use the same signed arc as the clicked card, including across the seam.
+    const distance = arcSlot(next, from).slot;
+    cancelAnimationFrame(settleRaf.current);
+    settleRaf.current = 0;
     current.current = next;
     setSelected(next);
-    if (strip.current) place(strip.current, next);
+    const list = strip.current;
+    if (!list || paused || Math.abs(distance) < .001) {
+      phase.current = pose.current = next;
+      if (list) place(list, next);
+      return;
+    }
+
+    let start: number | undefined;
+    function settle(now: number) {
+      if (!list) return;
+      start ??= now;
+      const progress = Math.min(1, (now - start) / 300);
+      const eased = 1 - (1 - progress) ** 3;
+      pose.current = from + distance * eased;
+      place(list, pose.current);
+      if (progress < 1) {
+        settleRaf.current = requestAnimationFrame(settle);
+      } else {
+        phase.current = pose.current = next;
+        settleRaf.current = 0;
+      }
+    }
+    settleRaf.current = requestAnimationFrame(settle);
   }
 
   return (
@@ -109,10 +151,11 @@ export function ReleaseCarousel() {
       onFocus={event => {
         if (event.target === event.currentTarget) {
           setReading(true);
-          show(current.current);
         }
       }}
-      onBlur={() => setReading(false)}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setReading(false);
+      }}
       onKeyDown={event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
