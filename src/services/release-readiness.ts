@@ -62,7 +62,7 @@ function unsafePublicText(value: string): boolean {
     const unit = character.charCodeAt(0);
     if (character === "<" || character === ">" ||
         (character.length === 1 && unit >= 0xd800 && unit <= 0xdfff) ||
-        (unit < 32 && unit !== 9 && unit !== 10) || unit === 127) return true;
+        (unit < 32 && unit !== 9 && unit !== 10) || (unit >= 0x7f && unit <= 0x9f)) return true;
   }
   return false;
 }
