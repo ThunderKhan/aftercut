@@ -33,8 +33,12 @@ substitute a guest template when a provider is unavailable. See the [local guest
 For the separate **account generation** path, read the [provider setup guide](docs/BYOK-OWNER-PREVIEW.MD) first.
 The local provider runner requires Linux or WSL, not native PowerShell. The regular
 dev server lets you edit a brief at `/studio/generate` but cannot send it. Only after
-setup, choose **Check account access**. Use the dedicated key field and a verified
-free account. A paid plan could charge you. This is not a verified live result.
+setup, choose **Check account access** and select one approved provider/model pair.
+Open **Studio → Settings** (`/settings`) for account key management. No provider key
+belongs in `.env`. [Account key storage](docs/evidence/credential-vault/README.md)
+is separate from model access and disabled until the operator provisions it.
+The [catalog](docs/evidence/providers/MULTI-PROVIDER-QUICK.MD) lists available source
+integrations, not promises of live access or free usage. A paid plan could charge you.
 
 ## Run locally
 

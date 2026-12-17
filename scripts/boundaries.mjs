@@ -53,7 +53,9 @@ const guestExamples = new Set([
 function isProviderEntry(path) {
   return path.startsWith("src/app/api/generate/") || path.startsWith("src/app/studio/generate/") ||
     path.startsWith("src/server/byok/") || path.startsWith("src/services/generation/byok-") ||
-    path === "src/server/inference.ts";
+    path.startsWith("src/app/api/credentials/") || path.startsWith("src/server/credentials/") ||
+    path.startsWith("src/server/providers/") || path.startsWith("src/services/providers/") ||
+    path === "src/services/generation/provider-catalog.ts" || path === "src/server/inference.ts";
 }
 
 for (const file of files) graph.set(file, inspect(file));

@@ -35,4 +35,11 @@ Evidence plan: Preference boundary tests and responsive two-session walkthrough.
 - Review and acceptance: Pending
 - Handoff: Verify the merged behavior before releasing dependents.
 
+### Account provider settings surface
+
+- Branch: `ac/AC-047-provider-settings`. Reachable from Studio without leaving an unsaved draft; listed models are not confirmation of runtime eligibility.
+- Scope: named-provider catalog and key management backed by account-scoped metadata, an enabled vault, a session-bound confirmation stamp and optimistic concurrency. No key is recovered or stored in browser persistence. Custom connectors and persistent account model defaults remain unavailable until their own authorization and data paths exist.
+- Design review: repository Impeccable (Operate, Harden and Craft floor), Unslop and Better Accessibility guided precise labels, responsive native controls and stable status announcements.
+- NOT RUN — runtime, browser accessibility and credential flow verification deferred by the owner. Before acceptance, verify account switching, stale replace/remove, blank or malformed key-state responses, successful add/replace/remove, keyboard/focus and phone layout. Defense-in-depth and vault activation are recorded separately.
+
 [Ticket rules](TICKET-RULES.md)

@@ -36,10 +36,12 @@ export const guides: readonly Guide[] = [
   {
     id: "providers", title: "Providers & BYOK",
     summary: "How guest templates differ from account generation.",
-    terms: ["api key", "model", "inference", "managed", "cost", "billing", "quota", "google", "supabase", "groq", "openai", "gpt-oss", "20b"],
+    terms: ["api key", "model", "inference", "managed", "cost", "billing", "quota", "google", "supabase", "groq", "openai", "grok", "xai", "gemini", "openrouter", "saved keys", "gpt-oss", "20b"],
     entries: [
       { title: "No live generation in Guest Studio", text: "The local sample does not send your topic, notes or artwork to a model, and it doesn’t incur model usage. An identity example shows naming only. It does not make that model available." },
-      { title: "Check your provider settings", text: "In Account generation, open the setup instructions if the runner is off. On a configured Linux or WSL preview, choose “Check account access” under Provider settings. You’ll need a verified sign-in. Review Groq’s cost and data terms, then use only the field labeled “Groq key for this request”. Never put a key in a project or notes." },
+      { title: "Manage keys in Settings", text: "Open Studio → Settings. On a configured installation, sign in to add, replace or remove a provider key. You don’t need an environment file. A fingerprint means the key was saved, not that the provider accepted it. Removing it here doesn’t revoke it at the provider." },
+      { title: "Choose a model", text: "In Account generation, check account access on an authorized Linux or WSL runner. Choose an enabled provider and model, then use the saved key or enter a one-request key. Refresh access after changing keys. Never put a key in notes or a draft." },
+      { title: "Review the allowance", text: "Check your free allowance and data terms before sending a public topic. One attempt per UTC day covers all providers, including failures. Grok from xAI is priced and disabled. It’s not Groq." },
       { title: "Keep your work", text: "Sign-in does not upload guest drafts. Account copy lives in this tab, so export what you want to keep before leaving or reloading. If generation is unavailable, you’ll see the reason instead of a template." },
     ],
     link: { href: "/studio/generate", label: "Open account generation settings" },
