@@ -39,10 +39,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 6.1em;
+  inline-size: 5.2em;
   block-size: 1.45em;
-  vertical-align: -.4em;
-  margin-inline: -.18em;
+  vertical-align: -.55em;
+  margin-inline: -.12em;
   overflow: visible;
   border-radius: 4px;
 }
