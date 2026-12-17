@@ -1,4 +1,5 @@
 @import "tailwindcss" source("..");
+@import "./studio-tokens.css";
 
 :root {
   --canvas: #f6f5f4;
@@ -9,16 +10,20 @@
 }
 
 body {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
   min-height: 100svh;
-  padding-inline: max(5vw, (100vw - 1240px) / 2);
   background: var(--canvas);
   color: var(--ink);
   font-family: "Inter Variable", Arial, sans-serif;
 }
 
-header, footer {
+.foundation-shell {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+  padding-inline: max(5vw, (100vw - 1240px) / 2);
+}
+
+.foundation-shell header, .foundation-shell footer {
   min-height: 84px;
   gap: 16px;
   color: var(--muted);
@@ -37,19 +42,19 @@ header, footer {
 
 .note { text-align: right; }
 
-main {
+.foundation-shell main {
   padding-block: clamp(48px, 10vh, 120px);
   align-self: center;
   text-align: center;
 }
 
-h1 {
+.foundation-shell h1 {
   font-size: clamp(2.125rem, 10.5vw, 4.5rem);
   line-height: 1;
   letter-spacing: -.06em;
 }
 
-h1 span { color: var(--action); }
+.foundation-shell h1 span { color: var(--action); }
 
 .intro {
   max-width: 44ch;
@@ -83,9 +88,9 @@ h1 span { color: var(--action); }
 .kit summary:hover { background: #eb5809; }
 .kit[open] svg { rotate: 45deg; }
 .kit p { margin-top: 20px; color: var(--secondary); }
-footer { border-top: 1px solid #dbd9d3; }
-footer a { color: var(--ink); padding-block: 14px; text-align: right; }
-footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.foundation-shell footer { border-top: 1px solid #dbd9d3; }
+.foundation-shell footer a { color: var(--ink); padding-block: 14px; text-align: right; }
+.foundation-shell footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
 
 @media (prefers-reduced-motion: no-preference) {

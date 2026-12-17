@@ -1,0 +1,22 @@
+:root {
+  --studio-paper: #fff;
+  --studio-rule: #dbd9d3;
+  --studio-field-border: #83563c;
+  --studio-action-hover: #eb5809;
+  --studio-link: #a33300;
+  --studio-focus: #a33300;
+  --studio-workspace: #232120;
+  --studio-workspace-rule: #524841;
+  --studio-on-workspace: #f6f5f4;
+  --studio-on-workspace-muted: #cbc2b9;
+  --studio-on-workspace-action: #ffac78;
+  --studio-display: 2.5rem;
+}
+
+@media (min-width: 48rem) {
+  :root { --studio-display: 3.75rem; }
+}
+
+@media (min-width: 64rem) {
+  :root { --studio-display: 4.5rem; }
+}
