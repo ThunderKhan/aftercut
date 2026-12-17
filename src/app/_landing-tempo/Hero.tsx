@@ -38,7 +38,7 @@ export function Hero() {
           setPlatformHint(mode => mode === "temporary" ? "closed" : mode);
         }
       }}>
-        Give Aftercut a song or film topic. Connect your AI provider for five{" "}
+        Finished the song or film but staring at a blank title field? Give Aftercut a short brief and connect your AI provider for five{" "}
         <button type="button" className="platform-term" ref={platformTrigger}
           aria-expanded={platformOpen} aria-controls="tempo-platform-explanation" aria-describedby="tempo-platform-explanation"
           onFocus={event => { if (!touchFocus.current && event.currentTarget.matches(":focus-visible")) revealPlatformHint(); }}
@@ -55,7 +55,7 @@ export function Hero() {
           <Image src="/landing-tempo/youtube-logo.svg" alt="YouTube" width={818} height={275}
             loading="eager" unoptimized draggable={false} />
           <span className="platform-label">YouTube</span>
-        </button>{" "}title ideas, a description and a hashtag.
+        </button>{" "}title options, a description, and a hashtag. Edit the copy before you post.
         <span className="platform-explanation" id="tempo-platform-explanation" role="tooltip" hidden={!platformOpen}>
           Aftercut prepares the words. You upload the video and publish it yourself.
         </span>
