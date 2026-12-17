@@ -10,7 +10,7 @@ import { providerCatalog, type ProviderId } from "@/services/generation/provider
 import { changeKey, readKeyStatus, type KeyChange, type MutationResult, type VaultStatus } from "./key-status";
 import styles from "./settings.module.css";
 
-type Feedback = { kind: "status" | "error"; text: string };
+type Feedback = { kind: "status" | "error" | "field"; text: string };
 
 const actionMessages: Record<MutationResult, Feedback> = {
   saved: { kind: "status", text: "Key saved. It hasn’t been checked with the provider." },
@@ -41,6 +41,7 @@ export function ProviderSettings() {
   const existing = account?.credentials.find(row => row.provider === selectedId);
   const canSave = Boolean(accountStamp) && parsedId.success && (account?.availableProviders.includes(parsedId.data) ?? false);
   const busy = pending !== null;
+  const fieldError = feedback?.kind === "field" ? feedback.text : null;
 
   useEffect(() => {
     const request = new AbortController();
@@ -99,14 +100,14 @@ export function ProviderSettings() {
     if (!canSave || !parsedId.success || !account || write.current || confirmRemove) return;
     const field = password.current;
     if (!field || !field.value.trim()) {
-      setFeedback({ kind: "error", text: "Enter your provider API key." });
-      field?.focus();
+      setFeedback({ kind: "field", text: "Enter your provider API key." });
+      requestAnimationFrame(() => password.current?.focus());
       return;
     }
     const key = field.value;
     if (!/^[!-~]{16,512}$/.test(key)) {
-      setFeedback({ kind: "error", text: "Enter the full API key without spaces." });
-      field.focus();
+      setFeedback({ kind: "field", text: "Enter the full API key without spaces." });
+      requestAnimationFrame(() => password.current?.focus());
       return;
     }
     field.value = "";
@@ -189,7 +190,7 @@ export function ProviderSettings() {
                 <p className={styles.muted}>Custom providers require an approved connector. This installation doesn’t accept custom endpoints, models or icon uploads.</p>
               )}
               {canSave && (
-                <form method="post" autoComplete="off" className={styles.keyForm} onSubmit={submitKey}>
+                <form method="post" noValidate autoComplete="off" className={styles.keyForm} onSubmit={submitKey}>
                   <div className={styles.field}>
                     <label htmlFor="provider-api-key">{existing ? "New API key" : "API key"}</label>
                     <input
@@ -203,18 +204,22 @@ export function ProviderSettings() {
                       autoCorrect="off"
                       maxLength={512}
                       disabled={busy || confirmRemove}
-                      aria-describedby="key-help"
+                      aria-invalid={fieldError ? true : undefined}
+                      aria-describedby={fieldError ? "key-help key-error" : "key-help"}
+                      onChange={() => { if (fieldError) setFeedback(null); }}
                       required
                     />
                     <p id="key-help">
                       {existing ? "This will replace the key saved for this provider." : "Paste a key you own for this provider."}{" "}
-                      The provider may charge for requests you choose to run.
+                      A key is required to save. The provider may charge for requests you choose to run.
                     </p>
+                    {fieldError && <p id="key-error" className={styles.error}>{fieldError}</p>}
                   </div>
                   <div className={styles.actions}>
-                    <button className="studio-primary" type="submit" disabled={busy || confirmRemove}>
-                      {pending === "save" ? "Saving…" : existing ? "Replace key" : "Save key"}
+                    <button className="studio-primary" type="submit" disabled={confirmRemove} aria-disabled={busy || undefined}>
+                      {existing ? "Replace key" : "Save key"}
                     </button>
+                    {pending === "save" && <span className={styles.muted}>Saving…</span>}
                     {existing && !confirmRemove && (
                       <button
                         className="guest-quiet"
@@ -252,8 +257,12 @@ export function ProviderSettings() {
                   </div>
                 </div>
               )}
-              {feedback && <p className={feedback.kind === "error" ? styles.error : styles.muted}
-                role={feedback.kind === "error" ? "alert" : "status"}>{feedback.text}</p>}
+              <p className={feedback?.kind === "error" ? styles.error : "sr-only"} role="alert">
+                {feedback?.kind === "error" ? feedback.text : ""}
+              </p>
+              <p className={feedback?.kind === "status" ? styles.muted : "sr-only"} role="status">
+                {feedback?.kind === "status" ? feedback.text : ""}
+              </p>
               <section className={styles.models} aria-labelledby="provider-models">
                 <h4 id="provider-models">Model catalog</h4>
                 {selected.models.length === 0 ? <p>No models are listed for this provider.</p> : (
