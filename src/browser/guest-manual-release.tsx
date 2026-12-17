@@ -65,6 +65,8 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   const previous = base?.previous;
   const dirty = fields.some(field => draft[field] !== currentFields[field]);
   const earlier = Boolean(base && base.inputRevision !== project.revision);
+  const previousIsDifferent = previous?.inputRevision === project.revision &&
+    fields.some(field => previous.fields[field] !== currentFields[field]);
   const readiness = useMemo(() => assessManualReadiness(draft), [draft]);
   const invalidFields = fields.filter(field =>
     readiness.findings.some(finding => finding.field === field && finding.severity === "blocking"));
@@ -168,6 +170,27 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
       accept(saved);
       setNotice(approve ? "Approved this saved revision for copy and download." : "Saved your copy to this browser.");
     }, approve ? "Saving and approving this revision…" : "Saving your draft…");
+  }
+
+  function usePreviousWords() {
+    if (!base || !previous || !previousIsDifferent || running.current || dirty || earlier ||
+        needsLatest || needsReopen || comparison) return;
+    const expected = manualCopyStamp(base);
+    void operate(async () => {
+      const current = await readGuestManualCopy(project);
+      if (!current?.previous) throw new GuestProjectError("stale");
+      const actual = manualCopyStamp(current);
+      const snapshot = current.previous;
+      if (actual.inputRevision !== expected.inputRevision || actual.revision !== expected.revision ||
+          actual.approvedRevision !== expected.approvedRevision || snapshot.inputRevision !== project.revision ||
+          fields.some(field => snapshot.fields[field] !== previous.fields[field])) {
+        throw new GuestProjectError("stale");
+      }
+      setDraft({ ...snapshot.fields });
+      setRequiresFreshApproval(true);
+      setApprovalAttempted(false);
+      setNotice("Previous words are in the editor. Nothing has been saved.");
+    });
   }
 
   function carryForward() {
@@ -392,6 +415,10 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
               </div>;
             })}
           </dl>
+          {!earlier && previousIsDifferent && (
+            <button type="button" className="guest-quiet" disabled={busy || dirty || needsReopen}
+              onClick={usePreviousWords}>Use previous words in editor</button>
+          )}
         </details>
       )}
       <ReleaseLens key={[project.id, project.revision, project.artwork?.id, earlier, needsLatest].join(":")}
