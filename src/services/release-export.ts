@@ -58,11 +58,39 @@ function documentText(kit: PublicKit, format: "txt" | "markdown"): string {
   ].filter(Boolean).join("\n\n").trimEnd() + "\n";
 }
 
+const maxFilenameStemBytes = 64;
+const filenameEncoder = new TextEncoder();
+const filenameSegmenter = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+  : null;
+
+function boundedFilenameStem(stem: string): string {
+  if (/^[a-z0-9-]*$/u.test(stem)) return stem.slice(0, maxFilenameStemBytes).replace(/-+$/u, "");
+  if (filenameEncoder.encode(stem).byteLength <= maxFilenameStemBytes) return stem;
+
+  let result = "";
+  let size = 0;
+  // Without grapheme segmentation, keep only complete words. Never split a
+  // combining sequence or surrogate to fit a filesystem length limit.
+  const chunks = filenameSegmenter
+    ? Array.from(filenameSegmenter.segment(stem), ({ segment }) => segment)
+    : stem.match(/-?[^-]+/gu) ?? [];
+  for (const chunk of chunks) {
+    size += filenameEncoder.encode(chunk).byteLength;
+    if (size > maxFilenameStemBytes) break;
+    result += chunk;
+  }
+  return result.replace(/-+$/u, "");
+}
+
 function releaseFilename(title: string, extension: "txt" | "md" | "json"): string {
-  const slug = title.normalize("NFKD").toLowerCase().replace(/\p{M}+/gu, "")
-    .replace(/[^a-z0-9]+/gu, "-").replace(/^-+|-+$/gu, "")
-    .slice(0, 64).replace(/-+$/u, "");
-  return "aftercut-" + (slug || "release") + "." + extension;
+  // Keep letters, numbers and their combining marks (e.g. Hindi vowel signs).
+  // Separators, dots, controls and bidi formatting cannot become path bytes.
+  const normalized = title.normalize("NFKC").toLowerCase().normalize("NFC");
+  const words = normalized.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) ?? [];
+  const stem = boundedFilenameStem(words.join("-"));
+  // The fixed prefix also keeps names away from Windows device basenames.
+  return "aftercut-" + (stem || "release") + "." + extension;
 }
 
 /**

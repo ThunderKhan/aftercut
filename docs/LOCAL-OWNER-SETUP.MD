@@ -5,6 +5,7 @@ The normal dev server still opens Guest Studio with offline examples and no
 account, API key, or provider call. The account paths below are off by default.
 This guide does not mean the cloud schema was applied, sign-in worked, or any
 provider was qualified.
+For expected behavior after setup, see the [owner-run local acceptance checklist](LOCAL-ACCEPTANCE.MD).
 
 **Using someone else’s configured Studio?** Go to **Studio → Settings**
 (`/settings`) to add, replace, or remove your own provider key if storage is enabled.

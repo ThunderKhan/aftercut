@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from "rea
 import Link from "next/link";
 
 import {
-  deleteGuestProject, guestStorageMessage, listGuestProjects, renameGuestProject, type RenameReview,
+  deleteGuestProject, GuestProjectError, guestStorageMessage, listGuestProjects, renameGuestProject,
+  reviewGuestProjectDeletion, type GuestDeleteReview, type RenameReview,
 } from "@/browser/guest-project-store";
 import { guestFormatLabel, guestTopic, type GuestProject } from "@/services/guest-project";
 
@@ -13,6 +14,37 @@ type Outcome =
   | { kind: "error"; message: string }
   | { kind: "loaded"; projects: GuestProject[] };
 type Selection = { kind: "rename" | "delete"; project: GuestProject };
+type DeleteReviewState =
+  | { kind: "loading" }
+  | { kind: "ready"; review: GuestDeleteReview }
+  | { kind: "unavailable"; message: string; mayRetry: boolean };
+
+function deletionReviewFailure(error: unknown): DeleteReviewState {
+  if (error instanceof GuestProjectError && (error.issue === "stale" || error.issue === "missing")) {
+    return {
+      kind: "unavailable", mayRetry: false,
+      message: "This draft changed or is no longer available. Nothing was deleted. Cancel and refresh your project list.",
+    };
+  }
+  if (error instanceof GuestProjectError && error.issue === "unreadable") {
+    return {
+      kind: "unavailable", mayRetry: true,
+      message: "Browser storage couldn’t read what belongs to this draft. Nothing was deleted.",
+    };
+  }
+  return { kind: "unavailable", mayRetry: true, message: guestStorageMessage(error) };
+}
+
+function describeDeletion({ kit, hasContext, attachedTextCount, hasArtwork }: GuestDeleteReview) {
+  const items: string[] = [];
+  if (kit === "sample") items.push("saved sample kit and edits");
+  if (kit === "approved") items.push("previously approved sample kit and edits");
+  if (kit === "earlier") items.push("earlier saved sample kit and edits");
+  if (hasContext) items.push("release context");
+  if (attachedTextCount) items.push(attachedTextCount + (attachedTextCount === 1 ? " saved text source" : " saved text sources"));
+  if (hasArtwork) items.push("saved artwork or palette");
+  return items.length ? "This also removes: " + items.join("; ") + "." : "There are no saved kits or attachments to remove.";
+}
 
 function EditProjectDialog({
   selection, fallbackFocus, onClose, onSave,
@@ -29,6 +61,8 @@ function EditProjectDialog({
   const [pending, setPending] = useState(false);
   const [name, setName] = useState(selection.project.topic);
   const [review, setReview] = useState<RenameReview | null>(null);
+  const [deletion, setDeletion] = useState<DeleteReviewState>({ kind: "loading" });
+  const [deletionAttempt, setDeletionAttempt] = useState(0);
   const [error, setError] = useState<{ message: string; input: boolean } | null>(null);
   const renaming = selection.kind === "rename";
   const unchanged = renaming && name.trim() === selection.project.topic;
@@ -48,12 +82,28 @@ function EditProjectDialog({
   }, [renaming, fallbackFocus]);
 
   useEffect(() => {
-    if (review) cancel.current?.focus();
-  }, [review]);
+    if (review || (!renaming && deletion.kind === "unavailable")) cancel.current?.focus();
+  }, [review, renaming, deletion.kind]);
+
+  useEffect(() => {
+    if (renaming) return;
+    let active = true;
+    reviewGuestProjectDeletion(selection.project).then(
+      result => { if (active) setDeletion({ kind: "ready", review: result }); },
+      error => { if (active) setDeletion(deletionReviewFailure(error)); },
+    );
+    return () => { active = false; };
+  }, [deletionAttempt, renaming, selection.project]);
+
+  function retryDeletionReview() {
+    setDeletion({ kind: "loading" });
+    setDeletionAttempt(attempt => attempt + 1);
+    cancel.current?.focus();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || unchanged) return;
+    if (busy.current || unchanged || (!renaming && deletion.kind !== "ready")) return;
     const next = guestTopic.safeParse(name);
     if (renaming && !next.success) {
       setError({ input: true, message: next.error.issues[0]?.message ?? "Enter a project name." });
@@ -64,7 +114,6 @@ function EditProjectDialog({
     setPending(true);
     setError(null);
     try {
-      const { id, revision } = selection.project;
       if (renaming) {
         const result = await renameGuestProject(selection.project, name, review);
         if (result.state === "review") {
@@ -72,13 +121,23 @@ function EditProjectDialog({
           return;
         }
         onSave(result.project);
-      } else {
-        await deleteGuestProject(id, revision);
+      } else if (deletion.kind === "ready") {
+        await deleteGuestProject(selection.project, deletion.review);
         onSave(null);
       }
     } catch (cause) {
-      setReview(null);
-      setError({ input: false, message: guestStorageMessage(cause) });
+      if (renaming) {
+        setReview(null);
+        setError({ input: false, message: guestStorageMessage(cause) });
+      } else {
+        const failure = deletionReviewFailure(cause);
+        // If just the kit changed, a fresh review can recover without leaving
+        // this dialog. If the draft changed too, the read asks for a refresh.
+        setDeletion(cause instanceof GuestProjectError && cause.issue === "stale" ? {
+          kind: "unavailable", mayRetry: true,
+          message: "The saved contents changed since you reviewed them. Nothing was deleted.",
+        } : failure);
+      }
     } finally {
       busy.current = false;
       setPending(false);
@@ -124,7 +183,15 @@ function EditProjectDialog({
             </p>
           </div>
         ) : (
-          <p id="guest-delete-help"><strong>{selection.project.topic}</strong> will be removed from this browser. This can’t be undone.</p>
+          <div id="guest-delete-help">
+            <p><strong>{selection.project.topic}</strong> will be removed from this browser. This can’t be undone.</p>
+            <p role="status" className={deletion.kind === "unavailable" ? "sr-only" : undefined}>
+              {deletion.kind === "loading" ? "Checking what will be removed…" :
+                deletion.kind === "ready" ? describeDeletion(deletion.review) : ""}
+            </p>
+            {deletion.kind === "unavailable" && <p role="alert" className="guest-error">{deletion.message}</p>}
+            <p>Account copies and downloaded files won’t be deleted.</p>
+          </div>
         )}
         {error && <p id="guest-dialog-error" className="guest-error" role="alert">{error.message}</p>}
         <div className="guest-actions">
@@ -143,8 +210,12 @@ function EditProjectDialog({
           >
             Cancel
           </button>
+          {!renaming && deletion.kind === "unavailable" && deletion.mayRetry && (
+            <button type="button" className="guest-quiet" onClick={retryDeletionReview}>Review again</button>
+          )}
           {!review && (
-            <button type="submit" className={renaming ? "studio-primary" : "guest-danger"} disabled={pending || unchanged}>
+            <button type="submit" className={renaming ? "studio-primary" : "guest-danger"}
+              disabled={pending || unchanged || (!renaming && deletion.kind !== "ready")}>
               {pending ? savingLabel : actionLabel}
             </button>
           )}
@@ -164,13 +235,20 @@ export function GuestProjectList() {
   useEffect(() => {
     let current = true;
     listGuestProjects().then(
-      (projects) => { if (current) setOutcome({ kind: "loaded", projects }); },
+      (projects) => {
+        if (!current) return;
+        setOutcome({ kind: "loaded", projects });
+        if (attempt > 0) setNotice(projects.length === 0 ? "No local drafts found." : "Project list refreshed.");
+      },
       (error: unknown) => { if (current) setOutcome({ kind: "error", message: guestStorageMessage(error) }); },
     );
     return () => { current = false; };
   }, [attempt]);
 
   function refresh() {
+    // Refresh and Retry both leave the DOM while loading. Move focus to the
+    // stable list heading now, not after the person may have moved elsewhere.
+    listHeading.current?.focus();
     setNotice("");
     setOutcome({ kind: "loading" });
     setAttempt((value) => value + 1);
@@ -191,13 +269,14 @@ export function GuestProjectList() {
   }
 
   return (
-    <section className="guest-shelf" aria-labelledby="guest-list-title" aria-busy={outcome.kind === "loading"}>
+    <section className="guest-shelf" aria-labelledby="guest-list-title">
       <div className="guest-shelf-header">
         <h2 id="guest-list-title" ref={listHeading} tabIndex={-1}>Your projects</h2>
         {outcome.kind === "loaded" && outcome.projects.length > 0 &&
           <button className="guest-quiet" type="button" onClick={refresh}>Refresh list</button>}
       </div>
-      <p className="guest-message" role="status">{notice || (outcome.kind === "loading" ? "Opening browser storage…" : "")}</p>
+      <p className="guest-message" role="status">{notice || (outcome.kind === "loading"
+        ? (attempt > 0 ? "Refreshing projects…" : "Opening browser storage…") : "")}</p>
       {outcome.kind === "error" && (
         <div className="guest-feedback">
           <p className="guest-error" role="alert">{outcome.message}</p>

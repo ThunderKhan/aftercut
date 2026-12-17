@@ -362,14 +362,6 @@ export async function renameGuestProject(
   });
 }
 
-export function deleteGuestProject(id: string, expectedRevision: string): Promise<void> {
-  return changeDraft(id, expectedRevision, (store, _current, tx) => {
-    tx.objectStore("kits").delete(id);
-    tx.objectStore("artwork").delete(id);
-    store.delete(id);
-  }, ["projects", "kits", "artwork"]);
-}
-
 export type GuestEditorialScope = Pick<GuestProject, "id" | "owner" | "revision">;
 
 function currentEdition(row: unknown, project: GuestEditorialScope): boolean {
@@ -405,6 +397,67 @@ function storedSample(row: unknown, scope: GuestEditorialScope) {
   const editorial = rawEdits === undefined ? initialEditorialDraft(kit.kit) : editorialDraft.safeParse(rawEdits).data;
   if (!editorial) throw new GuestProjectError("unreadable");
   return { kit, editorial };
+}
+
+export type GuestDeleteReview = Readonly<{
+  stamp: string;
+  kit: "none" | "sample" | "approved" | "earlier";
+  hasContext: boolean;
+  attachedTextCount: number;
+  hasArtwork: boolean;
+}>;
+
+// Confirm the existing draft, kit and artwork rows together. A kit edit can
+// change what will be deleted without changing the project input revision.
+function withGuestDeleteReview<T>(
+  project: GuestEditorialScope,
+  mode: IDBTransactionMode,
+  consume: (review: GuestDeleteReview, tx: IDBTransaction) => T,
+): Promise<T> {
+  return transactForGuest<T>(["projects", "kits", "artwork"], mode, (ownerId, tx, read, finish) => {
+    if (ownerId !== project.owner.id) throw new GuestProjectError("missing");
+    read(tx.objectStore("projects").get(project.id), (rawProject: unknown) => {
+      if (!isGuestRowOwnedBy(rawProject, ownerId)) throw new GuestProjectError("missing");
+      const current = decodeProject(rawProject);
+      if (current.id !== project.id || current.revision !== project.revision) throw new GuestProjectError("stale");
+      read(tx.objectStore("kits").get(current.id), (rawKit: unknown) => {
+        const stored = storedSample(rawKit, current);
+        read(tx.objectStore("artwork").get(current.id), (rawArtwork: unknown) => {
+          if (rawArtwork !== undefined && (!rawArtwork || typeof rawArtwork !== "object" ||
+              !("projectId" in rawArtwork) || rawArtwork.projectId !== current.id ||
+              !("ownerId" in rawArtwork) || rawArtwork.ownerId !== ownerId ||
+              !("artworkId" in rawArtwork) || current.artwork?.retention !== "keep-resized" ||
+              rawArtwork.artworkId !== current.artwork.id)) throw new GuestProjectError("unreadable");
+          const stamp = JSON.stringify([
+            ownerId, current.id, current.revision,
+            stored ? [previousStamp(stored), stored.editorial.approvedRevision] : null,
+            rawArtwork === undefined ? null : current.artwork?.id,
+          ]);
+          finish(consume({
+            stamp,
+            kit: !stored ? "none" : stored.kit.kit.inputRevision !== current.revision ? "earlier" :
+              stored.editorial.approvedRevision !== null ? "approved" : "sample",
+            hasContext: current.releaseContext !== undefined,
+            attachedTextCount: current.textSources?.length ?? 0,
+            hasArtwork: current.artwork !== undefined,
+          }, tx));
+        });
+      });
+    });
+  });
+}
+
+export function reviewGuestProjectDeletion(project: GuestEditorialScope): Promise<GuestDeleteReview> {
+  return withGuestDeleteReview(project, "readonly", review => review);
+}
+
+export function deleteGuestProject(project: GuestEditorialScope, reviewed: GuestDeleteReview): Promise<void> {
+  return withGuestDeleteReview(project, "readwrite", (current, tx) => {
+    if (current.stamp !== reviewed.stamp) throw new GuestProjectError("stale");
+    tx.objectStore("kits").delete(project.id);
+    tx.objectStore("artwork").delete(project.id);
+    tx.objectStore("projects").delete(project.id);
+  });
 }
 
 // Guest-only preservation of saved public copy. Leave the new template's

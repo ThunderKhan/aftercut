@@ -35,4 +35,11 @@ Evidence plan: Rule fixture matrix, focus trace and approval tests. Link redacte
 - Review and acceptance: Pending
 - Handoff: Verify the merged behavior before releasing dependents.
 
+### Local one-line and duplicate checks
+
+- [Release-readiness projection](../src/services/release-readiness.ts), based on `87fd6d45e28ebb7ea983f0d63b83ac7e28987f42`: diagnose an embedded next-line, line separator or paragraph separator in the selected title or one video tag. These are Aftercut’s existing one-line rules, informed by [Unicode §5.8](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-5/), not a new YouTube character limit. The separate hashtag field also rejects an embedded next-line character as invalid whitespace. Descriptions remain multiline.
+- Flag exactly repeated entries in the separate hashtag field for manual review. Keep the entries and count them as entered; no case folding, normalization, deduplication or claim that YouTube rejects repeats. No input, approval stamp, or persisted revision is rewritten. If previous copy includes a newly detected break, copy and export are withheld until that copy is corrected and reapproved; the original draft remains editable.
+- PASS — Static TypeScript, scoped ESLint, import boundaries, ticket graph, secret scan and staged whitespace checks only.
+- NOT RUN — automated/runtime, browser, and platform checks are deferred by the owner. Before acceptance, paste each separator between two words in a title and a video tag; verify field-specific blocking with the same draft retained, correct then reapprove. Verify an embedded next-line break is not accepted within a hashtag. Compare a multiline description and repeated hashtags, which should still be approvable when other checks pass. Actual spoiler and unsupported-claim review remains separate and unverified; AC-027 is not accepted.
+
 [Ticket rules](TICKET-RULES.md)

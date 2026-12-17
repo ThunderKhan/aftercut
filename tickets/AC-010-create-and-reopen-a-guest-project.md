@@ -42,4 +42,6 @@ Evidence plan: Browser trace for create, reload, rename and delete. Link redacte
 - Scope: Project list and guest storage only. Preserve the current kit on cancellation or an unchanged name. Confirm before changing the release topic under a current kit, and recheck both project and editorial revisions inside the write transaction. No schema changes, history, automatic rebuild or transfer of approval.
 - NOT RUN — automated and browser checks deferred by the owner. Later verify whitespace-only changes, rename with no kit, cancel with an approved kit, editing the kit in a second tab between review and confirmation, and explicitly accepting a new topic. A stale confirmation must not advance the project revision. No acceptance claimed.
 
+[Exact guest deletion review](../docs/evidence/AC-010/GUEST-DELETE-REVIEW.MD) records local source and static checks, not ticket acceptance.
+
 [Ticket rules](TICKET-RULES.md)

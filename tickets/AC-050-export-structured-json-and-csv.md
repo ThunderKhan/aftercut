@@ -43,4 +43,10 @@ Do not derive the five-candidate CSV from this approval: only the selected title
 - Review and acceptance: Pending
 - Handoff: Compare a parsed JSON file to the displayed four fields, including Unicode, multiline text, embedded quotes and comma-containing tags. Confirm that changes in another tab, unapproved edits and replaced kits prevent export. Verify no other draft fields are included.
 
+### Multilingual filenames for shipped formats
+
+- TXT, Markdown and JSON derive a suggested basename from the approved selected title; Hindi letters and combining marks no longer collapse to the same generic name. ASCII titles keep the existing word separators and 64-byte stem cap.
+- The fixed `aftercut-` prefix avoids [Windows reserved device basenames](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file). Only letter/number words and their marks reach the stem; control, bidi formatting and path punctuation do not. The extension remains format-owned. Long stems stop at a whole grapheme where supported, or at a complete word. Payloads, JSON schema and approval checks are unchanged.
+- NOT RUN — browser and filesystem acceptance deferred. Verify a Hindi conjunct, mixed-script title, ASCII title, reserved device basename, punctuation-only title and long Unicode title after approval. Verify unapproved/stale revisions still produce no download. Browsers may adjust the suggested name.
+
 [Ticket rules](TICKET-RULES.md)
