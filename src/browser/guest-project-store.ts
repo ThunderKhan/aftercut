@@ -1,3 +1,5 @@
+import { prepareArtwork } from "@/browser/prepare-artwork";
+import { artworkRetention, type ArtworkRetention } from "@/services/artwork";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
 
@@ -6,9 +8,9 @@ import {
 } from "@/services/release-context";
 
 type StorageIssue = "blocked" | "unavailable" | "write" | "unreadable" | "missing" | "stale";
-type StoreName = "projects" | "meta" | "kits";
+type StoreName = "projects" | "meta" | "kits" | "artwork";
 const databaseName = "aftercut-guest";
-const databaseVersion = 2;
+const databaseVersion = 3;
 const guestKey = "owner";
 
 export class GuestProjectError extends Error {
@@ -59,6 +61,7 @@ function openGuestDatabase(): Promise<IDBDatabase> {
         request.result.createObjectStore("meta");
       }
       if (oldVersion < 2) request.result.createObjectStore("kits", { keyPath: "projectId" });
+      if (oldVersion < 3) request.result.createObjectStore("artwork", { keyPath: "projectId" });
     };
     request.onerror = () => reject(new GuestProjectError("unavailable"));
     request.onsuccess = () => {
@@ -216,8 +219,9 @@ export async function renameGuestProject(id: string, expectedRevision: string, t
 export function deleteGuestProject(id: string, expectedRevision: string): Promise<void> {
   return changeDraft(id, expectedRevision, (store, _current, tx) => {
     tx.objectStore("kits").delete(id);
+    tx.objectStore("artwork").delete(id);
     store.delete(id);
-  }, ["projects", "kits"]);
+  }, ["projects", "kits", "artwork"]);
 }
 
 function currentEdition(row: unknown, project: GuestProject): boolean {
@@ -268,4 +272,41 @@ export async function saveGuestQuickKit(project: GuestProject, result: QuickKit)
   } catch {
     return "unavailable";
   }
+}
+
+// Retain a normalized PNG only with the chosen policy. Sidecar and project
+// metadata commit together so a failed replace cannot lose the last artwork.
+function replaceGuestArtwork(project: GuestProject, prepared?: Awaited<ReturnType<typeof prepareArtwork>>) {
+  return changeDraft(project.id, project.revision, (storage, current, tx) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { artwork: previous, sourceIds: previousIds, ...rest } = current;
+    const sourceIds = (previousIds ?? []).filter(id => id !== previous?.id);
+    if (prepared) sourceIds.push(prepared.artwork.id);
+    const updated = guestProject.parse({
+      ...rest,
+      ...(prepared ? { artwork: prepared.artwork } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    const artwork = tx.objectStore("artwork");
+    if (prepared?.resized) {
+      artwork.put({
+        projectId: project.id, ownerId: current.owner.id, artworkId: prepared.artwork.id,
+        blob: prepared.resized,
+      });
+    } else {
+      artwork.delete(project.id);
+    }
+    storage.put(updated);
+    return updated;
+  }, ["projects", "artwork"]);
+}
+
+export async function saveGuestArtwork(project: GuestProject, file: File, retention: ArtworkRetention) {
+  return replaceGuestArtwork(project, await prepareArtwork(file, artworkRetention.parse(retention)));
+}
+
+export function removeGuestArtwork(project: GuestProject) {
+  return replaceGuestArtwork(project);
 }

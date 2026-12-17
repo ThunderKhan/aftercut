@@ -1,8 +1,8 @@
 # AC-020 — Extract an artwork palette locally
 
-- Status: OPEN
+- Status: IN_PROGRESS
 - Priority: P1
-- Owner: Unassigned
+- Owner: JARVIS
 - Blocked by: [AC-018](AC-018-attach-optional-release-context.md) (asset source boundary)
 - Shared write scope: Artwork input, image normalization and palette
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T04, [03.PRD.MD](../docs/03.PRD.MD) R01, R04, R12, [05.UI-UX.MD](../docs/05.UI-UX.MD), [10.CONTRACTS.MD](../docs/10.CONTRACTS.MD), [11.AI-PIPELINE.MD](../docs/11.AI-PIPELINE.MD), [12.SECURITY.MD](../docs/12.SECURITY.MD)
@@ -27,12 +27,12 @@ Evidence plan: Image fixtures, palette assertions and storage inspection. Link r
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: JARVIS, `ac/AC-020-local-artwork`
+- Base and checked revision: AC-018 `1df53d3db31c051a382245f63af8a37957e0371b`, plus this branch’s artwork changes.
+- PR and artifacts: Not opened while tests are deferred.
+- Checks: PASS for local static TypeScript (`tsc --noEmit --incremental false`) and staged diff check. Runtime fixtures, browser, build and storage inspection NOT RUN per owner.
+- Limitations and outstanding blockers: Browser-only still PNG and RGB / grayscale JPEG; 5 MiB, 8192 px per edge and 12 MP decode maxima; normalized edge at most 640 px. Palette only by default; opt-in retains a canvas-encoded PNG, never an existing original file or provider object. No upload, provider calls or vision claims. Runtime behavior and acceptance must be verified in the final pass.
+- Review and acceptance: Deferred; all criteria remain unchecked.
+- Handoff: Run licensed two-color input and malformed/oversized/animated input checks after owner resumes testing. Inspect v2 → v3 migration, metadata stripping, both retention modes, source ID removal, revision conflicts, and project deletion. Assert zero provider/network transfer.
 
 [Ticket rules](TICKET-RULES.md)

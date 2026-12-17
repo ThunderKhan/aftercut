@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { getGuestProject, guestStorageMessage, saveGuestReleaseContext } from "@/browser/guest-project-store";
+import { GuestArtworkPanel } from "@/browser/guest-artwork-panel";
 import { GuestContextEditor } from "@/browser/guest-context-editor";
 import { GuestQuickKit } from "@/browser/quick-kit";
 import { guestFormatLabel, type GuestProject } from "@/services/guest-project";
@@ -67,6 +68,11 @@ export function GuestProjectView({ id }: { id: string }) {
         }}
       />
       <GuestQuickKit project={project} />
+      <GuestArtworkPanel
+        key={project.id}
+        project={project}
+        onProjectChange={updated => setOutcome({ kind: "loaded", project: updated })}
+      />
     </div>
   );
 }
