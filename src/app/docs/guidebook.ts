@@ -16,6 +16,8 @@ export const guides: readonly Guide[] = [
     terms: ["quick start", "first draft", "language", "English", "Hindi", "हिन्दी", "demo", "guest", "song", "film", "music video", "trailer"],
     entries: [
       { title: "Start with a topic", text: "Enter a working title or a short description. A format is optional. Choose Create local draft to save it. You don’t need an account or an API key." },
+      { title: "Open account projects", text: "Account projects are separate from guest drafts and generated kits. On a configured owner preview, sign in and verify a second factor to open or save account draft details. From a guest draft, Review a copy for your account lets you check the topic, format and language before choosing to copy them. The browser original stays put." },
+      { title: "Choose an appearance", text: "In Settings, choose System, Light or Dark. The choice applies to Studio and Settings in this browser only. It doesn’t change the landing page or follow your sign-in." },
       { title: "Build a local sample", text: "Choose English (default) or Hindi when you create the draft. Then select Build local sample. The template changes the wording around your topic without translating it or calling an AI model." },
       { title: "See the finished shape", text: "The guest demo shows prewritten fictional releases. Looking at them does not create a project or change your drafts." },
     ],
@@ -29,7 +31,7 @@ export const guides: readonly Guide[] = [
       { title: "Shape the public copy", text: "Compare five title strategies, then edit the selected title, description, hashtags and YouTube tags. Save to keep the draft, or approve it when the readiness review has no blocking findings. Readiness is a local check, not platform acceptance or a spoiler review." },
       { title: "Inspect what you supplied", text: "Open Private release inputs if you want to add context. Add notes, text sources or artwork, then open the Evidence Lens to inspect local details such as text passages and measured colors. Links are saved as references, not read or treated as evidence." },
       { title: "Preview before approval", text: "Release Lens shows the selected title and description as you edit. Switch between Desktop and Phone, or choose Show full text to remove clipping. This is an approximation, not a promise about YouTube. If you kept a resized cover, you can show it here without adding it to the export." },
-      { title: "Review after a change", text: "Editing approved copy clears its approval. Saving private inputs or renaming the release makes the previous kit out of date. Open Read the previous saved kit to see its last saved text, without approval or export. Keep anything you need before confirming replacement. Unsaved edits do not appear in that view. Live Deep analysis is not enabled." },
+      { title: "Review after a change", text: "Editing approved copy clears approval. Saving private inputs or renaming a draft makes its kit out of date. Before changing inputs, save your edits and select Keep when replacing this sample for the fields you want to keep. Read the previous saved kit shows the saved copy without approval or export. An explicit replacement keeps only the chosen saved fields and needs fresh approval. Live Deep analysis is not enabled." },
     ],
     link: { href: "/studio", label: "Open your projects" },
   },
@@ -59,11 +61,11 @@ export const guides: readonly Guide[] = [
   {
     id: "exports", title: "Copy & export",
     summary: "See exactly what the current approved release contains.",
-    terms: ["passport", "clipboard", "what to copy", "single field", "markdown", "txt", "download", "public kit", "json", "csv", "pdf"],
+    terms: ["passport", "clipboard", "what to copy", "single field", "markdown", "txt", "download", "public kit", "requested file", "json", "csv", "pdf"],
     entries: [
       { title: "Read the Release Passport", text: "After you approve a revision, the Passport shows the four public fields: selected title, description, hashtags and YouTube tags. Unselected title options stay in the editor." },
       { title: "Copy a field or the whole kit", text: "In Guest Studio, use the copy buttons beside the fields. In Account generation, use What to copy. Guest copy checks the browser’s saved approval; Account generation uses the current tab’s approved revision." },
-      { title: "Download the current approved revision", text: "Both editors offer TXT, Markdown and JSON. JSON keeps hashtags and YouTube tags in separate lists alongside the title, description and format version. It isn’t a project backup." },
+      { title: "Download the current approved revision", text: "Both editors offer TXT, Markdown and JSON. The download notice names the requested file and its size; the browser decides whether it’s saved. JSON keeps hashtags and YouTube tags in separate lists alongside the title, description and format version. It isn’t a project backup." },
       { title: "Know what is left out", text: "Private inputs, source files, internal evidence IDs and readiness notes aren’t included in these exports. Read the public copy before approval: wording you intentionally put into a public field will be shared. CSV and PDF aren’t available." },
     ],
   },
