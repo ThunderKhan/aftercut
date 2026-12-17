@@ -249,12 +249,13 @@ export function GuestDraftCopy({ id }: { id: string }) {
     }
   }
 
-  const back = guestProjectId.safeParse(id).success ? "/studio/project/" + id : "/studio";
+  const canReturnToDraft = draft.kind !== "missing" && guestProjectId.safeParse(id).success;
+  const back = canReturnToDraft ? "/studio/project/" + id : "/studio";
   const busy = copy.kind === "checking" || copy.kind === "copying";
 
   return (
     <StudioFrame title="Copy a guest draft" lead="Review what would leave this browser. The original stays here."
-      actionHref={back} actionLabel="Back to the draft" headingRef={heading} compact>
+      actionHref={back} actionLabel={canReturnToDraft ? "Back to the draft" : "All projects"} headingRef={heading} compact>
       <article className={styles.review} aria-label="Guest draft copy review">
         {draft.kind === "loading" ? <p className={styles.status} role="status">Opening this browser’s draft…</p>
           : draft.kind !== "review" ? (
