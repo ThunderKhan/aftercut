@@ -6,7 +6,12 @@ import { kit, project } from "@/services/release-contract";
 // Local AC-024 boundary, not a transport or a generator. The caller supplies a
 // freshly owned editor snapshot, never an owner or lock list from model output.
 const section = kit.shape.locks.element;
-type Section = z.infer<typeof section>;
+export type ReleaseSection = z.infer<typeof section>;
+type Section = ReleaseSection;
+
+export const releaseSectionLabels: Record<ReleaseSection, string> = {
+  titles: "Titles", descriptionDoc: "Description", hashtags: "Hashtags", tags: "YouTube tags",
+};
 const snapshot = z.strictObject({
   session: project.shape.owner,
   project: project.pick({ id: true, owner: true, revision: true }),
