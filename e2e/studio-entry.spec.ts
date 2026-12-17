@@ -76,7 +76,10 @@ for (const { width, height, size } of [
       await expect(disclosure).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(navigation).toBeVisible();
-      await expect(navigation.getByRole("link", { name: "Account projects", exact: true })).toHaveAttribute("href", "/studio/account");
+      const account = navigation.getByRole("link", { name: "Account projects (opens in a new tab)", exact: true });
+      await expect(account).toHaveAttribute("href", "/studio/account");
+      await expect(account).toHaveAttribute("target", "_blank");
+      await expect(account).toHaveAttribute("rel", "noopener noreferrer");
       await page.keyboard.press("Enter");
       await expect(navigation).not.toBeVisible();
     } else {
