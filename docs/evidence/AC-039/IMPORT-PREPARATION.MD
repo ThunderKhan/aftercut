@@ -58,3 +58,5 @@ history compatibility. Do not repurpose the review contract as their acceptance 
   consent, account switch at dispatch, foreign mappings, unsupported revisions,
   and unchanged guest originals. Reconcile using fictional content in the
   specifically authorized target. Leave cloud import disabled until then.
+
+A separately gated [account project and import adapter](../AC-037/ACCOUNT-PROJECT-PREPARATION.md) prepares the HTTP and RLS paths. It does not enable the UI, apply a schema or supply missing runtime evidence.
