@@ -43,7 +43,7 @@
 
 .story h2 {
   max-inline-size: 12ch;
-  font-size: clamp(2.25rem, 5vw, 4.5rem);
+  font-size: clamp(2.25rem, 4.4vw, 3.5rem);
   font-weight: 460;
   line-height: 1.03;
   letter-spacing: -.055em;
@@ -234,6 +234,8 @@
 
 .signupPasswordRow { position: relative; }
 .signupPasswordRow input { padding-inline-end: 3.25rem; }
+/* The custom in-field reveal is the only eye control, including in Edge. */
+.signupPasswordRow input[type="password"]::-ms-reveal { display: none; }
 .signupPasswordRow button {
   position: absolute;
   inset-block-start: 1px;
