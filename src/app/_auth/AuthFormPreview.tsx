@@ -27,7 +27,7 @@ export function AuthFormPreview({ intent }: { intent: "signup" | "login" }) {
           </label>
         </div>}
         <label htmlFor={`${prefix}-email`}>Email
-          <input id={`${prefix}-email`} type="email" placeholder="john.doe@example.com" maxLength={254} autoComplete="off" />
+          <input id={`${prefix}-email`} type="email" spellCheck={false} placeholder="john.doe@example.com" maxLength={254} autoComplete="off" />
         </label>
         <div className={styles.signupPassword}>
           <label htmlFor={`${prefix}-password`}>Password</label>
