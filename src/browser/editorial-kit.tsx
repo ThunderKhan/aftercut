@@ -10,6 +10,9 @@ import {
   type EditorialDraft, type EditorialFields, type GeneratedKit, type PublicKit,
 } from "@/services/editorial-kit";
 
+import { downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
+import type { ReleaseDownloadFormat } from "@/services/release-export";
+
 import styles from "./editorial-kit.module.css";
 
 type CopyField = keyof PublicKit | "kit";
@@ -138,6 +141,32 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
     }
   }
 
+  async function download(format: ReleaseDownloadFormat) {
+    if (working.current || !isApproved) return;
+    working.current = true;
+    setBusy(true);
+    setManual(null);
+    setProblem("");
+    setNotice("");
+    try {
+      const persisted = await getGuestEditorial(project, kit.id);
+      try {
+        if (!downloadApprovedRelease(persisted, current.revision, format)) {
+          setProblem("The saved revision changed. Reopen the project and approve it before downloading.");
+          return;
+        }
+        setNotice(format === "txt" ? "TXT download requested." : "Markdown download requested.");
+      } catch {
+        setProblem("This browser could not start the download. You can still copy the approved kit.");
+      }
+    } catch (error) {
+      setProblem(guestStorageMessage(error));
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  }
+
   function copyButton(field: CopyField) {
     return <button type="button" onClick={() => void copy(field)} disabled={busy || !isApproved}>Copy {names[field]}</button>;
   }
@@ -208,6 +237,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
         <button type="button" disabled={busy || isApproved} className={styles.approve}
           onClick={() => void save(true)}>Approve revision</button>
         {copyButton("kit")}
+        <ReleaseDownloads disabled={busy || !isApproved} onDownload={format => void download(format)} />
       </div>
       <p role="status" className={!notice ? "sr-only" : undefined}>{notice}</p>
       {problem && <p role="alert">{problem}</p>}
