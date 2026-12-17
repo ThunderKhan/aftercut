@@ -2,7 +2,7 @@
 
 - Status: OPEN
 - Priority: P1
-- Owner: Unassigned
+- Owner: JARVIS (local preview slice)
 - Blocked by: [AC-027](AC-027-explain-release-readiness-at-approval.md) (valid selected metadata)
 - Shared write scope: Strategy comparison and approximate YouTube preview
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T06, [03.PRD.MD](../docs/03.PRD.MD) R03, R05, R07, [05.UI-UX.MD](../docs/05.UI-UX.MD), [08.DESIGN.MD](../docs/08.DESIGN.MD), [10.CONTRACTS.MD](../docs/10.CONTRACTS.MD)
@@ -27,12 +27,12 @@ Evidence plan: Keyboard walkthrough and paired desktop and phone renders. Link r
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: JARVIS, `ac/AC-029-local-release-lens` (local preview only).
+- Base and tested revisions: AC-013 recovery `066b270a9fa69631f7879e1a0b2b0fd35f2652a2`; no runtime-tested revision.
+- PR and artifacts: No per-ticket PR requested. The editor mounts one local Lens before readiness; Passport remains approval-only.
+- Checks: NOT RUN per owner. Source review only, no UI or platform proof.
+- Limitations and outstanding blockers: AC-027 and upstream readiness/lock acceptance remain open. Preview shows only the current selected title and description, including any explicitly typed credits. It never derives credits or links from private inputs. A kept, resized PNG requires a separate local display choice; visual clipping is not a platform rule.
+- Review and acceptance: Pending. This local slice does not accept AC-029 or unblock dependent tickets.
+- Handoff: At the deferred check, compare all five strategies and multiline edits on phone and desktop. Verify keyboard widths, full text, empty fields, stale edits, focus loss, palette-only vs retained artwork, mistaken owner/revision, invalid bytes and no transfer. Ensure no cover enters Passport or approved exports.
 
 [Ticket rules](TICKET-RULES.md)

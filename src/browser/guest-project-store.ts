@@ -1,5 +1,5 @@
 import { prepareArtwork } from "@/browser/prepare-artwork";
-import { artworkRetention, type ArtworkRetention } from "@/services/artwork";
+import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
 import { editorialDraft, editorialProjection, initialEditorialDraft, type EditorialDraft, type EditorialFields } from "@/services/editorial-kit";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
@@ -486,4 +486,37 @@ export async function saveGuestArtwork(project: GuestProject, file: File, retent
 
 export function removeGuestArtwork(project: GuestProject) {
   return replaceGuestArtwork(project);
+}
+
+// Read only the retained, normalized image for this exact local input edition.
+// A palette, a complete guest project, or an artwork ID alone is not consent.
+export async function getGuestPreviewArtwork(project: GuestEditorialScope, artworkId: string): Promise<Blob> {
+  const image = await transactForGuest<{ blob: Blob; width: number; height: number }>(
+    ["projects", "artwork"], "readonly", (ownerId, tx, read, finish) => {
+      if (!ownerId || ownerId !== project.owner.id) throw new GuestProjectError("stale");
+      read(tx.objectStore("projects").get(project.id), (row: unknown) => {
+        if (!isGuestRowOwnedBy(row, ownerId)) throw new GuestProjectError("missing");
+        const current = decodeProject(row);
+        const artwork = current.artwork;
+        if (current.id !== project.id || current.revision !== project.revision ||
+            artwork?.retention !== "keep-resized" || artwork.id !== artworkId ||
+            !current.sourceIds?.includes(artworkId)) throw new GuestProjectError("stale");
+
+        read(tx.objectStore("artwork").get(current.id), (asset: unknown) => {
+          if (!asset || typeof asset !== "object" ||
+              !("projectId" in asset) || asset.projectId !== current.id ||
+              !("ownerId" in asset) || asset.ownerId !== ownerId ||
+              !("artworkId" in asset) || asset.artworkId !== artwork.id ||
+              !("blob" in asset) || !(asset.blob instanceof Blob) ||
+              asset.blob.type !== "image/png" || !asset.blob.size || asset.blob.size > MAX_NORMALIZED_BYTES) {
+            throw new GuestProjectError("unreadable");
+          }
+          finish({ blob: asset.blob, width: artwork.width, height: artwork.height });
+        });
+      });
+    },
+  );
+  const png = inspectArtwork(await image.blob.arrayBuffer(), "image/png");
+  if (png.width !== image.width || png.height !== image.height) throw new GuestProjectError("unreadable");
+  return image.blob;
 }

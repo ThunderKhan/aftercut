@@ -12,7 +12,9 @@ import {
 } from "@/services/editorial-kit";
 
 import { downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
+import { ReleaseLens } from "@/browser/release-lens";
 import { ReleasePassport } from "@/browser/release-passport";
+import type { GuestProject } from "@/services/guest-project";
 import type { LengthMeasurement, ReadinessField, ReadinessFinding } from "@/services/release-readiness";
 import type { ReleaseDownloadFormat } from "@/services/release-export";
 
@@ -73,7 +75,10 @@ function editable(draft: EditorialDraft): EditorialFields {
   return { selectedTitle, titles, description, hashtags, tags };
 }
 
-export function GuestEditorialKit({ project, kit }: { project: GuestEditorialScope; kit: GeneratedKit }) {
+export function GuestEditorialKit({ project, kit }: {
+  project: GuestEditorialScope & Pick<GuestProject, "artwork">;
+  kit: GeneratedKit;
+}) {
   const prefix = useId();
   const { id, owner: { id: ownerId }, revision } = project;
   const scope = useMemo<GuestEditorialScope>(() => ({
@@ -399,6 +404,15 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
           {fieldFindings("tags")}
         </div>
       </div>
+
+      <ReleaseLens
+        key={[ownerId, id, revision, kit.id, project.artwork?.id, stale].join(":")}
+        scope={scope}
+        artworkId={project.artwork?.retention === "keep-resized" ? project.artwork.id : null}
+        title={current.titles[current.selectedTitle]}
+        description={current.description}
+        stale={stale}
+      />
 
       <section className={styles.readiness} aria-labelledby={prefix + "-readiness"}>
         <h4 id={prefix + "-readiness"}>Release readiness</h4>
