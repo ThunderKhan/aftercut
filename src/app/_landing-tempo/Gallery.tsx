@@ -17,7 +17,7 @@ export function Gallery({limit=0,library=false}:{limit?:number;library?:boolean}
  return <article key={f.id}>
  <Player id={f.id} hover/>
  {media?<Link href={media} target="_blank" rel="noopener noreferrer" prefetch={false}
- aria-label={f.name+(f.video?': watch film':': view artwork')+' (opens in a new tab)'}>{label}<ArrowUpRight size={20}/></Link>:
+ aria-label={f.name+(f.video?': watch editorial study':': view artwork')+' (opens in a new tab)'}>{label}<ArrowUpRight size={20}/></Link>:
  <div className="gallery-caption">{label}</div>}
  </article>})}</div>
  {!cards.length&&<p className="centered py-20">No matching projects. <button type="button" className="underline" onClick={()=>{query('');filter('All')}}>Clear filters</button></p>}

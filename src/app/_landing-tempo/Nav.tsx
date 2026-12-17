@@ -5,6 +5,7 @@ import Link from 'next/link'
 import {ArrowUpRight,ChevronDown} from './icons'
 import {films,type FilmId} from './films'
 import {usePathname} from 'next/navigation'
+import './landing-navigation.css'
 const menus=[
  [['Start a release','/studio/new','velocity'],['Release workspace','/#canvas','form'],['From brief to export','/#storyboard','wave'],['Guest preview','/#guest-preview','peak'],['Release studies','/#release-studies','pulse']],
  [['Studio guide','/docs','velocity'],['Getting started','/docs#getting-started','peak'],['Provider setup','/docs#providers','pulse'],['Privacy & retention','/docs#privacy','form'],['Troubleshooting','/docs#troubleshooting','wave'],['Log in','/login','peak']]
@@ -37,7 +38,7 @@ function Header(){
  e.currentTarget.parentElement?.querySelectorAll('a')[(index+(e.key==='ArrowDown'?1:count-1))%count]?.focus()
  }}><span aria-hidden="true" style={art?{backgroundImage:'url('+art+')'}:undefined}/>{text}<ArrowUpRight size={16}/></Link>})}</motion.div>}</AnimatePresence></div>
  }
- return <header className="top"><Logo/><nav ref={ref} aria-label="Main" onKeyDown={e=>{if(e.key==='Escape'&&open!==null){e.preventDefault();triggers.current[open]?.focus();set(null)}}}>
+ return <header className="top landing-nav"><Logo/><nav ref={ref} aria-label="Main" onKeyDown={e=>{if(e.key==='Escape'&&open!==null){e.preventDefault();triggers.current[open]?.focus();set(null)}}}>
  {trigger(0,'Workflow')}<Link href="/studio" prefetch={false}>Studio</Link><Link href="/docs" prefetch={false}>Docs</Link>{trigger(1,'Resources')}
- </nav><div className="top-actions"><Link href="/login" prefetch={false}>Log in</Link><Link className="btn" href="/studio/new" prefetch={false}>Open Studio <ArrowUpRight size={17}/></Link></div></header>
+ </nav><div className="top-actions"><Link className="landing-nav-login" href="/login" prefetch={false}>Log in</Link><Link className="btn landing-nav-cta" href="/studio/new" prefetch={false}>Open Studio <ArrowUpRight size={17}/></Link></div></header>
 }

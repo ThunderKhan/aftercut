@@ -1,0 +1,96 @@
+/* DESIGN treatment for the existing landing header and footer composition. */
+.tempo-landing .top.landing-nav,
+.tempo-landing footer.wrap.landing-footer {
+  color: var(--landing-ink-secondary);
+  font-family: var(--landing-font, "Inter Variable", sans-serif);
+}
+
+.tempo-landing .top.landing-nav {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.tempo-landing :is(.landing-nav, .landing-footer) .wordmark {
+  color: var(--landing-ink);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.tempo-landing :is(.landing-nav, .landing-footer) .wordmark svg {
+  color: var(--landing-action-ink);
+}
+
+.tempo-landing .top.landing-nav .landing-nav-cta {
+  border-radius: var(--landing-pill, 9999px);
+  font-weight: 500;
+}
+
+.tempo-landing .top.landing-nav .landing-nav-login:is(:hover, :focus-visible),
+.tempo-landing .landing-footer nav a:is(:hover, :focus-visible) {
+  color: var(--landing-action-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.tempo-landing :is(.landing-nav, .landing-footer) :focus-visible {
+  outline-color: var(--landing-focus);
+}
+
+.tempo-landing .top.landing-nav :is(nav > a, .nav-select > button):hover,
+.tempo-landing .top.landing-nav .nav-select > button[aria-expanded="true"] {
+  color: var(--landing-action-ink);
+}
+
+.tempo-landing .top.landing-nav .panel {
+  background: var(--landing-surface);
+  border-color: var(--landing-border);
+  border-radius: 1rem;
+  box-shadow: 0 12px 32px rgb(35 26 21 / 12%);
+}
+
+.tempo-landing .top.landing-nav .panel a:is(:hover, :focus-visible) {
+  background: var(--landing-surface-warm);
+}
+
+.tempo-landing footer.wrap.landing-footer {
+  container-type: inline-size;
+  border-block-start-color: var(--landing-border);
+  padding-block-end: clamp(2rem, 5vw, 4rem);
+}
+
+.tempo-landing .landing-footer p {
+  color: var(--landing-ink-tertiary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.tempo-landing .landing-footer nav a {
+  color: var(--landing-ink-secondary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.tempo-landing .landing-footer-display {
+  grid-column: 1 / -1;
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block-start: clamp(2rem, 6vw, 6.25rem);
+  color: var(--landing-ink);
+  font-size: min(19vw, 17.5rem);
+  font-weight: 680;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@supports (font-size: 1cqi) {
+  .tempo-landing .landing-footer-display {
+    font-size: min(23cqi, 17.5rem);
+  }
+}
+
+.tempo-landing .landing-footer-display > span {
+  color: var(--landing-action);
+}
