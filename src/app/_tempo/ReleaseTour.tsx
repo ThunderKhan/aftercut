@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
+import { approvedPublicKit, editorialProjection, serializePublicKit, type EditorialDraft } from "@/services/editorial-kit";
+import type { ReleaseDownloadFormat } from "@/services/release-export";
 import { demoSamples } from "../demo/samples";
 import { films } from "./films";
 import { ArrowLeft, ArrowRight, Check, Clapperboard, Pause, Play, RotateCcw } from "./icons";
@@ -9,6 +12,9 @@ import { usePaused } from "./MotionProvider";
 import styles from "./release-tour.module.css";
 
 const film = demoSamples.film;
+const [cinematic, emotional, curiosity, discovery, minimalist] = film.strategies;
+const strategyIds = ["cinematic", "emotional", "curiosity", "discovery", "minimalist"] as const;
+const sampleTitles = { cinematic: cinematic.title, emotional: emotional.title, curiosity: curiosity.title, discovery: discovery.title, minimalist: minimalist.title };
 const durations = [3400, 3700, 3000, 4800, 5000] as const;
 const begins = [0, 3400, 7100, 10100, 14900] as const;
 const total = durations.reduce((sum, value) => sum + value, 0);
@@ -29,7 +35,7 @@ export function ReleaseTour() {
   const [selection, setSelection] = useState(0);
   const brief: string = film.topic;
   const [description, setDescription] = useState<string>(initialDescription);
-  const [approved, setApproved] = useState(false);
+  const [approval, setApproval] = useState<EditorialDraft | null>(null);
   const [status, setStatus] = useState("");
   const [reference, chooseReference] = useState(0);
   const paused = usePaused();
@@ -42,7 +48,9 @@ export function ReleaseTour() {
   const title = film.strategies[current]?.title ?? film.selectedTitle;
   const edited = !tour ? description : stage < 3 ? initialDescription : stage > 3 ? revisionDescription
     : initialDescription + revisionDescription.slice(initialDescription.length, initialDescription.length + Math.max(0, Math.floor((t - 850) / 35)));
-  const isApproved = tour ? stage === 4 && t >= 900 : approved;
+  const sampleApprovalAnimation = tour && stage === 4 && t >= 900;
+  const selectedTitle = strategyIds[current] ?? "cinematic";
+  const isApproved = !!approval && approval.selectedTitle === selectedTitle && approval.description === edited && !tour;
 
   useEffect(() => {
     const element = root.current;
@@ -89,7 +97,7 @@ export function ReleaseTour() {
       setTour(false);
       setSelection(current);
       setDescription(edited);
-      setApproved(isApproved);
+      setApproval(null);
     }
     setManualStage(next);
     setPlaying(next === 1);
@@ -104,7 +112,7 @@ export function ReleaseTour() {
     setSelection(0);
     chooseReference(0);
     setDescription(initialDescription);
-    setApproved(false);
+    setApproval(null);
     setStatus("");
   }
 
@@ -113,47 +121,62 @@ export function ReleaseTour() {
     elapsedRef.current = begins[next];
     setElapsed(begins[next]);
     takeOver(next);
-    setApproved(false);
+    setApproval(null);
   }
 
   function setTitle(index: number) {
     takeOver(2);
     setSelection(index);
-    setApproved(false);
+    setApproval(null);
   }
 
   function approve() {
     takeOver(4);
-    setApproved(true);
+    if (typeof crypto.randomUUID !== "function") {
+      setStatus("This browser requires a secure local tab to approve the sample.");
+      return;
+    }
+    const revision = crypto.randomUUID();
+    const draft: EditorialDraft = {
+      schemaVersion: 1,
+      revision,
+      approvedRevision: revision,
+      selectedTitle,
+      titles: sampleTitles,
+      description: edited,
+      hashtags: film.hashtags.join("\n"),
+      tags: film.tags.join("\n"),
+    };
+    if (!editorialProjection(draft).success) {
+      setApproval(null);
+      setStatus("Add a non-empty plain-text description without angle brackets before approving.");
+      return;
+    }
+    setApproval(draft);
     setStatus("Fictional revision approved.");
   }
 
-  const textKit = title + "\n\n" + edited + "\n\nHashtags\n" + film.hashtags.join(" ") + "\n\nYouTube tags\n" + film.tags.join(", ") + "\n";
-
   async function copy() {
-    takeOver(4);
+    if (!isApproved || !approval) return;
+    const kit = approvedPublicKit(approval, approval.revision);
+    if (!kit) return;
     try {
-      await navigator.clipboard.writeText(textKit);
+      await navigator.clipboard.writeText(serializePublicKit(kit));
       setStatus("Fictional kit copied.");
     } catch {
       setStatus("Clipboard unavailable. Download a copy instead.");
     }
   }
 
-  function download(markdown: boolean) {
-    takeOver(4);
-    const body = markdown
-      ? "# " + title + "\n\n" + edited + "\n\n## Hashtags\n" + film.hashtags.join(" ") + "\n\n## YouTube tags\n" + film.tags.join(", ") + "\n"
-      : textKit;
-    const url = URL.createObjectURL(new Blob([body], { type: markdown ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = markdown ? "night-ferry-sample.md" : "night-ferry-sample.txt";
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus("Fictional kit download started.");
+  function download(format: ReleaseDownloadFormat) {
+    if (!isApproved || !approval) return;
+    try {
+      if (downloadApprovedRelease(approval, approval.revision, format)) {
+        setStatus("Fictional kit download started.");
+      }
+    } catch {
+      setStatus("This browser could not start the download.");
+    }
   }
 
   return (
@@ -215,8 +238,8 @@ export function ReleaseTour() {
             <h3>{title}</h3>
             <label htmlFor="tempo-tour-description">Description</label>
             <textarea id="tempo-tour-description" data-typing={tour && !paused && t >= 850 && t < 3500}
-              value={edited} onFocus={() => takeOver(3)} onChange={(event) => {
-                takeOver(3); setDescription(event.target.value); setApproved(false);
+              value={edited} maxLength={5000} onFocus={() => takeOver(3)} onChange={(event) => {
+                takeOver(3); setDescription(event.target.value); setApproval(null); setStatus("");
               }} />
           </div>
           <aside className={styles.inspector}>
@@ -238,15 +261,17 @@ export function ReleaseTour() {
             <h3>{title}</h3>
             <p>{edited}</p>
             <dl><dt>Hashtags</dt><dd>{film.hashtags.join(" ")}</dd><dt>YouTube tags</dt><dd>{film.tags.join(", ")}</dd></dl>
-            <div className={styles.reviewActions} data-approved={isApproved}>
-              {!isApproved
-                ? <button type="button" className={styles.primary} data-auto-approving={tour && !paused && t >= 650} onFocus={() => takeOver(4)} onClick={approve}><Check size={15} /> Approve revision</button>
-                : <><strong><Check size={15} /> Approved sample</strong>
-                    <button type="button" onFocus={() => takeOver(4)} onClick={copy}>Copy kit</button>
-                    <button type="button" onFocus={() => takeOver(4)} onClick={() => download(false)}>Download TXT</button>
-                    <button type="button" onFocus={() => takeOver(4)} onClick={() => download(true)}>Download Markdown</button></>}
+            <div className={styles.reviewActions} data-approved={isApproved || sampleApprovalAnimation}>
+              {isApproved
+                ? <><strong><Check size={15} /> Approved sample</strong>
+                    <button type="button" onClick={copy}>Copy kit</button>
+                    <ReleaseDownloads disabled={false} onDownload={download} /></>
+                : sampleApprovalAnimation
+                  ? <><strong><Check size={15} /> Illustrated approval</strong>
+                      <button type="button" onClick={() => takeOver(4)}>Take over to approve</button></>
+                  : <button type="button" className={styles.primary} data-auto-approving={tour && !paused && t >= 650} onFocus={() => takeOver(4)} onClick={approve}><Check size={15} /> Approve revision</button>}
             </div>
-            <span className={styles.sr} role="status">{status}</span>
+            <p className={styles.status} role="status">{status}</p>
           </div>
         </div>
         <div className={styles.bottom}>

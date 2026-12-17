@@ -16,7 +16,7 @@ export function Hero(){
  return <section className="hero">
  <h1><span>Ready</span> <span>for</span> <em>release.<svg viewBox="0 0 363 32" preserveAspectRatio="none" aria-hidden="true"><path d="M5 25 Q160 -4 355 16 Q224 9 81 27" fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" pathLength="1"/></svg></em></h1>
  <p>Turn a finished cut into a release kit: titles, a description and tags you can review before publishing.</p>
- <div className="actions"><Link className="btn blue" href="/studio/new">Start a release <ArrowUpRight size={19}/></Link><button className="btn light" onClick={()=>show(true)}><Play size={15} fill="currentColor"/>Watch sample reel</button></div>
+ <div className="actions"><Link className="btn blue" href="/studio/new">Start a release <ArrowUpRight size={19}/></Link><button className="btn light" id="sample-reel" onClick={()=>show(true)}><Play size={15} fill="currentColor"/>Watch sample reel</button></div>
  <div className="strip" ref={strip} role="region" aria-label="Featured films" aria-roledescription="carousel"
  onKeyDown={e=>{if(e.target instanceof HTMLInputElement)return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}}
  onTouchStart={e=>{start.current=e.touches[0]?.clientX??0}} onTouchEnd={e=>{if(e.target instanceof HTMLInputElement)return;const dx=(e.changedTouches[0]?.clientX??start.current)-start.current;if(Math.abs(dx)>60)step(dx>0?-1:1)}}>

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 const groups = [
   { name: "Studio", links: [["Open Studio", "/studio"], ["Start a release", "/studio/new"], ["Offline sample", "/demo"], ["Release walkthrough", "#canvas"], ["Film studies", "#storyboard"]] },
-  { name: "Explore", links: [["Release brief", "#canvas"], ["Title choices", "#canvas"], ["Edit and approve", "#canvas"], ["Sample reel", "#content"], ["Sample collection", "#samples"]] },
+  { name: "Explore", links: [["Release brief", "#canvas"], ["Title choices", "#canvas"], ["Edit and approve", "#canvas"], ["Sample reel", "#sample-reel"], ["Sample collection", "#samples"]] },
   { name: "About", links: [["About Aftercut", "#about"], ["Read the source", "https://github.com/ThunderKhan/aftercut"], ["Back to top", "#content"]] },
 ] as const;
 
