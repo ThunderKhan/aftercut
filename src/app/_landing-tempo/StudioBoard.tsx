@@ -52,9 +52,19 @@ export function StudioBoard() {
   const current = stages.indexOf(running ? "drafts" : stage);
   const ready = stage === "drafts";
   const takeover = () => set(manual);
-  const go = (stage: Stage) => set((prev) => enter(manual(prev), stage));
-  const active = playing && visible && !(tour && paused);
+  const go = (stage: Stage) =>
+    set((prev) => {
+      const next = enter(manual(prev), stage);
+      return paused && stage === "preview"
+        ? { ...next, elapsed: durations.preview, playing: false }
+        : next;
+    });
+  const playingPreview = playing && !paused;
+  const active = playingPreview && visible;
   const previewLayers = scenes[draft];
+
+  // The title options are already prepared; interrupted motion never blocks access.
+  if (paused && running && !tour) set(enter(s, "drafts"));
 
   useEffect(() => {
     const element = root.current;
@@ -360,21 +370,25 @@ export function StudioBoard() {
             </button>
             <div className={styles.transport}>
               <button
+                disabled={paused}
+                title={paused ? "Resume page motion to play" : undefined}
                 aria-label={
-                  playing && !(tour && paused)
-                    ? "Pause preview"
-                    : "Play preview"
+                  paused
+                    ? "Resume page motion to play"
+                    : playingPreview
+                      ? "Pause preview"
+                      : "Play preview"
                 }
                 onClick={() =>
                   set((prev) => ({
                     ...manual(prev),
-                    playing: !prev.playing || (prev.tour && paused),
+                    playing: !prev.playing,
                     elapsed:
                       prev.elapsed === durations.preview ? 0 : prev.elapsed,
                   }))
                 }
               >
-                {playing && !(tour && paused) ? (
+                {playingPreview ? (
                   <Pause size={15} fill="currentColor" />
                 ) : (
                   <Play size={15} fill="currentColor" />
@@ -396,8 +410,8 @@ export function StudioBoard() {
               />
               <span>{(elapsed / 1000).toFixed(1)}s</span>
               <button
-                aria-label="Replay preview"
-                title="Replay preview"
+                aria-label={paused ? "Show finished frame" : "Replay preview"}
+                title={paused ? "Show finished frame" : "Replay preview"}
                 onClick={() => go("preview")}
               >
                 <RotateCcw size={16} />

@@ -41,13 +41,13 @@ export function Storyboard({initial=4}:{initial?:number}){
  <div className="switches">{steps.map(({id,label})=><button key={id} aria-pressed={id===step} onClick={()=>choose(id)}>{label}</button>)}</div>
  {!paused&&<button className="tour" onClick={()=>auto(!tour)}>{tour?<Pause size={14}/>:<Play size={14}/>} {tour?'Pause sequence':'Resume sequence'}</button>}
  </div>
- <div className="story-canvas">
+ <div className="story-canvas" onFocusCapture={()=>auto(false)}>
  <div className="story-view" key={step}><div className="story-image" style={stillStyle(film.frames[beat])} key={film.id+beat} role="img" aria-label={film.name+' '+beatName+(film.frames[beat]?'':' (still unavailable)')}>{!film.frames[beat]&&<span>Still unavailable</span>}</div>
  {step===2&&<div className="screen" onPointerDownCapture={()=>auto(false)} onKeyDownCapture={()=>auto(false)}><Player key={replay} id={film.id} hold={tour&&!active}/></div>}</div>
  <div className="frames">
  {step===0&&films.map((f,i)=><button key={f.id} aria-label={f.name+' direction'+(f.poster?'':' (poster unavailable)')} aria-pressed={index===i} title={f.poster?f.name:f.name+' (poster unavailable)'} style={stillStyle(f.poster)} onClick={()=>{choose(0);select(i)}}/>)}
  {step===1&&beats.map((b,i)=><button key={b.label} aria-label={b.label+' frame'+(film.frames[i]?'':' (still unavailable)')} aria-pressed={beat===i} title={film.frames[i]?b.label:b.label+' (still unavailable)'} style={stillStyle(film.frames[i])} onClick={()=>choose(1,i)}/>)}
- {step===2&&<><strong>{film.name}</strong><button className="tour" disabled={!film.video} onClick={()=>{choose(2);again(n=>n+1)}}><RotateCcw size={15}/>Replay</button></>}
+ {step===2&&<><strong>{film.name}</strong><button className="tour" disabled={!film.video} onClick={()=>{choose(2);again(n=>n+1)}}><RotateCcw size={15}/>{paused?'Reset preview':'Replay'}</button></>}
  </div>
  </div>
  </section>
