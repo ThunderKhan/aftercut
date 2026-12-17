@@ -61,8 +61,7 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(platform).toBeFocused();
     const detail = hero.getByRole("tooltip");
     await expect(detail).toHaveText("Aftercut prepares the words. You upload the video and publish it yourself.");
-    if (reduced) await expect(platform).toHaveCSS("transform", "none");
-    else await expect(platform).not.toHaveCSS("transform", "none");
+    await expect(platform).toHaveCSS("transform", "none");
     await page.keyboard.press("Escape");
     await expect(platform).toBeFocused();
     await expect(detail).toBeHidden();

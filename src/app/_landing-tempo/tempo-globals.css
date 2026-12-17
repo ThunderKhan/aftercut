@@ -98,3 +98,16 @@
   .tempo-landing { --landing-focus: Highlight; }
   .tempo-landing .btn { border-color: ButtonText; }
 }
+
+/* The root owns the viewport scrollbar; only style it while the landing is mounted. */
+html:has(body .site-shell.tempo-landing) {
+  scrollbar-width: thin;
+  scrollbar-color: #91877e #f6f5f4;
+}
+
+@media (forced-colors: active) {
+  html:has(body .site-shell.tempo-landing) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
