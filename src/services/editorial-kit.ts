@@ -29,6 +29,23 @@ export const editorialDraft = z.strictObject({
 export type EditorialDraft = z.infer<typeof editorialDraft>;
 export type EditorialFields = Omit<EditorialDraft, "schemaVersion" | "revision" | "approvedRevision">;
 
+// Authored copy has one creator-written title, no generated strategies or receipt.
+export const manualCopyFields = z.strictObject({
+  title: titleDraft,
+  description: z.string().max(editorialStorageLimits.description),
+  hashtags: z.string().max(editorialStorageLimits.hashtags),
+  tags: z.string().max(editorialStorageLimits.tags),
+});
+export type ManualCopyFields = z.infer<typeof manualCopyFields>;
+
+export const manualCopyDraft = manualCopyFields.extend({
+  schemaVersion: z.literal(1),
+  origin: z.literal("manual"),
+  revision,
+  approvedRevision: revision.nullable(),
+}).refine(draft => draft.approvedRevision === null || draft.approvedRevision === draft.revision);
+export type ManualCopyDraft = z.infer<typeof manualCopyDraft>;
+
 export type EditorialConflict = { field: string; savedValue: string };
 
 export function reconcileEditorialFields(base: EditorialFields, local: EditorialFields, saved: EditorialFields) {
@@ -82,13 +99,26 @@ export function initialEditorialDraft(kit: GeneratedKit): EditorialDraft {
   });
 }
 
-function selectedMetadata(draft: EditorialDraft): PublicKit {
+function normalizedMetadata(draft: ManualCopyFields): PublicKit {
   return {
-    title: draft.titles[draft.selectedTitle].trim(),
+    title: draft.title.trim(),
     description: draft.description.replace(/\r\n?/gu, "\n").trim(),
     hashtags: draft.hashtags.trim().split(/\s+/u).filter(Boolean),
     tags: draft.tags.split(/\r\n?|\n/u).map(tag => tag.trim()).filter(Boolean),
   };
+}
+
+function selectedMetadata(draft: EditorialDraft): PublicKit {
+  return normalizedMetadata({ title: draft.titles[draft.selectedTitle], description: draft.description,
+    hashtags: draft.hashtags, tags: draft.tags });
+}
+
+export function assessManualReadiness(draft: ManualCopyFields) {
+  return assessReleaseReadiness(normalizedMetadata(draft));
+}
+
+export function manualCopyProjection(draft: ManualCopyFields) {
+  return publicKit.safeParse(normalizedMetadata(draft));
 }
 
 export function assessEditorialReadiness(draft: EditorialDraft) {
@@ -101,8 +131,14 @@ export function editorialProjection(draft: EditorialDraft) {
 
 export function approvedPublicKit(value: unknown, expectedRevision: string): PublicKit | null {
   const parsed = editorialDraft.safeParse(value);
-  if (!parsed.success || parsed.data.revision !== expectedRevision || parsed.data.approvedRevision !== expectedRevision) return null;
-  const projection = editorialProjection(parsed.data);
+  if (parsed.success) {
+    if (parsed.data.revision !== expectedRevision || parsed.data.approvedRevision !== expectedRevision) return null;
+    const projection = editorialProjection(parsed.data);
+    return projection.success ? projection.data : null;
+  }
+  const manual = manualCopyDraft.safeParse(value);
+  if (!manual.success || manual.data.revision !== expectedRevision || manual.data.approvedRevision !== expectedRevision) return null;
+  const projection = manualCopyProjection(manual.data);
   return projection.success ? projection.data : null;
 }
 

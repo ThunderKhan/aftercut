@@ -35,11 +35,14 @@ function deletionReviewFailure(error: unknown): DeleteReviewState {
   return { kind: "unavailable", mayRetry: true, message: guestStorageMessage(error) };
 }
 
-function describeDeletion({ kit, hasContext, attachedTextCount, hasArtwork }: GuestDeleteReview) {
+function describeDeletion({ kit, manualCopy, hasContext, attachedTextCount, hasArtwork }: GuestDeleteReview) {
   const items: string[] = [];
   if (kit === "sample") items.push("saved sample kit and edits");
   if (kit === "approved") items.push("previously approved sample kit and edits");
   if (kit === "earlier") items.push("earlier saved sample kit and edits");
+  if (manualCopy === "draft") items.push("saved authored release copy");
+  if (manualCopy === "approved") items.push("approved authored release copy");
+  if (manualCopy === "earlier") items.push("earlier authored release copy");
   if (hasContext) items.push("release context");
   if (attachedTextCount) items.push(attachedTextCount + (attachedTextCount === 1 ? " saved text source" : " saved text sources"));
   if (hasArtwork) items.push("saved artwork or palette");
@@ -176,8 +179,10 @@ function EditProjectDialog({
             <p id="guest-rename-help" role="status">
               {review ? (
                 <>
-                  <strong>{review.approved ? "Your approved kit" : "Your current kit"} and its edits will no longer be available.</strong>{" "}
-                  Cancel to keep them, or rename and build a new kit.
+                  <strong>Renaming changes the brief, not the saved words.</strong>{" "}
+                  {review.sample && review.manual ? "The saved template and authored copy will no longer be current." :
+                    review.sample ? "The saved template will remain available to read, but can’t be newly approved or exported." :
+                      "Bring the authored copy forward and review it again before approving or exporting."}
                 </>
               ) : "This name is also the release topic. If you have a kit, you’ll need to confirm the change."}
             </p>
