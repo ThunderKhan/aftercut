@@ -1,0 +1,34 @@
+.panel {
+  display: grid;
+  gap: .75rem;
+  justify-items: start;
+}
+
+.panel p {
+  margin-block: .25rem;
+}
+
+.panel form {
+  margin-block-start: .35rem;
+}
+
+.setup code {
+  display: block;
+  max-inline-size: 100%;
+  margin-block: .5rem;
+  padding: .75rem;
+  border: 1px solid currentColor;
+  border-radius: .35rem;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+
+.panel a {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.panel button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}

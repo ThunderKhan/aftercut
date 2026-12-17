@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { getPreviewAuth } from "@/server/auth/config";
 import { type LoginNotice, loginNotices } from "@/server/auth/http";
+import { getLocalMfaConfig } from "@/server/auth/mfa-local";
 
 import "./login.css";
 
@@ -46,6 +47,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               <button type="submit">Request sign-in link</button>
             </form>
           )}
+          {getLocalMfaConfig() && <p><Link href="/login/mfa" prefetch={false}>Verify with authenticator</Link></p>}
           <form method="post" action="/auth/signout">
             <button type="submit">Sign out of this browser</button>
           </form>
