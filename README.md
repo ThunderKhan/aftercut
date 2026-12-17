@@ -25,10 +25,11 @@ Creative brief + optional assets → Creative context → Release kit → Human 
 
 ## Status
 
-The landing walkthrough and `/demo` show fictional examples. Guest Studio uses
-an explicitly labeled local template; your draft stays in your browser, and no AI
-provider is called. If account generation is enabled, it is separate and does not
-substitute a guest template when a provider is unavailable. See the [local guest guide](docs/LOCAL-PREVIEW.MD).
+The landing page has one clearly labeled fictional Guest Studio preview.
+Guest Studio saves drafts and the copy you write in your browser without calling a
+provider. Previously saved guest samples remain available in that browser.
+Account generation is separate; if unavailable, it explains why and never
+substitutes example copy. See the [local guest guide](docs/LOCAL-PREVIEW.MD).
 
 For the separate **account preview**, read the [Windows/WSL owner setup](docs/LOCAL-OWNER-SETUP.MD).
 It covers sign-in, the authenticator, optional project storage and the exact
@@ -51,7 +52,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Use **Start a release** on the
+Open [localhost:3000](http://localhost:3000). Use **Open Studio** on the
 landing page or go directly to [Guest Studio](http://localhost:3000/studio/new).
 The [guest walkthrough](docs/LOCAL-PREVIEW.MD#what-to-show) needs no account,
 environment variables or provider key. Stop with Ctrl+C.
@@ -83,7 +84,7 @@ then `npm start`.
   from browser modules and `"use client"` entries. It rejects server and
   Node-only imports and opaque dynamic imports there. The generation routes
   and provider modules cannot import the guest Quick template, language sample
-  or demo kits, even through shared modules. This check covers the known source
+  or the landing preview, even through shared modules. This check covers the known source
   paths in `scripts/boundaries.mjs`, not third-party package internals.
 - **Secrets:** never add real credentials, even in tests. Use ignored
   `.env.local` only for local settings. `npm run check:secrets` checks tracked

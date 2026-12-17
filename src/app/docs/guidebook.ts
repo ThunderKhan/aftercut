@@ -1,5 +1,5 @@
 // Reviewed public copy only. This index never reads repository Markdown, app storage or uploads.
-type GuideLink = Readonly<{ href: "/studio/new" | "/studio" | "/demo" | "/studio/generate"; label: string }>;
+type GuideLink = Readonly<{ href: "/studio/new" | "/studio" | "/#guest-preview" | "/studio/generate"; label: string }>;
 type Guide = Readonly<{
   id: string;
   title: string;
@@ -12,14 +12,14 @@ type Guide = Readonly<{
 export const guides: readonly Guide[] = [
   {
     id: "getting-started", title: "Getting started",
-    summary: "Open a guest project or see a finished example.",
-    terms: ["quick start", "first draft", "language", "English", "Hindi", "हिन्दी", "demo", "guest", "song", "film", "music video", "trailer"],
+    summary: "Start a guest draft or preview the review step.",
+    terms: ["quick start", "first draft", "language", "English", "Hindi", "हिन्दी", "preview", "guest", "song", "film", "music video", "trailer"],
     entries: [
       { title: "Start with a topic", text: "Enter a working title or a short description. A format is optional. Choose Create local draft to save it. You don’t need an account or an API key." },
       { title: "Open account projects", text: "Account projects are separate from guest drafts and generated kits. On a configured owner preview, sign in and verify a second factor to open or save account draft details. From a guest draft, Review a copy for your account lets you check the topic, format and language before choosing to copy them. The browser original stays put." },
       { title: "Choose an appearance", text: "In Settings, choose System, Light or Dark. The choice applies to Studio and Settings in this browser only. It doesn’t change the landing page or follow your sign-in." },
-      { title: "Build a local sample", text: "Choose English (default) or Hindi when you create the draft. Then select Build local sample. The template changes the wording around your topic without translating it or calling an AI model." },
-      { title: "See the finished shape", text: "The guest demo shows prewritten fictional releases. Looking at them does not create a project or change your drafts." },
+      { title: "Write your own release copy", text: "A new guest draft starts with no generated copy. Choose Start writing release copy for a blank title, description, hashtags and YouTube tags. Previously saved guest samples are still in this browser." },
+      { title: "Try the Guest Studio preview", text: "The landing page has one small fictional example. It does not create a project, save your edits or call a model." },
     ],
     link: { href: "/studio/new", label: "Start a guest project" },
   },
@@ -28,19 +28,19 @@ export const guides: readonly Guide[] = [
     summary: "Choose a title angle, add context and approve a revision.",
     terms: ["edit", "approval", "readiness", "deep", "evidence lens", "release lens", "palette", "lyrics", "script"],
     entries: [
-      { title: "Shape the public copy", text: "Compare five title strategies, then edit the selected title, description, hashtags and YouTube tags. Save to keep the draft, or approve it when the readiness review has no blocking findings. Readiness is a local check, not platform acceptance or a spoiler review." },
+      { title: "Shape the public copy", text: "Write or edit the title, description, hashtags and YouTube tags. A kit with multiple title strategies lets you choose one before approval. Save to keep the draft, or approve it when the readiness review has no blocking findings. Readiness is a local check, not platform acceptance or a spoiler review." },
       { title: "Inspect what you supplied", text: "Open Private release inputs if you want to add context. Add notes, text sources or artwork, then open the Evidence Lens to inspect local details such as text passages and measured colors. Links are saved as references, not read or treated as evidence." },
       { title: "Preview before approval", text: "Release Lens shows the selected title and description as you edit. Switch between Desktop and Phone, or choose Show full text to remove clipping. This is an approximation, not a promise about YouTube. If you kept a resized cover, you can show it here without adding it to the export." },
-      { title: "Review after a change", text: "Editing approved copy clears approval. Saving private inputs or renaming a draft makes its kit out of date. Before changing inputs, save your edits and select Keep when replacing this sample for the fields you want to keep. Read the previous saved kit shows the saved copy without approval or export. An explicit replacement keeps only the chosen saved fields and needs fresh approval. Live Deep analysis is not enabled." },
+      { title: "Review after a change", text: "Editing approved copy clears approval. An input change can make a saved kit out of date. You can read earlier saved copy, but the older approval does not carry forward. Live Deep analysis is not enabled." },
     ],
     link: { href: "/studio", label: "Open your projects" },
   },
   {
     id: "providers", title: "Providers & BYOK",
-    summary: "How guest templates differ from account generation.",
+    summary: "Why local writing is separate from account generation.",
     terms: ["api key", "model", "inference", "managed", "cost", "billing", "quota", "google", "supabase", "groq", "openai", "grok", "xai", "gemini", "openrouter", "saved keys", "gpt-oss", "20b"],
     entries: [
-      { title: "No live generation in Guest Studio", text: "The local sample does not send your topic, notes or artwork to a model, and it doesn’t incur model usage. An identity example shows naming only. It does not make that model available." },
+      { title: "No live generation in Guest Studio", text: "Guest drafts and the landing preview do not send your topic, notes or artwork to a model. Guests write their own copy; new drafts do not get example text in place of generation." },
       { title: "Manage keys in Settings", text: "Open Studio → Settings. On a configured installation, sign in to add, replace or remove a provider key. You don’t need an environment file. A fingerprint means the key was saved, not that the provider accepted it. Removing it here doesn’t revoke it at the provider." },
       { title: "Choose a model", text: "In Account generation, check account access on an authorized Linux or WSL runner. Choose an enabled provider and model, then use the saved key or enter a one-request key. Refresh access after changing keys. Never put a key in notes or a draft." },
       { title: "Review the allowance", text: "Check your free allowance and data terms before sending a public topic. One attempt per UTC day covers all providers, including failures. Grok from xAI is priced and disabled. It’s not Groq." },
@@ -78,7 +78,7 @@ export const guides: readonly Guide[] = [
       { title: "Can’t save a change?", text: "Leave the draft open and keep a separate copy of important edits. If the browser reports that storage is unavailable, allow site storage and try again. If another tab changed the same kit, choose Review latest saved revision. Edits to different fields can be combined. For conflicts, compare the saved values before keeping or discarding your edits. Save again to keep the result." },
       { title: "Copy or download unavailable?", text: "Finish approval for the current draft. If clipboard access is blocked, the editor offers a manual copy field. If a download doesn’t start, check the browser’s download permissions or use Copy public kit." },
     ],
-    link: { href: "/demo", label: "See the offline examples" },
+    link: { href: "/#guest-preview", label: "See the Guest Studio preview" },
   },
 ];
 
