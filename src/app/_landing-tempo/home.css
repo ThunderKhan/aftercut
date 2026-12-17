@@ -34,29 +34,26 @@
   text-wrap: balance;
 }
 .tempo-landing .platform-term {
-  display: inline-block;
-  position: relative;
-  color: var(--landing-ink);
-  font-weight: 550;
+  /* The artwork occupies half the original artboard's height. Keep its
+     transparent margins without making the line of copy taller. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 6.1em;
+  block-size: 1.45em;
+  vertical-align: -.4em;
+  margin-inline: -.18em;
+  overflow: visible;
+  border-radius: 4px;
 }
-.tempo-landing .platform-term::before,
-.tempo-landing .platform-term::after {
-  position: absolute;
-  content: "";
-  inset: auto 0 .05em;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--landing-border);
+.tempo-landing .platform-term img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
 }
-.tempo-landing .platform-term::after {
-  background: var(--landing-action);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform .24s var(--ease);
-}
-.tempo-landing .platform-term[aria-expanded=true]::after {
-  transform: scaleX(1);
-}
+.tempo-landing .platform-label { display: none; }
+.tempo-landing .platform-term:focus-visible { outline-offset: 2px; }
 .tempo-landing .platform-explanation {
   position: absolute;
   inset: auto 0 100%;
@@ -208,6 +205,8 @@
   .tempo-landing .block-gap { margin-top: 40px; }
 }
 @media (forced-colors: active) {
+  .tempo-landing .platform-term img { display: none; }
+  .tempo-landing .platform-label { display: inline; text-decoration: underline; }
   .tempo-landing .film-title { color: CanvasText; background: Canvas; }
   .tempo-landing .slide { filter: none; }
 }

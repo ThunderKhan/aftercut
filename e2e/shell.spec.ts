@@ -51,13 +51,26 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(primary).toHaveCSS("background-color", "rgb(180, 60, 0)");
     await expect(primary).toHaveCSS("color", "rgb(255, 255, 255)");
     const platform = hero.getByRole("button", { name: "YouTube", exact: true });
+    const logo = platform.locator("img");
+    await expect(logo).toHaveAttribute("src", "/landing-tempo/youtube-logo.svg");
+    await expect(logo).toHaveAttribute("alt", "YouTube");
+    await expect(logo).toHaveJSProperty("naturalWidth", 818);
+    await expect(logo).toHaveJSProperty("naturalHeight", 275);
     await page.locator("#content").focus();
     await page.keyboard.press("Tab");
     await expect(platform).toBeFocused();
     const detail = hero.getByRole("tooltip");
     await expect(detail).toHaveText("Aftercut prepares the words. You upload the video and publish it yourself.");
+    if (reduced) await expect(platform).toHaveCSS("transform", "none");
+    else await expect(platform).not.toHaveCSS("transform", "none");
     await page.keyboard.press("Escape");
     await expect(platform).toBeFocused();
+    await expect(detail).toBeHidden();
+    await platform.hover();
+    await expect(detail).toBeVisible();
+    await platform.click();
+    await expect(platform).toHaveAttribute("aria-expanded", "true");
+    await platform.click();
     await expect(detail).toBeHidden();
 
     const walkthrough = hero.getByRole("link", { name: "See how it works", exact: true });
