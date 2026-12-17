@@ -155,3 +155,14 @@ The historical table above still lists every original ticket and its direct prer
 | AC-066 | Partial exact operator endpoint/metadata policy, no custom dispatch/key/inference qualification. Its predecessor is AC-047; it does not block AC-057 in the canonical graph. |
 
 Safe source work can proceed ahead of acceptance without silently closing predecessor tickets. The shortest acceptance path still starts with T01 (AC-002/003/009), then real guest Quick and P0, then Deep/section safeguards, then cumulative account/export/release checks, then Pages and Relay. The Studio review branch changes only local interaction and guarded source; no provider, authentication service, SQL, publishing service or deployment ran.
+
+### Workspace review checkpoint
+
+- `b943f4a`: Studio shell and active navigation, browser-only draft search, save/approval announcements, no-op legacy reconciliation, profile re-entry and exact local email host guard.
+- `e6480d1`: one bounded previous set of saved public-copy fields, stored in the existing local manual row and shown in an owned read-only comparison. Invalid optional history is ignored. No database schema change, approval swap, historical export or implicit copy.
+- `9689d54`: return keyboard focus after explicitly stopping an account request; refuse unsupported C1 controls at local release approval/export without rewriting the saved draft.
+- `c7e57f8`: same-brief, clean-editor-only recovery of reviewed previous words into **unsaved** inputs, with current row and snapshot rechecked immediately before loading and focus restored to the editor. Later ordinary save and explicit approval still apply. No fork or immutable version timeline.
+
+Verification status: at `287adf1`, the 131 application-source files passed a read-only TypeScript 6.0.3 check using the pinned dependencies (no generated Next route types or app runtime). The last functional edit adds the existing editor-heading focus pattern. All staged paths and bytes were matched against the review branch. No manual or browser tests, live requests, SQL application, planned provider enablement, or deployments ran. Existing branch CI does not trigger on review-only pushes, so runtime acceptance stays open.
+
+Resume in dependency order: AC-002/003/009 require separately authorized external evidence; don't add fixture fallback. Keep AC-021/022/023/024 closed at their real adapter/owned-CAS prerequisites. AC-032 explicitly needs a known rich schema, vetted editor dependency and round-trip; simple text recovery above is partial AC-033/034 work, not a replacement. Do not expose candidate CSV/PDF without approved snapshot/renderer and the required privacy/cell/Unicode checks. Keep Google/SMTP and owner SQL operational gates in place. Continue authorized local-only correctness or evidence increments rather than changing the tracker labels.
