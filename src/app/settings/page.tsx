@@ -20,7 +20,7 @@ export default function SettingsPage() {
     <StudioAppearanceScope>
       <StudioFrame
         compact
-        hideSettings
+        surface="settings"
         title="Settings"
         lead="Set up Studio in this browser and manage your provider keys. Choose a model when you generate."
         actionHref="/studio"

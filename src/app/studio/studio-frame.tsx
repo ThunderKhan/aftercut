@@ -1,6 +1,29 @@
 import type { ReactNode, Ref } from "react";
 import Link from "next/link";
 
+import styles from "./studio-workspace.module.css";
+
+type Surface = "projects" | "new" | "project" | "account" | "generate" | "settings";
+type Destination = "projects" | "account" | "generate" | "settings" | "help" | "login";
+
+const destinations = {
+  projects: { label: "Projects", href: "/studio", icon: "M3 5.5h4.5l1.7 2H17v8H3z" },
+  account: { label: "Account projects", href: "/studio/account", icon: "M6.5 9V7a3.5 3.5 0 0 1 7 0v2M5 9h10v7.5H5z" },
+  generate: { label: "Generation", href: "/studio/generate", icon: "M4 6h12M4 10h7M4 14h4m5-2 2 2-2 2" },
+  settings: { label: "Settings", href: "/settings", icon: "M3 6h14M3 10h14M3 14h14M7 4v4m6 0v4m-4 0v4" },
+  help: { label: "Help and docs", href: "/docs", icon: "M4 4.5h5.5l1 2H16v9H4zm3.5 5h5m-5 3h5" },
+  login: { label: "Sign in", href: "/login", icon: "M11.5 4.5H16v11h-4.5m-8-5.5h8m-3-3 3 3-3 3" },
+} satisfies Record<Destination, { label: string; href: string; icon: string }>;
+
+const labels: Record<Surface, string> = {
+  projects: "Projects",
+  new: "New draft",
+  project: "Release draft",
+  account: "Account projects",
+  generate: "Generation",
+  settings: "Settings",
+};
+
 export function StudioGuideLink({ children }: { children: ReactNode }) {
   // Open help separately so following it cannot unmount an unsaved draft.
   return (
@@ -10,8 +33,46 @@ export function StudioGuideLink({ children }: { children: ReactNode }) {
   );
 }
 
+function WorkspaceNavigation({ surface, hideSettings }: { surface: Surface; hideSettings: boolean }) {
+  function entry(key: Destination) {
+    if (hideSettings && surface !== "settings" && key === "settings") return null;
+    const target = destinations[key];
+    const current = key === surface ? "page" : key === "projects" && (surface === "new" || surface === "project") ? "location" : undefined;
+    const separate = !current && (key === "settings" || key === "help" || key === "login");
+    return (
+      <li key={key}>
+        <Link
+          href={target.href}
+          className={key === "login" ? styles.signIn : styles.navigationLink}
+          aria-current={current}
+          prefetch={false}
+          target={separate ? "_blank" : undefined}
+          rel={separate ? "noopener noreferrer" : undefined}
+        >
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45"
+            strokeLinecap="round" strokeLinejoin="round"><path d={target.icon} /></svg>
+          {target.label}{separate && <span className="sr-only"> (opens in a new tab)</span>}
+        </Link>
+      </li>
+    );
+  }
+
+  return (
+    <nav className={styles.navigation} aria-label="Workspace">
+      <div className={styles.navigationGroup}>
+        <p aria-hidden="true" className={styles.navigationLabel}>Workspace</p>
+        <ul role="list">{(["projects", "account", "generate"] as const).map(entry)}</ul>
+      </div>
+      <div className={styles.navigationGroup}>
+        <p aria-hidden="true" className={styles.navigationLabel}>Preferences and access</p>
+        <ul role="list">{(["settings", "help", "login"] as const).map(entry)}</ul>
+      </div>
+    </nav>
+  );
+}
+
 export function StudioFrame({
-  title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef,
+  title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef, surface = "project",
 }: {
   title: string;
   lead: string;
@@ -21,31 +82,44 @@ export function StudioFrame({
   compact?: boolean;
   hideSettings?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
+  surface?: Surface;
 }) {
   return (
-    <div className="studio-entry guest-studio" data-compact={compact || undefined}>
+    <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined} data-studio-surface={surface}>
       <a className="studio-skip" href="#studio-main">Skip to content</a>
-      <header className="studio-header">
-        <Link className="studio-wordmark" href="/" aria-label="Aftercut home">
-          AFTERCUT<span aria-hidden="true">.</span>
+      <header className={styles.appBar} aria-label="Studio toolbar">
+        <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio projects" prefetch={false}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 26 25" fill="currentColor"><path d="M10 1h7L8 24H1zM19 1h7l-9 23h-7z" /></svg>
+          <span>Aftercut</span>
         </Link>
-        <nav aria-label="Studio" className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
-          <StudioGuideLink>Help</StudioGuideLink>
-          {!hideSettings && (
-            <Link className="guest-text-link" href="/settings" prefetch={false} target="_blank" rel="noopener noreferrer">
-              Settings<span className="sr-only"> (opens in a new tab)</span>
-            </Link>
-          )}
-          <Link className={compact ? "guest-quiet" : "studio-primary"} href={actionHref}>
-            {actionLabel}
-          </Link>
-        </nav>
+        <div className={styles.toolbar}>
+          <div className={styles.breadcrumbs}>
+            <ol role="list" aria-label="Current workspace location">
+              <li><span>Studio</span></li>
+              <li><span aria-hidden="true" className={styles.divider}>/</span><span aria-current="page">{labels[surface]}</span></li>
+            </ol>
+          </div>
+          <Link className={surface === "projects" ? "studio-primary" : `guest-quiet ${styles.secondaryAction}`}
+            href={actionHref} prefetch={false}>{actionLabel}</Link>
+        </div>
+        <details className={styles.mobileNavigation}>
+          <summary>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"
+              strokeLinecap="round"><path d="M4 6h12M4 10h12M4 14h12" /></svg>
+            Workspace
+            <svg className={styles.disclosureChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
+              fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg>
+          </summary>
+          <WorkspaceNavigation surface={surface} hideSettings={hideSettings} />
+        </details>
       </header>
-      <main className="studio-main" id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
-        <div className="studio-intro">
-          {!compact && <p className="studio-eyebrow"><span aria-hidden="true" /> Guest studio</p>}
-          <h1 className="studio-title" id="studio-title" ref={headingRef} tabIndex={compact ? -1 : undefined}>{title}</h1>
-          <p className="studio-lead">{lead}</p>
+      <aside className={styles.rail}>
+        <WorkspaceNavigation surface={surface} hideSettings={hideSettings} />
+      </aside>
+      <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
+        <div className={`studio-intro ${styles.intro}`}>
+          <h1 className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+          <p className={`studio-lead ${styles.lead}`}>{lead}</p>
         </div>
         {children}
       </main>

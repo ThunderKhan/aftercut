@@ -23,10 +23,11 @@ export default async function AccountProjectsPage({
   return (
     <StudioFrame
       compact
+      surface="account"
       title="Account projects"
       lead="Save draft details to your signed-in account. Guest drafts and generated kits stay separate."
       actionHref="/studio"
-      actionLabel="Guest Studio"
+      actionLabel="Browser projects"
     >
       <AccountWorkspace key={initialProject ?? "all"} initialProject={initialProject} />
     </StudioFrame>
