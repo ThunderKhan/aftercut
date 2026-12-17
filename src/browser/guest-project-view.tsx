@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { getGuestProject, guestStorageMessage, saveGuestReleaseContext } from "@/browser/guest-project-store";
+import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestReleaseContext } from "@/browser/guest-project-store";
 import { GuestContextEditor } from "@/browser/guest-context-editor";
+import { GuestTextSources } from "@/browser/guest-text-sources";
 import { GuestQuickKit } from "@/browser/quick-kit";
 import { guestFormatLabel, type GuestProject } from "@/services/guest-project";
 
@@ -61,6 +62,31 @@ export function GuestProjectView({ id }: { id: string }) {
             const updated = await saveGuestReleaseContext(project, draft);
             setOutcome({ kind: "loaded", project: updated });
             return updated.releaseContext ? { ok: true, value: updated.releaseContext } : { ok: true };
+          } catch (error) {
+            return { ok: false, message: guestStorageMessage(error) };
+          }
+        }}
+      />
+      <GuestTextSources
+        key={project.id}
+        sources={project.textSources ?? []}
+        attach={async (prepared, retention) => {
+          try {
+            const result = await attachGuestTextSource(project, prepared, retention);
+            if (result.state === "limit") return { ok: false, message: "Remove a saved text source before attaching another." };
+            if (result.state === "duplicate") return { ok: false, message: "That exact file is already attached." };
+            if (result.state !== "saved") return { ok: false, message: "Could not attach this copy." };
+            setOutcome({ kind: "loaded", project: result.project });
+            return { ok: true };
+          } catch (error) {
+            return { ok: false, message: guestStorageMessage(error) };
+          }
+        }}
+        remove={async (sourceId) => {
+          try {
+            const updated = await removeGuestTextSource(project, sourceId);
+            setOutcome({ kind: "loaded", project: updated });
+            return { ok: true };
           } catch (error) {
             return { ok: false, message: guestStorageMessage(error) };
           }

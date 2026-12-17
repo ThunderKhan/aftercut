@@ -1,5 +1,6 @@
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
+import { privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
 import {
   normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
@@ -189,6 +190,54 @@ export async function saveGuestReleaseContext(project: GuestProject, draft: Rele
     const updated = guestProject.parse({
       ...rest,
       ...(releaseContext ? { releaseContext } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    destination.put(updated);
+    return updated;
+  });
+}
+
+type AttachTextResult = { state: "saved"; project: GuestProject } | { state: "limit" | "duplicate" };
+
+export function attachGuestTextSource(
+  project: GuestProject, prepared: PreparedTextSource, retention: TextRetention,
+): Promise<AttachTextResult> {
+  return changeDraft<AttachTextResult>(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const existing = current.textSources ?? [];
+    if (existing.length >= privateTextSourceLimit) return { state: "limit" };
+    if (existing.some(({ name, kind, text }) => name === prepared.name && kind === prepared.kind && text === prepared.text)) {
+      return { state: "duplicate" };
+    }
+
+    const updatedAt = new Date().toISOString();
+    const source = retainPrivateTextSource(prepared, retention, updatedAt, () => crypto.randomUUID());
+    const updated = guestProject.parse({
+      ...current,
+      textSources: [...existing, source],
+      sourceIds: [...new Set([...(current.sourceIds ?? []), ...source.spans.map(({ id }) => id)])],
+      revision: crypto.randomUUID(),
+      updatedAt,
+    });
+    destination.put(updated);
+    return { state: "saved", project: updated };
+  });
+}
+
+export function removeGuestTextSource(project: GuestProject, sourceId: string): Promise<GuestProject> {
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { textSources: existing, sourceIds: oldIds, ...rest } = current;
+    const removed = existing?.find(({ id }) => id === sourceId);
+    if (!removed || !existing) throw new GuestProjectError("missing");
+    const remaining = existing.filter(({ id }) => id !== sourceId);
+    const removedIds = new Set(removed.spans.map(({ id }) => id));
+    const sourceIds = oldIds?.filter((id) => !removedIds.has(id)) ?? [];
+    const updated = guestProject.parse({
+      ...rest,
+      ...(remaining.length ? { textSources: remaining } : {}),
       ...(sourceIds.length ? { sourceIds } : {}),
       revision: crypto.randomUUID(),
       updatedAt: new Date().toISOString(),

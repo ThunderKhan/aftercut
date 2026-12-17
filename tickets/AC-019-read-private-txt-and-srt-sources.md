@@ -1,8 +1,8 @@
 # AC-019 — Read private TXT and SRT sources
 
-- Status: OPEN
+- Status: IN_PROGRESS
 - Priority: P1
-- Owner: Unassigned
+- Owner: Codex
 - Blocked by: [AC-018](AC-018-attach-optional-release-context.md) (source reference model)
 - Shared write scope: Text import and guest asset metadata
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T04, [03.PRD.MD](../docs/03.PRD.MD) R01, R04, R14, [05.UI-UX.MD](../docs/05.UI-UX.MD), [10.CONTRACTS.MD](../docs/10.CONTRACTS.MD), [11.AI-PIPELINE.MD](../docs/11.AI-PIPELINE.MD), [12.SECURITY.MD](../docs/12.SECURITY.MD)
@@ -27,12 +27,13 @@ Evidence plan: Parser fixtures and phone upload and removal trace. Link redacted
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: Codex · `ac/AC-019-private-text-sources`
+- Base and tested revisions: `1df53d3db31c051a382245f63af8a37957e0371b` plus this AC-019 source overlay (basic type integration)
+- PR and artifacts: [branch](https://github.com/ThunderKhan/aftercut/tree/ac/AC-019-private-text-sources) · [UTF-8 and subtitle parser](../src/services/private-text.ts) · [private text editor](../src/browser/guest-text-sources.tsx)
+- PASS — `tsc --noEmit --incremental false` and `git diff --check` on the pinned AC-018 checkout with the AC-019 overlay.
+- NOT RUN — Fixture suite, browser reload/removal or malformed-source traces, touch/accessibility checks, full checks, or analysis; deferred to batch verification.
+- Limitations and outstanding blockers: Text-only local input, max 128 KiB and six files. Standard numbered SubRip timing only. The form never performs analysis or transfer; remove-after-analysis is recorded for the later analysis flow, not simulated.
+- Review and acceptance: Pending batch verification. Does not alter the P0 preview.
+- Handoff: `readPrivateTextEvidence` exposes normalized passage spans and optional cue timing as private creator data. Do not transfer without separate consent and handling of the retention choice.
 
 [Ticket rules](TICKET-RULES.md)
