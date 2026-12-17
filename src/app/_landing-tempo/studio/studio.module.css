@@ -7,17 +7,17 @@
   border: 1px solid var(--landing-border, #dbd9d3);
   border-radius: 16px;
 }
-.header, .steps, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .header { justify-content: space-between; }
 .header p, .workspace p { margin: 0; }
 .status { color: var(--landing-ink-secondary, #322f2f); font-size: .875rem; }
-.steps { padding-block: .75rem; border-block: 1px solid var(--landing-border, #dbd9d3); }
+.current { margin: .75rem 0; padding-block: .75rem; border-block: 1px solid var(--landing-border, #dbd9d3); font-size: 1.1rem; }
 .steps button, .header button, .actions button {
   min-height: 44px; border-radius: 999px; padding: .35rem .9rem;
   border: 1px solid var(--landing-border, #dbd9d3);
   background: var(--landing-surface, #fff); color: inherit; text-align: left;
 }
-.steps button[aria-current="step"], .actions button {
+.actions button {
   background: var(--landing-action-fill, #b43c00);
   color: var(--landing-on-action, #fff);
 }
@@ -35,7 +35,7 @@
 .art img { display: block; width: 100%; height: auto; border-radius: 8px; }
 .review { display: grid; gap: .65rem; overflow-wrap: anywhere; }
 .review > p:last-child { white-space: pre-wrap; }
-.pointer { color: var(--landing-action-ink, #be3d00); font-weight: 700; }
+.pointer { pointer-events: none; color: var(--landing-action-ink, #be3d00); font-weight: 700; }
 @media (max-width: 560px) { .brief { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) {
   .pointer { animation: cue .3s ease-out both; }

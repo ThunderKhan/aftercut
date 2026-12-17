@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePaused } from "./MotionProvider";
 import styles from "./studio/studio.module.css";
 
-const steps = ["Brief", "Edit", "Review"] as const;
-type Step = (typeof steps)[number];
+type Step = "Brief" | "Edit" | "Review";
+const guidedTopic = "Blue Hour, a short film set at dusk";
 const next: Record<Step, Step | null> = { Brief: "Edit", Edit: "Review", Review: null };
 const sampleTitle = "Blue Hour";
 const alternatives = [sampleTitle, "Blue Hour: A short film", "The City at Last Light"] as const;
@@ -25,19 +25,20 @@ export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; al
   const reduced = useSyncExternalStore(subscribe, getMotion, () => true);
   const [visible, setVisible] = useState(false);
   const [tour, setTour] = useState(false);
+  const [frame, setFrame] = useState(0);
   const [step, setStep] = useState<Step>("Brief");
-  const tabs = useRef<HTMLElement>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
   const [topic, setTopic] = useState(sampleTitle);
   const [format, setFormat] = useState("Short film");
   const [hashtag, setHashtag] = useState("#BlueHour");
   const [title, setTitle] = useState(sampleTitle);
   const [description, setDescription] = useState(sampleDescription);
-  const [model, setModel] = useState("sample-quick");
+  const [model, setModel] = useState("gpt-oss");
   const active = tour && visible && !paused && !reduced;
 
   useEffect(() => {
     const node = root.current;
-    if (!node) return;
+    if (!node || typeof IntersectionObserver === "undefined") return;
     let inView = false;
     const sync = () => setVisible(inView && !document.hidden);
     const observer = new IntersectionObserver(([entry]) => {
@@ -52,17 +53,18 @@ export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; al
   useEffect(() => {
     if (!active) return;
     const timer = window.setTimeout(() => {
+      if (frame < 14) { setFrame(frame + 1); return; }
       const following = next[step];
-      if (following) setStep(following);
+      if (following) { setStep(following); setFrame(0); }
       else setTour(false);
-    }, 3000);
+    }, 200);
     return () => window.clearTimeout(timer);
-  }, [active, step]);
+  }, [active, frame, step]);
 
   function choose(value: Step) {
     setTour(false);
     setStep(value);
-    tabs.current?.querySelector<HTMLButtonElement>(`button[data-step="${value}"]`)?.focus();
+    stepHeading.current?.focus();
   }
 
   return (
@@ -71,31 +73,28 @@ export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; al
         <p className={styles.status}>Fictional example. No model is called. Nothing is saved.</p>
         {!reduced && <button type="button" disabled={paused} onClick={() => {
           if (tour) setTour(false);
-          else { setStep("Brief"); setTour(true); }
+          else { setStep("Brief"); setFrame(0); setTour(true); }
         }}>{tour ? "Stop walkthrough" : "Play walkthrough"}</button>}
       </div>
       <div onFocusCapture={() => setTour(false)} onPointerDownCapture={() => setTour(false)}>
-        <nav ref={tabs} aria-label="Preview steps" className={styles.steps}>
-          {steps.map((value) => <button type="button" key={value} data-step={value} aria-current={step === value ? "step" : undefined} onClick={() => choose(value)}>
-            {active && step === value && <span className={styles.pointer} aria-hidden="true">↳ </span>}
-            {value}
-          </button>)}
-        </nav>
+        <h3 ref={stepHeading} tabIndex={-1} className={styles.current} aria-current="step">{step}</h3>
         <div className={styles.workspace}>
           {step === "Brief" && <div className={styles.brief}>
             <div className={styles.fields}>
-              <label>Release topic<input value={topic} maxLength={120} onChange={(event) => setTopic(event.currentTarget.value)} /></label>
+              <label>Release topic<input value={tour ? guidedTopic.slice(0, frame * 3) : topic} maxLength={120} onChange={(event) => setTopic(event.currentTarget.value)} /></label>
               <label>Release type<select value={format} onChange={(event) => setFormat(event.currentTarget.value)}><option>Short film</option><option>Song</option></select></label>
               <label>Preview model
                 <select value={model} onChange={(event) => setModel(event.currentTarget.value)}>
-                  <option value="sample-quick">Example model · Quick</option>
-                  <option value="sample-deep">Example model · Detailed</option>
+                  <option value="gpt-oss">GPT-OSS</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                  <option value="astra">GPT-6.3 Astra</option>
                 </select>
               </label>
-              <p className={styles.status}>The next step opens the same fictional Blue Hour copy. It is not based on your topic or model choice.</p>
-              <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Edit prepared copy</button></div>
+              <p className={styles.status}>Example names only. The next step opens the same fictional Blue Hour copy. It is not based on your topic or model choice.</p>
+              <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Edit prepared copy</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
             </div>
-            {referenceArt && <figure className={styles.art}><Image src={referenceArt.src} alt={referenceArt.alt} width={640} height={400} unoptimized /></figure>}
+            {referenceArt && (!tour || frame >= 5) && <figure className={styles.art}><Image src={referenceArt.src} alt={referenceArt.alt} width={640} height={400} unoptimized /><figcaption className={styles.status}>Prepared reference image</figcaption></figure>}
           </div>}
           {step === "Edit" && <div className={styles.fields}>
             <label>Prepared title choices<select value={alternatives.find((option) => option === title) ?? ""} onChange={(event) => { if (event.currentTarget.value) setTitle(event.currentTarget.value); }}><option value="">Custom title</option>{alternatives.map((option) => <option key={option}>{option}</option>)}</select></label>
@@ -103,14 +102,14 @@ export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; al
             <label>Release description<textarea value={description} maxLength={1000} onChange={(event) => setDescription(event.currentTarget.value)} /></label>
             <label>Hashtag<input value={hashtag} maxLength={80} onChange={(event) => setHashtag(event.currentTarget.value)} /></label>
             <p className={styles.status}>Review shows your edits to the prepared example. It does not run a model.</p>
-            <div className={styles.actions}><button type="button" onClick={() => choose("Review")}>Review copy</button></div>
+            <div className={styles.actions}><button type="button" onClick={() => choose("Brief")}>Back to brief</button><button type="button" onClick={() => choose("Review")}>Review copy</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
           </div>}
           {step === "Review" && <div className={styles.review}>
             <p className={styles.status}>Review your wording before approving and exporting it in Studio.</p>
             <p><strong>{title || "No title entered"}</strong></p>
             <p>{description || "No description entered"}</p>
             {hashtag && <p>{hashtag}</p>}
-            <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Return to editing</button></div>
+            <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Return to editing</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
           </div>}
         </div>
       </div>
