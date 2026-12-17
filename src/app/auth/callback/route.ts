@@ -10,12 +10,16 @@ export async function GET(request: NextRequest) {
   const code = readCallbackValue(request, "code");
   if (!code) return loginRedirect("sign-in-failed");
 
+  let session: ReturnType<typeof createPreviewSession> | undefined;
   try {
-    const session = createPreviewSession(request, config);
+    session = createPreviewSession(request, config);
     const { data, error } = await session.client.auth.exchangeCodeForSession(code);
-    if (error || !data.session || !data.user) return loginRedirect("sign-in-failed");
+    if (error || !data.session || !data.user) {
+      return session.applyVerifierCleanup(loginRedirect("sign-in-failed"));
+    }
     return session.apply(authRedirect("/studio"));
   } catch {
-    return loginRedirect("sign-in-failed");
+    const response = loginRedirect("sign-in-failed");
+    return session?.applyVerifierCleanup(response) ?? response;
   }
 }

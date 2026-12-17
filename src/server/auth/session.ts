@@ -6,14 +6,31 @@ import type { NextRequest, NextResponse } from "next/server";
 import type { PreviewAuth } from "./config";
 
 const cookieName = "aftercut-preview-auth";
-const verifierName = cookieName + "-code-verifier";
-const inNamespace = (name: string) => name === cookieName || name.startsWith(cookieName + ".") ||
-  name === verifierName || name.startsWith(verifierName + ".");
+// Match the pinned SSR session, legacy verifier, flow index and individual
+// verifier families, optionally followed by a canonical numeric chunk suffix.
+const authCookie = /^aftercut-preview-auth(-code-verifier|-flows-code-verifier|-flow-[A-Za-z0-9_-]{8,64}-code-verifier)?(?:\.(?:0|[1-9][0-9]*))?$/;
+const verifierLifetimeSeconds = 20 * 60;
+
+function cookieFamily(name: string): "session" | "verifier" | null {
+  const match = authCookie.exec(name);
+  if (!match || match[0] !== name) return null;
+  return match[1] ? "verifier" : "session";
+}
+
+function writeCookie(response: NextResponse, name: string, value: string, options: CookieOptions) {
+  const maxAge = cookieFamily(name) === "verifier"
+    ? Math.min(options.maxAge ?? verifierLifetimeSeconds, verifierLifetimeSeconds)
+    : options.maxAge;
+  response.cookies.set(name, value, {
+    path: "/", sameSite: "lax", httpOnly: true, secure: false,
+    maxAge, expires: options.expires,
+  });
+}
 
 // Isolated server-only PKCE adapter; not an account or project ownership boundary.
 export function createPreviewSession(request: NextRequest, config: PreviewAuth) {
   const known = new Map(request.cookies.getAll()
-    .filter(({ name }) => inNamespace(name))
+    .filter(({ name }) => cookieFamily(name) !== null)
     .map(({ name, value }) => [name, value]));
   const changes = new Map<string, { value: string; options: CookieOptions }>();
   const protectedHeaders = new Headers();
@@ -24,8 +41,9 @@ export function createPreviewSession(request: NextRequest, config: PreviewAuth) 
       getAll: () => [...known].map(([name, value]) => ({ name, value })),
       setAll: (cookies, headers) => {
         for (const { name, value, options } of cookies) {
-          if (!inNamespace(name)) continue;
-          known.set(name, value);
+          if (cookieFamily(name) === null) continue;
+          if (options.maxAge === 0) known.delete(name);
+          else known.set(name, value);
           changes.set(name, { value, options });
         }
         for (const [name, value] of Object.entries(headers)) {
@@ -51,13 +69,29 @@ export function createPreviewSession(request: NextRequest, config: PreviewAuth) 
   function apply(response: NextResponse) {
     protectedHeaders.forEach((value, name) => response.headers.set(name, value));
     for (const [name, { value, options }] of changes) {
-      response.cookies.set(name, value, {
-        path: "/", sameSite: "lax", httpOnly: true, secure: false,
-        maxAge: options.maxAge, expires: options.expires,
-      });
+      writeCookie(response, name, value, options);
     }
     return response;
   }
 
-  return { client, apply };
+  function applyVerifierCleanup(response: NextResponse) {
+    // Failed OAuth must not write a session or create/replace a verifier.
+    for (const [name, { options }] of changes) {
+      if (cookieFamily(name) === "verifier" && options.maxAge === 0) {
+        writeCookie(response, name, "", options);
+      }
+    }
+    return response;
+  }
+
+  return { client, apply, applyVerifierCleanup };
+}
+
+export function clearPreviewSessionCookies(request: NextRequest, response: NextResponse) {
+  // Also expire orphan chunks supplied by this browser, even if the SDK could
+  // not read their index or confirmation of remote revocation was unavailable.
+  for (const { name } of request.cookies.getAll()) {
+    if (cookieFamily(name) !== null) writeCookie(response, name, "", { maxAge: 0 });
+  }
+  return response;
 }

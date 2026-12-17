@@ -10,7 +10,7 @@ export const loginNotices = {
   "email-failed": "The link could not be requested. You can still continue as a guest.",
   "sign-in-failed": "Sign-in did not complete. You can try again or continue as a guest.",
   "signed-out": "Signed out of this browser. Your local drafts are unchanged.",
-  "sign-out-failed": "Sign-out could not be confirmed. Your local drafts are unchanged.",
+  "sign-out-unconfirmed": "Signed out of this browser. Server revocation could not be confirmed.",
 } as const;
 
 export type LoginNotice = keyof typeof loginNotices;
