@@ -7,8 +7,8 @@ import {
 } from "@/browser/guest-project-store";
 import {
   approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits,
-  reconcileEditorialFields, serializePublicKit,
-  type EditorialDraft, type EditorialFields, type GeneratedKit, type PublicKit,
+  reconcileEditorialFields,
+  type EditorialDraft, type EditorialFields, type GeneratedKit,
 } from "@/services/editorial-kit";
 
 import { downloadApprovedRelease, downloadLabels, ReleaseDownloads } from "@/browser/release-downloads";
@@ -17,14 +17,11 @@ import { ReleasePassport } from "@/browser/release-passport";
 import type { GuestProject } from "@/services/guest-project";
 import type { LengthMeasurement, ReadinessField, ReadinessFinding } from "@/services/release-readiness";
 import type { ReleaseDownloadFormat } from "@/services/release-export";
+import { publicCopyFieldNames as names, publicCopyText, type PublicCopyField as CopyField } from "@/services/public-release-copy";
 
 import styles from "./editorial-kit.module.css";
 
-type CopyField = keyof PublicKit | "kit";
 type PendingReconciliation = ReturnType<typeof reconcileEditorialFields> & { latest: EditorialDraft };
-const names: Record<CopyField, string> = {
-  title: "title", description: "description", hashtags: "hashtags", tags: "YouTube tags", kit: "public kit",
-};
 
 const severityLabels = {
   blocking: "Fix before approval", advisory: "Worth reviewing", unknown: "Not verified",
@@ -59,15 +56,6 @@ function Findings({ id, items }: { id: string; items: ReadinessFinding[] }) {
       </details>}
     </div>
   );
-}
-
-function textFor(kit: PublicKit, field: CopyField): string {
-  switch (field) {
-    case "kit": return serializePublicKit(kit);
-    case "hashtags": return kit.hashtags.join(" ");
-    case "tags": return kit.tags.join(", ");
-    default: return kit[field];
-  }
 }
 
 function editable(draft: EditorialDraft): EditorialFields {
@@ -258,7 +246,7 @@ export function GuestEditorialKit({ project, kit }: {
         setProblem("The saved revision changed. Review it before copying.");
         return;
       }
-      const text = textFor(approved, field);
+      const text = publicCopyText(approved, field);
       if (!text) {
         setNotice("There is no " + names[field] + " text to copy.");
         return;

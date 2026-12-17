@@ -35,4 +35,10 @@ Evidence plan: Format matrix, parsed files, PDF page renders and failure trace. 
 - Review and acceptance: Pending
 - Handoff: Verify the merged behavior before releasing dependents.
 
+### Approved clipboard parity slice
+
+- Guest and account Passport copy use one formatter for the selected title, description, hashtags, YouTube tags, or whole public kit. Guest still re-reads local ownership and the exact saved revision before copying. Account uses the approved revision in the open tab.
+- A revision edit makes clipboard actions unavailable until reapproved. An empty field does not replace the clipboard, and denied clipboard access offers read-only text for the selected field. A late response from an older account copy action doesn’t replace current feedback.
+- NOT RUN — browser, end-to-end and download evidence deferred. AC‑049 and AC‑050 prerequisites remain open; no CSV, PDF, cloud history, platform publishing or six-output acceptance claimed.
+
 [Ticket rules](TICKET-RULES.md)
