@@ -10,7 +10,7 @@ import "./_landing-tempo/tempo-globals.css";
 import "./_landing-tempo/home.css";
 
 export const metadata: Metadata = {
-  title: "Aftercut — YouTube release copy for songs and films",
+  title: "Aftercut",
   description: "Write, review and export a film or music release kit: title, description, hashtags and YouTube tags.",
 };
 
