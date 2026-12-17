@@ -32,6 +32,8 @@ export function GuestProjectView({ id }: { id: string }) {
   const previousFocus = useRef<HTMLElement | null>(null);
   const [inputNotice, setInputNotice] = useState("");
   const [manualDirty, setManualDirty] = useState(false);
+  const [legacyDirty, setLegacyDirty] = useState(false);
+  const draftDirty = manualDirty || legacyDirty;
   const project = outcome.kind === "loaded" ? outcome.project : null;
   const projectId = project?.id;
 
@@ -81,7 +83,7 @@ export function GuestProjectView({ id }: { id: string }) {
 
   function protectProjectExit(event: { preventDefault: () => void }) {
     const dialog = exitDialog.current;
-    if (!manualDirty || !dialog) return;
+    if (!draftDirty || !dialog) return;
     event.preventDefault();
     if (dialog.open) return;
     const active = document.activeElement;
@@ -128,7 +130,7 @@ export function GuestProjectView({ id }: { id: string }) {
       <div className={styles.projectGrid}>
         <div className={styles.main}>
           <p role="status" className={inputNotice ? "guest-message" : "sr-only"}>{inputNotice}</p>
-          <GuestReleaseWorkspace project={project} onDirtyChange={setManualDirty} />
+          <GuestReleaseWorkspace project={project} onDirtyChange={setManualDirty} onLegacyDirtyChange={setLegacyDirty} />
           <details ref={privateInputs} className="guest-context studio-brief">
             <summary id="studio-private-inputs" className="guest-workflow-target">
               <strong>Private release inputs</strong>
@@ -137,8 +139,8 @@ export function GuestProjectView({ id }: { id: string }) {
               Context, text files and artwork stay in this browser. They do not fill in or leave with your public copy.
               Changing the brief keeps earlier words but requires fresh review before export.
             </p>
-            {manualDirty && <p className="guest-context-note">Save your unsaved release copy before changing the brief.</p>}
-            <fieldset className="min-w-0" disabled={manualDirty}>
+            {draftDirty && <p className="guest-context-note">Save your unsaved release copy before changing the brief.</p>}
+            <fieldset className="min-w-0" disabled={draftDirty}>
               <legend className="sr-only">Edit private release inputs</legend>
               <GuestContextEditor
                 key={"context:" + project.id}
@@ -196,7 +198,7 @@ export function GuestProjectView({ id }: { id: string }) {
             <div><dt>Artwork</dt><dd>{project.artwork ? "Saved details" : "None"}</dd></div>
           </dl>
           <h2>Account Studio</h2>
-          <p>Use your provider after setup, or review a separate copy for your account. Nothing moves automatically.</p>
+          <p>Use your provider after setup. You can also review and copy only the topic, format and language to your account. Nothing moves automatically.</p>
           <div className={styles.railLinks}>
             <Link className="guest-text-link" href="/studio/generate" prefetch={false}
               target="_blank" rel="noopener noreferrer">
@@ -204,7 +206,7 @@ export function GuestProjectView({ id }: { id: string }) {
             </Link>
             <Link className="guest-text-link" href={"/studio/project/" + project.id + "/copy"} prefetch={false}
               target="_blank" rel="noopener noreferrer">
-              Review a copy for your account<span className="sr-only"> (opens in a new tab)</span>
+              Copy draft details to account<span className="sr-only"> (opens in a new tab)</span>
             </Link>
           </div>
         </aside>

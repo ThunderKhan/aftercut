@@ -15,16 +15,19 @@ type State =
   | { status: "unavailable"; message: string; preserved: Workspace | null }
   | { status: "ready"; value: Workspace; revision: string };
 
-export function GuestReleaseWorkspace({ project, onDirtyChange }: {
+export function GuestReleaseWorkspace({ project, onDirtyChange, onLegacyDirtyChange }: {
   project: GuestProject;
   onDirtyChange: (dirty: boolean) => void;
+  onLegacyDirtyChange: (dirty: boolean) => void;
 }) {
-  return <ReleaseWorkspace key={project.id} project={project} onDirtyChange={onDirtyChange} />;
+  return <ReleaseWorkspace key={project.id} project={project} onDirtyChange={onDirtyChange}
+    onLegacyDirtyChange={onLegacyDirtyChange} />;
 }
 
-function ReleaseWorkspace({ project, onDirtyChange }: {
+function ReleaseWorkspace({ project, onDirtyChange, onLegacyDirtyChange }: {
   project: GuestProject;
   onDirtyChange: (dirty: boolean) => void;
+  onLegacyDirtyChange: (dirty: boolean) => void;
 }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -68,7 +71,7 @@ function ReleaseWorkspace({ project, onDirtyChange }: {
           <summary>Previously saved template</summary>
           {legacy.kit ? <>
             <p className={styles.note}>This sample was created by the old local template flow. It has no provider output and stays separate from your authored copy.</p>
-            <GuestEditorialKit key={legacy.kit.kit.id} project={project} kit={legacy.kit.kit} />
+            <GuestEditorialKit key={legacy.kit.kit.id} project={project} kit={legacy.kit.kit} onDirtyChange={onLegacyDirtyChange} />
           </> : legacy.previous && <>
             <p className={styles.note}>The brief changed after this sample was saved. These words stay readable, but its approval and export no longer apply.</p>
             <dl className={styles.previous}>

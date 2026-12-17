@@ -277,7 +277,7 @@ export function GuestProjectList() {
     <section className="guest-shelf" aria-labelledby="guest-list-title">
       <div className="guest-shelf-header">
         <h2 id="guest-list-title" ref={listHeading} tabIndex={-1}>Your projects</h2>
-        {outcome.kind === "loaded" && outcome.projects.length > 0 &&
+        {outcome.kind === "loaded" &&
           <button className="guest-quiet" type="button" onClick={refresh}>Refresh list</button>}
       </div>
       <p className="guest-message" role="status">{notice || (outcome.kind === "loading"
@@ -291,10 +291,8 @@ export function GuestProjectList() {
       {outcome.kind === "loaded" && (
         outcome.projects.length === 0 ? (
           <div className="guest-empty">
-            <p className="studio-marker">Ready when you are</p>
             <h3>No local drafts yet.</h3>
-            <p>Start with a topic. No account, upload or network service is needed.</p>
-            <Link className="studio-primary" href="/studio/new">Create your first project</Link>
+            <p>Start with a release topic. No account needed.</p>
           </div>
         ) : (
           <ul className="guest-projects">
