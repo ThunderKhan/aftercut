@@ -81,7 +81,8 @@
   position: absolute;
   inset: 0 auto 0 50%;
   width: 42.6667%;
-  transform: translate3d(calc(-50% + var(--slot) * var(--pitch) + var(--spread) * var(--spread-width)), var(--drop), 0)
+  transform: translate3d(calc(-50% + var(--slot) * var(--pitch) + var(--spread) * var(--spread-width)),
+             calc(var(--drop) - var(--crop) * var(--rise, 0px)), 0)
              rotate(calc(5deg * var(--slot)));
   pointer-events: none;
   filter: drop-shadow(0 8px 8px rgb(50 35 25 / 9%));
@@ -149,11 +150,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .tempo-landing[data-paused=false] .platform-term:is(:hover, :focus-visible) { transform: translateY(-2px); }
-  .tempo-landing[data-paused=false] .hero h1 :is(span, em) { animation: sharpen .7s var(--ease) backwards; }
-  .tempo-landing[data-paused=false] .hero h1 span:nth-child(2) { animation-delay: 70ms; }
-  .tempo-landing[data-paused=false] .hero h1 em { animation-delay: 140ms; }
-  .tempo-landing[data-paused=false] .hero h1 svg { animation: draw .8s .38s var(--ease) backwards; }
-  .tempo-landing[data-paused=false] .strip { animation: land .86s var(--ease) backwards; }
+  .tempo-landing[data-static=false] .hero h1 :is(span, em) { animation: sharpen .7s var(--ease) backwards; }
+  .tempo-landing[data-static=false] .hero h1 span:nth-child(2) { animation-delay: 70ms; }
+  .tempo-landing[data-static=false] .hero h1 em { animation-delay: 140ms; }
+  .tempo-landing[data-static=false] .hero h1 svg { animation: draw .8s .38s var(--ease) backwards; }
+  .tempo-landing[data-static=false] .strip { animation: land .86s var(--ease) backwards; }
 }
 @keyframes sharpen { from { opacity: .65; filter: blur(4px); transform: translateY(10px); } }
 @keyframes draw { from { stroke-dashoffset: 1; } }

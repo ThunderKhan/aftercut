@@ -66,20 +66,27 @@
   border-radius: 16px;
 }
 .drop:hover { border-color: var(--landing-action); }
+.tray { display: block; position: relative; width: 100%; }
 .print, .attached img {
+  display: block;
   width: 100%;
   padding: 6px;
   background: white;
   box-shadow: 0 3px 4px rgb(45 24 11 / 8%), 0 16px 32px -12px rgb(45 24 11 / 27%);
 }
 .print {
-  transform: translate(-10%, -4%) rotate(-6deg) scale(.76);
+  transform: translate(-13%, -6%) rotate(-6deg) scale(.72);
   transition: transform .64s var(--ease);
   pointer-events: none;
 }
-.drop[data-dragging=true] .print { transform: scale(.93) rotate(-2deg); }
+.drop[data-dragging=true] {
+  background-color: var(--landing-surface);
+  border-color: var(--landing-action);
+}
+.drop[data-dragging=true] .print { transform: translate(4%, 3%) rotate(2deg) scale(1.04); }
 .drop[data-added=true] .print { transform: none; }
-.pickup { position: absolute; left: 32%; top: 34%; }
+.pickup, .landing { position: absolute; top: 50%; left: 50%; }
+.pickup { left: 32%; top: 42%; }
 .artAction {
   font-weight: 500;
   color: var(--landing-action-ink);
@@ -163,20 +170,31 @@
 }
 @media (max-width: 45rem) {
   .workspace { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .reference { gap: 12px; padding: 20px; font-size: .8125rem; }
-  .reference .drop { width: min(100%, 20rem); min-height: 0; gap: 12px; padding: 12px 20px; }
-  .print { width: 70%; }
-  .attached { width: min(68%, 14rem); }
+  .reference { gap: 8px; padding: 16px 20px; font-size: .8125rem; }
+  .reference .drop {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    min-height: 0;
+    gap: 12px;
+    padding: 12px;
+    max-width: 25rem;
+  }
+  .print { padding: 3px; }
+  .attached { width: min(58%, 11rem); }
+  .attached figcaption { margin-top: 8px; }
   .context { justify-self: stretch; }
   .context blockquote { font-size: 1rem; }
-  .editor { padding: 24px 20px; }
-  .editor .options { grid-template-columns: minmax(0, 1fr); }
+  .editor { padding: 20px; gap: 12px; }
+  .editor select { padding-left: 8px; }
 }
 @media (max-width: 28rem) {
   .header { padding: 16px 20px 8px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
   .identity img { width: 20px; }
   .controls { order: 3; justify-content: space-between; width: 100%; }
   .current { font-size: .8125rem; padding: 0; }
+}
+@media (max-width: 23rem) {
+  .editor .options { grid-template-columns: minmax(0, 1fr); }
 }
 @media (forced-colors: active) {
   .studio, .choices label { border: 1px solid ButtonText; }

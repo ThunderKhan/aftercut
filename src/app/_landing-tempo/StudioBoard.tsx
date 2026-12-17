@@ -49,6 +49,7 @@ export function StudioBoard() {
       cursor.style.transform = "translate3d(" + x + "px," + y + "px,0)";
     }
     position();
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(position);
     observer.observe(area);
     observer.observe(target);
@@ -110,11 +111,15 @@ export function StudioBoard() {
         onFocusCapture={stop} onPointerDownCapture={stop} onKeyDownCapture={stop}>
         <div className={styles.reference}>
           {stage === "Brief" ? (
-            <button type="button" className={styles.drop} data-spot="drop"
+            <button type="button" className={styles.drop} aria-pressed={copy.reference}
+              aria-label={copy.reference ? "Remove sample reference" : "Add sample reference"}
               data-added={copy.reference} data-dragging={active && spot === "drop" && !copy.reference}
               onClick={() => change({ reference: !copy.reference })}>
-              <span className={styles.print} aria-hidden="true">{art}</span>
-              <span className={styles.pickup} data-spot="pickup" />
+              <span className={styles.tray}>
+                <span className={styles.print} aria-hidden={!copy.reference}>{art}</span>
+                <span className={styles.pickup} data-spot="pickup" />
+                <span className={styles.landing} data-spot="drop" />
+              </span>
               <span className={styles.artAction}>
                 {copy.reference ? "Remove sample reference" : "Add sample reference"}
               </span>
@@ -176,9 +181,14 @@ export function StudioBoard() {
             <label>Release description
               <textarea maxLength={1000} rows={4} value={copy.description} onChange={e => change({ description: e.target.value })} />
             </label>
-            <label>Hashtag
-              <input autoComplete="off" maxLength={80} value={copy.hashtag} onChange={e => change({ hashtag: e.target.value })} />
-            </label>
+            <div className={styles.options}>
+              <label>Hashtag
+                <input autoComplete="off" maxLength={80} value={copy.hashtag} onChange={e => change({ hashtag: e.target.value })} />
+              </label>
+              <label>YouTube tags
+                <input autoComplete="off" maxLength={500} value={copy.tags} onChange={e => change({ tags: e.target.value })} />
+              </label>
+            </div>
             <div className={styles.actions}>
               <button type="button" onClick={() => go("Titles")}>Back to titles</button>
               <button type="button" data-spot="next" className="btn" onClick={() => go("Review")}
@@ -192,6 +202,7 @@ export function StudioBoard() {
               <h4>{title}</h4>
               <p>{copy.description}</p>
               {copy.hashtag && <p>{copy.hashtag}</p>}
+              {copy.tags && <p className={styles.hint}>YouTube tags · {copy.tags}</p>}
             </div>
             <p className={styles.hint}>In Studio, approve this version before you copy or download it. Your preview stays here.</p>
             <div className={styles.actions}>

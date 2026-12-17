@@ -38,12 +38,15 @@ export function useVisible(ref: RefObject<HTMLElement | null>, threshold = 0) {
 }
 
 export function MotionProvider({ children }: { children: React.ReactNode }) {
-  const reduced = useSyncExternalStore(subscribe, () => matchMedia(query).matches, () => true);
+  const reduced = useSyncExternalStore(subscribe,
+    () => typeof IntersectionObserver === "undefined" || matchMedia(query).matches,
+    () => true,
+  );
   const [manual, setManual] = useState(false);
   const paused = reduced || manual;
   return (
     <Motion.Provider value={{ paused, reduced, toggle: () => setManual(value => !value) }}>
-      <div data-paused={paused} className="site-shell tempo-landing">{children}</div>
+      <div data-paused={paused} data-static={reduced} className="site-shell tempo-landing">{children}</div>
     </Motion.Provider>
   );
 }

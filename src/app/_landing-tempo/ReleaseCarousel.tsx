@@ -57,6 +57,17 @@ export function ReleaseCarousel() {
   useEffect(() => {
     const list = strip.current;
     if (!list || !running) return;
+    // Preserve the gentle scroll lift of Tempo’s outer frames. Only read
+    // geometry on scroll/resize, never during the continuous animation.
+    const lift = () => {
+      const rect = list.getBoundingClientRect();
+      const start = window.innerHeight * .52;
+      const progress = Math.min(1, Math.max(0, (start - rect.top) / (start + rect.height)));
+      list.style.setProperty("--rise", Math.min(65, rect.height * .18) * progress + "px");
+    };
+    lift();
+    window.addEventListener("scroll", lift, { passive: true });
+    window.addEventListener("resize", lift);
     let previous: number | undefined;
     let handle: number;
     function advance(now: number) {
@@ -76,7 +87,12 @@ export function ReleaseCarousel() {
       handle = requestAnimationFrame(advance);
     }
     handle = requestAnimationFrame(advance);
-    return () => cancelAnimationFrame(handle);
+    return () => {
+      cancelAnimationFrame(handle);
+      window.removeEventListener("scroll", lift);
+      window.removeEventListener("resize", lift);
+      list.style.removeProperty("--rise");
+    };
   }, [running]);
 
   function show(index: number) {

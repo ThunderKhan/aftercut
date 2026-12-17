@@ -102,8 +102,14 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(title).toBeVisible();
     await expect(title).toHaveValue("The Last Ferry Home — Blue Hour");
     await title.fill("Blue Hour: a revised title");
+    await sample.getByLabel("Release description").fill("A different ending.");
+    await sample.getByLabel("Hashtag").fill("#DifferentEnding");
+    await sample.getByLabel("YouTube tags").fill("ferry, port");
     await sample.getByRole("button", { name: "Review copy", exact: true }).press("Enter");
     await expect(sample.getByText("Blue Hour: a revised title", { exact: true })).toBeVisible();
+    await expect(sample.getByText("A different ending.", { exact: true })).toBeVisible();
+    await expect(sample.getByText("#DifferentEnding", { exact: true })).toBeVisible();
+    await expect(sample.getByText("YouTube tags · ferry, port")).toBeVisible();
     await sample.getByRole("button", { name: "Return to editing" }).click();
     await expect(title).toHaveValue("Blue Hour: a revised title");
     await sample.getByRole("button", { name: "Reset", exact: true }).click();
@@ -139,6 +145,14 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     const wordmark = footer.locator(".landing-footer-display");
     await expect(wordmark).toHaveText("Aftercut.");
     await expect(wordmark).toHaveAttribute("aria-hidden", "true");
+    await expect(wordmark.locator("button, a, [tabindex]")).toHaveCount(0);
+    if (!reduced) {
+      const letters = wordmark.locator(".landing-footer-letter");
+      await letters.nth(2).hover();
+      await expect(letters.nth(2).locator("span")).toHaveCSS("opacity", "1");
+      await expect(letters.nth(2).locator("span")).toHaveCSS("color", "rgb(0, 0, 0)");
+      await expect(letters.nth(1).locator("span")).not.toHaveCSS("opacity", "1");
+    }
     await expect(page.locator('a[href="/demo"]')).toHaveCount(0);
     expect(apiRequests).toEqual([]);
     expect(retiredFontRequests).toEqual([]);
