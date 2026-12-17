@@ -230,11 +230,34 @@ export async function saveGuestQuickKit(project: GuestProject, result: QuickKit)
           finish("stale");
           return;
         }
-        // Project revision validation and replacement commit atomically. A failed write preserves the last kit.
-        tx.objectStore("kits").put({
-          projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id, result: kit,
+        const kits = tx.objectStore("kits");
+        read(kits.get(project.id), (existing: unknown) => {
+          if (existing !== undefined) {
+            if (!existing || typeof existing !== "object" ||
+                !("ownerId" in existing) || existing.ownerId !== project.owner.id ||
+                !("inputRevision" in existing)) {
+              finish("unavailable");
+              return;
+            }
+
+            const storedRevision = guestProjectId.safeParse(existing.inputRevision);
+            if (!storedRevision.success) {
+              finish("unavailable");
+              return;
+            }
+            // Reopening from a stale tab must not replace a current kit or its editorial approval.
+            // A different stored revision is replaceable only after checking the active project above.
+            if (storedRevision.data === project.revision) {
+              finish("stale");
+              return;
+            }
+          }
+
+          kits.put({
+            projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id, result: kit,
+          });
+          finish("saved");
         });
-        finish("saved");
       });
     });
   } catch {
