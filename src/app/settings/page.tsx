@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
+import { StudioAppearanceScope } from "@/browser/studio-appearance";
+
 import { StudioFrame } from "../studio/studio-frame";
+import { AppearanceSettings } from "./appearance-settings";
 import { ProviderSettings } from "./provider-settings";
 
 import "../studio/new/studio-entry.css";
@@ -14,15 +17,18 @@ export const metadata: Metadata = {
 
 export default function SettingsPage() {
   return (
-    <StudioFrame
-      compact
-      hideSettings
-      title="Settings"
-      lead="Manage the provider keys for your account. Choose a model in Studio each time you generate."
-      actionHref="/studio"
-      actionLabel="Back to Studio"
-    >
-      <ProviderSettings />
-    </StudioFrame>
+    <StudioAppearanceScope>
+      <StudioFrame
+        compact
+        hideSettings
+        title="Settings"
+        lead="Set up Studio in this browser and manage your provider keys. Choose a model when you generate."
+        actionHref="/studio"
+        actionLabel="Back to Studio"
+      >
+        <AppearanceSettings />
+        <ProviderSettings />
+      </StudioFrame>
+    </StudioAppearanceScope>
   );
 }

@@ -41,7 +41,7 @@
 .guest-quiet:hover { border-color: var(--studio-field-border); }
 .guest-danger { color: #fff; background: #862218; }
 .guest-danger:hover { background: #67170f; }
-.guest-delete-trigger { color: #862218; }
+.guest-delete-trigger { color: var(--studio-error); }
 
 .studio-entry button:disabled,
 .studio-entry select:disabled {
@@ -59,7 +59,7 @@
   line-height: 1.55;
 }
 
-.guest-error { color: #862218; margin-block-start: 0.875rem; }
+.guest-error { color: var(--studio-error); margin-block-start: 0.875rem; }
 .guest-message:not(:empty) { margin-block-start: 1rem; }
 
 .guest-shelf {
@@ -192,7 +192,7 @@
 .guest-setup-form .studio-field { margin-block-start: 1.25rem; }
 .guest-field-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; }
 .guest-field-meta span { color: var(--muted); font-size: .875rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
-.guest-field-meta [data-over] { color: #862218; font-weight: 600; }
+.guest-field-meta [data-over] { color: var(--studio-error); font-weight: 600; }
 
 .guest-format { min-inline-size: 0; margin-block-start: 1.25rem; }
 .guest-format legend { margin-block-end: .5rem; font-size: .875rem; font-weight: 650; }

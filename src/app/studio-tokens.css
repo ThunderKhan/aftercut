@@ -5,6 +5,8 @@
   --studio-action-hover: #eb5809;
   --studio-link: #a33300;
   --studio-focus: #a33300;
+  --studio-on-action: #0e0e0f;
+  --studio-error: #862218;
   --studio-workspace: #232120;
   --studio-workspace-rule: #524841;
   --studio-on-workspace: #f6f5f4;
@@ -19,4 +21,50 @@
 
 @media (min-width: 64rem) {
   :root { --studio-display: 4.5rem; }
+}
+
+/* This wrapper exists only on Studio and Settings, not public or auth pages. */
+.studio-appearance {
+  color-scheme: light;
+  min-block-size: 100svh;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.studio-appearance[data-studio-appearance="dark"] {
+  color-scheme: dark;
+  --canvas: #171513;
+  --ink: #f6f1ec;
+  --action: #ff965c;
+  --secondary: #e0d5cb;
+  --muted: #bfb0a4;
+  --studio-paper: #24201e;
+  --studio-rule: #534941;
+  --studio-field-border: #a58e7f;
+  --studio-action-hover: #ffac81;
+  --studio-link: #ffb58b;
+  --studio-focus: #ffb58b;
+  --studio-workspace: #1c1817;
+  --studio-workspace-rule: #5e5249;
+  --studio-error: #ffaea5;
+}
+
+@media (prefers-color-scheme: dark) {
+  .studio-appearance[data-studio-appearance="system"] {
+    color-scheme: dark;
+    --canvas: #171513;
+    --ink: #f6f1ec;
+    --action: #ff965c;
+    --secondary: #e0d5cb;
+    --muted: #bfb0a4;
+    --studio-paper: #24201e;
+    --studio-rule: #534941;
+    --studio-field-border: #a58e7f;
+    --studio-action-hover: #ffac81;
+    --studio-link: #ffb58b;
+    --studio-focus: #ffb58b;
+    --studio-workspace: #1c1817;
+    --studio-workspace-rule: #5e5249;
+    --studio-error: #ffaea5;
+  }
 }

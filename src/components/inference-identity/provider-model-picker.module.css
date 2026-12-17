@@ -68,10 +68,10 @@
 .monogram {
   display: inline-grid;
   place-items: center;
-  border: 1px solid var(--picker-line, #dbd9d3);
+  border: 1px solid var(--picker-line, var(--studio-rule, #dbd9d3));
   border-radius: .375rem;
-  background: var(--picker-quiet, #f6f5f4);
-  color: var(--picker-ink, #0e0e0f);
+  background: var(--picker-quiet, var(--canvas, #f6f5f4));
+  color: var(--picker-ink, var(--ink, #0e0e0f));
   font-size: .625rem;
   font-weight: 650;
 }

@@ -1,5 +1,5 @@
 .issues {
-  color: #862218;
+  color: var(--studio-error);
   font-size: 0.875rem;
   line-height: 1.55;
   overflow-wrap: anywhere;

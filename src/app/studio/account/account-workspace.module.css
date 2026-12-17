@@ -58,7 +58,7 @@
 }
 
 .note, .projectList span { color: var(--muted); }
-.error { color: #862218; }
+.error { color: var(--studio-error); }
 
 .signIn, .linkButton {
   color: var(--studio-link);
@@ -127,7 +127,7 @@
   font-size: 1rem;
 }
 
-.field input[aria-invalid="true"] { border-color: #862218; }
+.field input[aria-invalid="true"] { border-color: var(--studio-error); }
 
 .decision {
   padding: 0.9rem;
