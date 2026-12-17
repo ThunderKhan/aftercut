@@ -69,7 +69,7 @@ export function Hero() {
         </span>
       </p>
       <div className="actions">
-        <Link className="btn blue" href="/studio/new">Open Studio <ArrowUpRight size={19} /></Link>
+        <Link className="btn" href="/studio/new">Open Studio <ArrowUpRight size={19} /></Link>
         {reel.video ? (
           <button type="button" className="btn light" ref={reelTrigger} onClick={() => show(true)}>
             <Play size={15} fill="currentColor" />Watch release reel
