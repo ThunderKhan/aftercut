@@ -190,6 +190,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
       setRequiresFreshApproval(true);
       setApprovalAttempted(false);
       setNotice("Previous words are in the editor. Nothing has been saved.");
+      requestAnimationFrame(() => editingHeading.current?.focus());
     });
   }
 
