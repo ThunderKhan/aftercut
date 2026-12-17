@@ -60,3 +60,38 @@ history compatibility. Do not repurpose the review contract as their acceptance 
   specifically authorized target. Leave cloud import disabled until then.
 
 A separately gated [account project and import adapter](../AC-037/ACCOUNT-PROJECT-PREPARATION.md) prepares the HTTP and RLS paths. It does not enable the UI, apply a schema or supply missing runtime evidence.
+
+## Guest review route and gated transport
+
+Source slice over `a4be4dd663d4a1fae3ed8470837a3b444e160331`, not runtime acceptance. Open a browser-owned
+guest project, then **Review a copy for your account** to see the allowlisted topic,
+format and language and the excluded private data. Checking the account is a
+separate action. The browser does not send the draft until **Copy reviewed draft**
+is pressed against a verified destination. Default configuration keeps this
+unavailable. No copy happens on page load, login, refresh, or network retry.
+
+- The existing readonly IndexedDB transaction checks the stored owner and row.
+  Before dispatch the app rechecks the account stamp, reads source and current
+  owner again, and compares exact metadata/omissions and input revision against
+  the reviewed snapshot. Nothing writes or deletes the guest row.
+- `GET /api/import` returns only readiness and an opaque account/session stamp
+  after the existing loopback, development PID, AAL2, import pilot and owned
+  schema gates. The stamp is a precondition, never authentication. Neither
+  the readiness reply nor the client receipt exposes the raw account identity.
+- `POST /api/import` validates a strict parcel and verifies that session again.
+  It preserves the existing database-enforced uniqueness and conflict path.
+  Only the selected source UUID and revision accompany the displayed topic,
+  format and language. No kit, approval, credentials, or private inputs are
+  accepted. No account or guest owner ID is sent in the request body.
+- A strict receipt must match destination stamp, source UUID/revision and
+  create/existing status. The browser verifies the account and reads the local
+  draft again before showing an account link. A browser draft changed during
+  a request cannot redefine the reviewed copy. A lost response, changed
+  account, or ambiguous outcome does not retry, delete anything, or present a
+  confirmed receipt. Cross-store atomicity is not promised.
+
+No tests, build, SQL, authentication or provider calls, or deployment were run
+for this slice. AC-037 owner/RLS evidence and AC-039 duplicate/concurrent/lost
+response, account-switch, local-revision, browser accessibility and phone
+checks remain open. The schema probe checks projection availability, not the
+unique index by itself; the write still fails closed without its exact index.

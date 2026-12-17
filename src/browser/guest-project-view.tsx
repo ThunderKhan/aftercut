@@ -127,6 +127,12 @@ export function GuestProjectView({ id }: { id: string }) {
           <p role="status" className={staleNotice ? "guest-message guest-workflow-status" : "sr-only"}>{staleNotice}</p>
           <GuestQuickKit project={project} onStepChange={setKitStep} />
           <AccountGenerationEntry />
+          <p className="guest-workflow-note">
+            <Link className="guest-text-link" href={"/studio/project/" + project.id + "/copy"} prefetch={false}
+              target="_blank" rel="noopener noreferrer">
+              Review a copy for your account<span className="sr-only"> (opens in a new tab)</span>
+            </Link>
+          </p>
           <details ref={privateInputs} className="guest-context studio-brief">
             <summary id="studio-private-inputs" className="guest-workflow-target">
               <span className="studio-marker">Optional</span>
