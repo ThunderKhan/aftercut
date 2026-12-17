@@ -6,7 +6,8 @@ import {
   getGuestEditorial, GuestProjectError, guestStorageMessage, saveGuestEditorial, type GuestEditorialScope,
 } from "@/browser/guest-project-store";
 import {
-  approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits, serializePublicKit,
+  approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits,
+  reconcileEditorialFields, serializePublicKit,
   type EditorialDraft, type EditorialFields, type GeneratedKit, type PublicKit,
 } from "@/services/editorial-kit";
 
@@ -18,6 +19,7 @@ import type { ReleaseDownloadFormat } from "@/services/release-export";
 import styles from "./editorial-kit.module.css";
 
 type CopyField = keyof PublicKit | "kit";
+type PendingReconciliation = ReturnType<typeof reconcileEditorialFields> & { latest: EditorialDraft };
 const names: Record<CopyField, string> = {
   title: "title", description: "description", hashtags: "hashtags", tags: "YouTube tags", kit: "public kit",
 };
@@ -73,8 +75,13 @@ function editable(draft: EditorialDraft): EditorialFields {
 
 export function GuestEditorialKit({ project, kit }: { project: GuestEditorialScope; kit: GeneratedKit }) {
   const prefix = useId();
+  const { id, owner: { id: ownerId }, revision } = project;
+  const scope = useMemo<GuestEditorialScope>(() => ({
+    id, owner: { scope: "guest", id: ownerId }, revision,
+  }), [id, ownerId, revision]);
   const [draft, setDraft] = useState<EditorialDraft | null>(null);
-  const [savedRevision, setSavedRevision] = useState<string | null>(null);
+  const [savedDraft, setSavedDraft] = useState<EditorialDraft | null>(null);
+  const [reconciliation, setReconciliation] = useState<PendingReconciliation | null>(null);
   const [busy, setBusy] = useState(false);
   const [hadApproval, setHadApproval] = useState(false);
   const [supersededRevision, setSupersededRevision] = useState<string | null>(null);
@@ -83,21 +90,27 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
   const [manual, setManual] = useState<{ field: CopyField; text: string } | null>(null);
   const working = useRef(false);
   const manualInput = useRef<HTMLTextAreaElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const conflictHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let active = true;
-    getGuestEditorial(project, kit.id).then(
+    getGuestEditorial(scope, kit.id).then(
       value => {
         if (!active) return;
         setDraft(value);
-        setSavedRevision(value.revision);
+        setSavedDraft(value);
         setHadApproval(approvedPublicKit(value, value.revision) !== null);
         setSupersededRevision(null);
       },
       error => { if (active) setProblem(guestStorageMessage(error)); },
     );
     return () => { active = false; };
-  }, [project, kit.id]);
+  }, [scope, kit.id]);
+
+  useEffect(() => {
+    if (reconciliation) conflictHeading.current?.focus();
+  }, [reconciliation]);
 
   useEffect(() => {
     if (!manual) return;
@@ -106,11 +119,13 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
   }, [manual]);
 
   const readiness = useMemo(() => draft ? assessEditorialReadiness(draft) : null, [draft]);
-  if (!draft || !readiness) return problem ? <p role="alert">{problem}</p> : <p role="status">Opening the editor…</p>;
+  if (!draft || !readiness || !savedDraft) return problem ? <p role="alert">{problem}</p> : <p role="status">Opening the editor…</p>;
 
   const current = draft;
+  const base = savedDraft;
+  const savedRevision = base.revision;
   const dirty = current.revision !== savedRevision;
-  const stale = savedRevision !== null && supersededRevision === savedRevision;
+  const stale = supersededRevision === savedRevision;
   const approvedKit = dirty || stale ? null : approvedPublicKit(current, current.revision);
   const isApproved = approvedKit !== null;
   const needsReview = !dirty && !stale && current.approvedRevision === current.revision && !isApproved;
@@ -139,6 +154,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
   function change(patch: Partial<EditorialFields>) {
     if (working.current) return;
     setDraft({ ...current, ...patch, revision: crypto.randomUUID(), approvedRevision: null });
+    setReconciliation(null);
     setProblem("");
     setNotice("");
     setManual(null);
@@ -147,11 +163,51 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
   function markSavedRevisionChanged(error: unknown) {
     if (error instanceof GuestProjectError && (error.issue === "stale" || error.issue === "missing")) {
       setSupersededRevision(savedRevision);
+      return true;
+    }
+    return false;
+  }
+
+  function adoptLatest(latest: EditorialDraft, edits?: EditorialFields) {
+    setDraft(edits ? { ...latest, ...edits, revision: crypto.randomUUID(), approvedRevision: null } : latest);
+    setSavedDraft(latest);
+    setSupersededRevision(null);
+    setReconciliation(null);
+    setHadApproval(previous => previous || approvedPublicKit(latest, latest.revision) !== null);
+    setProblem("");
+    setNotice(edits ? "Your edits are now based on the latest saved revision. Review and save or approve again." :
+      "Loaded the latest saved revision.");
+    heading.current?.focus({ preventScroll: true });
+  }
+
+  async function reviewLatest() {
+    if (working.current || !stale) return;
+    working.current = true;
+    setBusy(true);
+    setProblem("");
+    setNotice("");
+    try {
+      // The existing store checks this exact guest, project input revision and kit ID.
+      const latest = await getGuestEditorial(scope, kit.id);
+      if (!dirty) {
+        adoptLatest(latest);
+        return;
+      }
+      const next = reconcileEditorialFields(base, current, latest);
+      if (next.conflicts.length > 0) setReconciliation({ ...next, latest });
+      else adoptLatest(latest, next.fields);
+    } catch (error) {
+      setProblem(error instanceof GuestProjectError && (error.issue === "stale" || error.issue === "missing")
+        ? "This release kit is no longer current. Any unsaved edits are still here and can’t be merged into a different kit."
+        : guestStorageMessage(error));
+    } finally {
+      working.current = false;
+      setBusy(false);
     }
   }
 
   async function save(approve: boolean) {
-    if (working.current || savedRevision === null || stale || (approve ? isApproved : !dirty)) return;
+    if (working.current || stale || (approve ? isApproved : !dirty)) return;
     if (approve) {
       const result = editorialProjection(current);
       if (!result.success) {
@@ -167,14 +223,15 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
     setNotice("");
     setManual(null);
     try {
-      const next = await saveGuestEditorial(project, kit.id, savedRevision, editable(current), approve);
+      const next = await saveGuestEditorial(scope, kit.id, savedRevision, editable(current), approve);
       setDraft(next);
-      setSavedRevision(next.revision);
+      setSavedDraft(next);
       if (approve) setHadApproval(true);
       setNotice(approve ? "Saved and approved this revision. Copy is now available." : "Saved edits to this browser.");
     } catch (error) {
-      markSavedRevisionChanged(error);
-      setProblem(guestStorageMessage(error) + " Unsaved edits are still in the editor.");
+      setProblem(markSavedRevisionChanged(error)
+        ? "The saved revision changed. Review it without closing this editor."
+        : guestStorageMessage(error) + " Unsaved edits are still in the editor.");
     } finally {
       working.current = false;
       setBusy(false);
@@ -189,11 +246,11 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
     setProblem("");
     setNotice("");
     try {
-      const persisted = await getGuestEditorial(project, kit.id);
+      const persisted = await getGuestEditorial(scope, kit.id);
       const approved = approvedPublicKit(persisted, current.revision);
       if (!approved) {
         setSupersededRevision(savedRevision);
-        setProblem("The saved revision changed. Reopen the project and approve it before copying.");
+        setProblem("The saved revision changed. Review it before copying.");
         return;
       }
       const text = textFor(approved, field);
@@ -225,11 +282,11 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
     setProblem("");
     setNotice("");
     try {
-      const persisted = await getGuestEditorial(project, kit.id);
+      const persisted = await getGuestEditorial(scope, kit.id);
       try {
         if (!downloadApprovedRelease(persisted, current.revision, format)) {
           setSupersededRevision(savedRevision);
-          setProblem("The saved revision changed. Reopen the project and approve it before downloading.");
+          setProblem("The saved revision changed. Review it before downloading.");
           return;
         }
         setNotice(format === "txt" ? "TXT download requested." : "Markdown download requested.");
@@ -254,11 +311,41 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       <header className={styles.heading}>
         <div>
           <p className={styles.eyebrow}>Editorial review</p>
-          <h3 id={prefix + "-title"}>Make it yours.</h3>
+          <h3 id={prefix + "-title"} ref={heading} tabIndex={-1}>Make it yours.</h3>
         </div>
         <p className={styles.badge}>{isApproved ? "Approved revision" : stale ? "Saved revision changed" : dirty ? "Unsaved edits" : needsReview ? "Approval needs review" : "Draft revision"}</p>
       </header>
       <p>Choose a title angle and edit the public release text. Save edits before leaving this page.</p>
+      {stale && (
+        <section className={styles.conflict} aria-labelledby={prefix + "-conflict"}>
+          <h4 id={prefix + "-conflict"} ref={conflictHeading} tabIndex={-1}>
+            {reconciliation ? "Some fields changed in both drafts" : "The saved revision changed"}
+          </h4>
+          {reconciliation ? (
+            <>
+              <p>Your edits are still in the editor. Review the saved values below before choosing. Nothing is saved or approved by keeping your edits.</p>
+              <dl>
+                {reconciliation.conflicts.map(({ field, savedValue }) => (
+                  <div key={field}><dt>{field}</dt><dd>{savedValue || "Empty"}</dd></div>
+                ))}
+              </dl>
+              <div className={styles.actions}>
+                <button type="button" disabled={busy} onClick={() => adoptLatest(reconciliation.latest, reconciliation.fields)}>
+                  Keep my edits where they conflict
+                </button>
+                <button type="button" disabled={busy} onClick={() => adoptLatest(reconciliation.latest)}>
+                  Discard my unsaved edits and load saved
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Review the saved revision here, without leaving this draft. Changes to different fields can be kept together.</p>
+              <button type="button" disabled={busy} onClick={() => void reviewLatest()}>Review latest saved revision</button>
+            </>
+          )}
+        </section>
+      )}
 
       <fieldset disabled={busy} className={styles.strategies}>
         <legend>Title strategy</legend>

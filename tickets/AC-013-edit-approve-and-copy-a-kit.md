@@ -31,7 +31,7 @@ Evidence plan: Browser trace and exact clipboard assertions. Link redacted artif
 - Base and tested revisions: staged on AC-012 `299a480be01779777deed73207da4440bf31ac9a`; no tested revision.
 - PR and artifacts: Not opened. Editor is wired to the persisted local Quick Kit sample only.
 - Checks: NOT RUN — user deferred lint, strict typecheck, tests, build, scan and browser evidence to final integration.
-- Limitations and outstanding blockers: No live inference, hosting, verified clipboard capture or download evidence. Save edits explicitly or approve before closing the project. Browser storage does not establish authenticated server approval.
+- Limitations and outstanding blockers: No live inference, hosting, verified clipboard capture or download evidence. Save edits explicitly or approve before closing the project. Local cross-tab recovery reconciles non-overlapping fields within the same kit, shows the persisted value for overlapping edits, and never writes or approves a rebased draft until a new explicit action. Browser verification is still deferred. Browser storage does not establish authenticated server approval.
 - Review and acceptance: Pending verification and human review. Do not mark DONE.
 - Handoff: AC-014 can consume the maintained public-only projection on an isolated stack. Verify keyboard editing, approval invalidation, reload and the denied clipboard flow before accepting AC-013.
 
