@@ -48,6 +48,40 @@ function shortTopic(topic: string): string {
   return lead.trimEnd() + "…";
 }
 
+type FixtureCopy = Pick<QuickKit["kit"], "titles" | "hashtags" | "tags"> & { description: string };
+
+function formatCopy(subject: string, type: QuickProject["type"]): FixtureCopy | undefined {
+  if (type === "song") {
+    return {
+      titles: [
+        { strategy: "cinematic", text: subject + " | Press Play", rationale: "Uses a direct invitation to listen without labeling the sound or genre." },
+        { strategy: "emotional", text: "Stay With the Sound | " + subject, rationale: "Invites listeners to sit with the track without naming a mood." },
+        { strategy: "curiosity", text: "What Do You Hear in " + subject + "?", rationale: "Asks listeners what they notice without describing the music for them." },
+        { strategy: "discovery", text: subject + " | Song Release", rationale: "Names the title and release format without assuming a performer or release date." },
+        { strategy: "minimalist", text: subject, rationale: "Lets the track name carry the title on its own." },
+      ],
+      description: "Listen to “" + subject + "”.\nIf a moment in the track sticks with you, tell us where it happens.",
+      hashtags: ["#SongRelease", "#Music"],
+      tags: ["song release", "listen to the track"],
+    };
+  }
+
+  if (type === "film") {
+    return {
+      titles: [
+        { strategy: "cinematic", text: subject + " | On Screen", rationale: "Frames the release as a film without hinting at its story." },
+        { strategy: "emotional", text: "What Stays With You | " + subject, rationale: "Invites a reaction without claiming how the film will make viewers feel." },
+        { strategy: "curiosity", text: "What Will You Notice in " + subject + "?", rationale: "Invites a closer watch without naming a scene or giving away a reveal." },
+        { strategy: "discovery", text: subject + " | Film Release", rationale: "Names the title and film format without assuming a genre, cast, or release date." },
+        { strategy: "minimalist", text: subject, rationale: "Lets the film title stand without extra framing." },
+      ],
+      description: "Watch “" + subject + "”.\nShare a scene or detail that stayed with you, without giving away the ending.",
+      hashtags: ["#FilmRelease", "#Film"],
+      tags: ["film release", "watch the film"],
+    };
+  }
+}
+
 // Explicitly invoked demo adapter. No endpoint, provider key, or network access.
 // Templates treat untrusted topic as plain text and never infer credits, dates, links, or named people.
 export function runQuickFixture(project: QuickProject, requestId: string = crypto.randomUUID()): Promise<ReleaseResult> {
@@ -71,7 +105,7 @@ export function runQuickFixture(project: QuickProject, requestId: string = crypt
           facts: [], observations: [], hypotheses: [], unknowns: ["Credits and release details were not provided."],
           constraints: ["Topic-only example; review titles and add verified details before publishing."],
         },
-        output: {
+        output: formatCopy(subject, type) ?? {
           titles: [
             { strategy: "cinematic", text: subject + " | A First Look", rationale: "Frames the topic as a first look without giving the story away." },
             { strategy: "emotional", text: "Take a Moment With " + subject, rationale: "Makes space for a personal response without deciding what the viewer should feel." },
