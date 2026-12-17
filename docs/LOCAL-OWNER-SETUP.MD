@@ -74,6 +74,12 @@ configuration values into chat, GitHub, screenshots, or a diagnostic command.
    Normal dev and production startup do not enable account storage, MFA, or
    generation. Do not set the runner PID marker yourself.
 
+### Optional: qualify Google registration separately
+
+Ordinary `/login` uses `/auth/callback`. The restricted `/signup` flow uses `/auth/signup/callback` and stays closed unless the dedicated Google-only project, upstream owner restriction and existing identities have been reviewed. It is not needed to sign in or open a guest draft. Read the [Google signup and profile checklist](evidence/AC-046/GOOGLE-SIGNUP-READINESS.MD) before enabling any registration flag. Leave email off. If the same approved owner already exists, use that account; do not create another one for setup.
+
+For a separately authorized first enrollment, identify the resulting confirmed Supabase user UUID privately. Continue below for MFA. Saving a name additionally requires the [review-only profile SQL](evidence/AC-046/PROFILE-OWNERSHIP.review.sql) and qualified owner access; do not apply this file to an existing project just to unblock signup. Neither onboarding nor profile setup calls an AI provider.
+
 ## 3. Verify the owner’s Supabase second factor
 
 Once Google sign-in has been qualified on the dedicated project, identify the exact confirmed user UUID
