@@ -66,8 +66,10 @@ export default function Home() {
           <ol>
             {steps.map(([title, detail]) => (
               <li key={title}>
-                <h3>{title}</h3>
-                <p>{detail}</p>
+                <div className={styles.workflowStep}>
+                  <h3>{title}</h3>
+                  <p>{detail}</p>
+                </div>
               </li>
             ))}
           </ol>
