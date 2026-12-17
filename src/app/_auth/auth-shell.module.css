@@ -173,3 +173,15 @@
   .story, .story p { background: Canvas; color: CanvasText; }
   .card :focus-visible { outline-color: Highlight; }
 }
+
+.card .controlNote {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.card :is(button, input):disabled {
+  cursor: not-allowed;
+  background: #f6f5f4;
+  color: #61646b;
+  border-color: #9d9389;
+}
