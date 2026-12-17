@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GuestEditorialKit } from "@/browser/editorial-kit";
 import { getGuestProject, getGuestQuickKit, saveGuestQuickKit } from "@/browser/guest-project-store";
+import { releaseLanguage } from "@/browser/guest-release-language";
 import { useLocalQuickRecovery } from "@/browser/quick-recovery";
 import type { GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit, type QuickProject, type QuickSave } from "@/services/generation/quick";
@@ -63,6 +64,7 @@ export function QuickKitPanel(props: Props) {
 
 function QuickKitDraft({ project, savedKit, onSaveKit, editor, storage = "ready" }: Props) {
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const saved = readQuickFixture(savedKit, project);
   const recovery = useLocalQuickRecovery(project, onSaveKit, readRevision);
   const { state } = recovery;
@@ -71,6 +73,13 @@ function QuickKitDraft({ project, savedKit, onSaveKit, editor, storage = "ready"
   const showCancel = pending && state.phase !== "persisting";
   const canGenerate = storage === "ready" && state.phase === "idle" && !saved;
   const canRetry = storage === "ready" && state.phase === "failed" && state.error.retryable;
+
+  useEffect(() => {
+    // When the build control disappears, leave focus at the start of the resulting kit.
+    if (state.phase === "succeeded" && saved && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [saved, state.phase]);
 
   const status =
     storage === "loading" ? "Checking for a saved sample…" :
@@ -81,25 +90,25 @@ function QuickKitDraft({ project, savedKit, onSaveKit, editor, storage = "ready"
     state.phase === "succeeded" ? "Local sample saved to this browser." : "";
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 rounded-2xl border border-current/20 p-4 text-left sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <section aria-labelledby={headingId} className="guest-kit-workbench">
+      <div className="guest-kit-top">
         <div className="min-w-0">
-          <h2 id={headingId} className="text-xl font-semibold tracking-tight">Quick kit</h2>
-          <p className="mt-1 text-sm">Local sample · Aftercut templates v1</p>
-          <p className="mt-2 max-w-prose text-sm">Preview the release kit layout using your topic. Nothing is sent to an AI provider.</p>
+          <h2 id={headingId} ref={heading} tabIndex={-1}>{saved ? "Review your sample kit" : "Make a release kit"}</h2>
+          <p className="guest-kit-explainer">{saved ? "Edit the words and approve the revision before you copy or download." : releaseLanguage(project.type).angle}</p>
+          <p className="guest-kit-source">Template sample · No AI request</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
+        <div className="guest-kit-actions">
+          {!saved && <button
             type="button"
             aria-disabled={!canGenerate}
             onClick={() => { if (canGenerate) void recovery.start(); }}
-            className="min-h-11 rounded-full bg-[#ec4e02] px-4 text-sm font-semibold text-[#0e0e0f] aria-disabled:opacity-60"
+            className="studio-primary aria-disabled:opacity-60"
           >
-            Generate local sample
-          </button>
+            Build local sample
+          </button>}
           {showCancel && (
             <button type="button" onClick={() => { recovery.cancel(); }} className="min-h-11 rounded-full border px-4 text-sm">
-              Cancel generation
+              Cancel sample
             </button>
           )}
           {canRetry && (

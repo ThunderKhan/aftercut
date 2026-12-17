@@ -1,30 +1,32 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import Link from "next/link";
 
 export function StudioFrame({
-  title, lead, actionHref, actionLabel, children,
+  title, lead, actionHref, actionLabel, children, compact = false, headingRef,
 }: {
   title: string;
   lead: string;
   actionHref: string;
   actionLabel: string;
   children: ReactNode;
+  compact?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
-    <div className="studio-entry guest-studio">
+    <div className="studio-entry guest-studio" data-compact={compact || undefined}>
       <a className="studio-skip" href="#studio-main">Skip to content</a>
       <header className="studio-header">
         <Link className="studio-wordmark" href="/" aria-label="Aftercut home">
           AFTERCUT<span aria-hidden="true">.</span>
         </Link>
-        <Link className="studio-primary" href={actionHref}>
-          {actionLabel}<span aria-hidden="true">↗</span>
+        <Link className={compact ? "guest-quiet" : "studio-primary"} href={actionHref}>
+          {actionLabel}
         </Link>
       </header>
       <main className="studio-main" id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         <div className="studio-intro">
-          <p className="studio-eyebrow"><span aria-hidden="true" /> Guest studio</p>
-          <h1 className="studio-title" id="studio-title">{title}</h1>
+          {!compact && <p className="studio-eyebrow"><span aria-hidden="true" /> Guest studio</p>}
+          <h1 className="studio-title" id="studio-title" ref={headingRef} tabIndex={compact ? -1 : undefined}>{title}</h1>
           <p className="studio-lead">{lead}</p>
         </div>
         {children}
