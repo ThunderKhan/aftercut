@@ -25,8 +25,9 @@ Creative brief + optional assets → Creative context → Release kit → Human 
 
 ## Status
 
-The credential-free shell at `/` lets you inspect what a release kit contains. It
-does not generate a kit, store a project or call a provider.
+The base checkout opens a credential-free release-kit outline. The separate
+local integration checkout adds the guest workflow and offline examples. See
+the [local preview guide](docs/LOCAL-PREVIEW.MD) for the walkthrough.
 
 ## Run locally
 
@@ -43,9 +44,10 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Tab to **What’s in a release kit?**
-and press Enter to expand the outline. Press Space to collapse it. No account,
-environment variables or provider keys are needed. Stop with Ctrl+C.
+Open [localhost:3000](http://localhost:3000). On the base checkout, tab to
+**What’s in a release kit?** and press Enter to expand the outline. On the
+integration checkout, follow the [guest workflow](docs/LOCAL-PREVIEW.MD#what-to-show).
+No account, environment variables or provider keys are needed. Stop with Ctrl+C.
 
 ## Verify a change
 

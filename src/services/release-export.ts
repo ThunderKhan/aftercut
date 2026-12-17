@@ -1,4 +1,4 @@
-import { approvedPublicKit, serializePublicKit, type PublicKit } from "@/services/editorial-kit";
+import { approvedPublicKit, type PublicKit } from "@/services/editorial-kit";
 
 export type ReleaseDownloadFormat = "txt" | "markdown";
 
@@ -33,13 +33,28 @@ function markdownText(value: string): string {
   return out;
 }
 
-function markdownKit(kit: PublicKit): string {
+function plainText(value: string): string {
+  // Preserve text while neutralizing HTML-like syntax in plain files.
+  return normalizedText(value).replace(/<(?=[a-z!?/])/giu, "&lt;");
+}
+
+function documentText(kit: PublicKit, format: ReleaseDownloadFormat): string {
+  const markdown = format === "markdown";
+  const encode = markdown ? markdownText : plainText;
+
+  function section(label: string, values: readonly string[]) {
+    if (values.length === 0) return "";
+    const heading = markdown ? "## " + label : label + ":";
+    // Keep one approved value per line: commas can be part of a video tag.
+    return heading + "\n" + values.map(value => (markdown ? "- " : "") + encode(value)).join("\n");
+  }
+
   return [
-    "# " + markdownText(kit.title),
-    markdownText(kit.description),
-    kit.hashtags.length ? "## Hashtags\n" + kit.hashtags.map(value => "- " + markdownText(value)).join("\n") : "",
-    kit.tags.length ? "## YouTube tags\n" + kit.tags.map(value => "- " + markdownText(value)).join("\n") : "",
-  ].filter(Boolean).join("\n\n");
+    (markdown ? "# " : "") + encode(kit.title),
+    encode(kit.description),
+    section("Hashtags", kit.hashtags),
+    section("YouTube tags", kit.tags),
+  ].filter(Boolean).join("\n\n").trimEnd() + "\n";
 }
 
 function releaseFilename(title: string, extension: "txt" | "md"): string {
@@ -63,19 +78,9 @@ export function buildReleaseDownload(
   const kit = approvedPublicKit(draft, currentRevision);
   if (!kit) return null;
 
-  if (format === "txt") {
-    // Preserve plain text while neutralizing HTML-like syntax in copied files.
-    const text = normalizedText(serializePublicKit(kit)).replace(/<(?=[a-z!?/])/giu, "&lt;");
-    return {
-      filename: releaseFilename(kit.title, "txt"),
-      mimeType: "text/plain;charset=utf-8",
-      content: text.trimEnd() + "\n",
-    };
-  }
-
   return {
-    filename: releaseFilename(kit.title, "md"),
-    mimeType: "text/markdown;charset=utf-8",
-    content: markdownKit(kit).trimEnd() + "\n",
+    filename: releaseFilename(kit.title, format === "txt" ? "txt" : "md"),
+    mimeType: format === "txt" ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8",
+    content: documentText(kit, format),
   };
 }
