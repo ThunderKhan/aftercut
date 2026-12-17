@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "requestId": "00000000-0000-4000-8000-000000000003",
+  "context": {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "version": 1,
+    "facts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "value": "A fictional clockmaker dreams of the sea.",
+        "sourceRef": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "observations": [],
+    "hypotheses": [],
+    "unknowns": [
+      "Release date"
+    ],
+    "constraints": [],
+    "approval": "draft"
+  },
+  "kit": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "contextVersion": 1,
+    "inputRevision": "00000000-0000-4000-8000-000000000002",
+    "titles": [
+      {
+        "strategy": "cinematic",
+        "text": "The Clockmaker and the Sea",
+        "rationale": "Frames the story around its two central images."
+      },
+      {
+        "strategy": "emotional",
+        "text": "Longing for the Sea",
+        "rationale": "Puts the dreamer's desire first."
+      },
+      {
+        "strategy": "curiosity",
+        "text": "What Does a Clockmaker Dream About?",
+        "rationale": "Invites the viewer to discover the answer."
+      },
+      {
+        "strategy": "discovery",
+        "text": "A Clockmaker Dreams of the Sea",
+        "rationale": "Names the character and the setting directly."
+      },
+      {
+        "strategy": "minimalist",
+        "text": "Tide Clock",
+        "rationale": "Condenses both images into two words."
+      }
+    ],
+    "selectedTitle": "cinematic",
+    "descriptionDoc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "A clockmaker dreams of the sea."
+            }
+          ]
+        }
+      ]
+    },
+    "hashtags": [
+      "#Clockmaker",
+      "#Sea"
+    ],
+    "tags": [
+      "clockmaker",
+      "dream of the sea"
+    ],
+    "locks": [],
+    "warnings": [],
+    "approval": "draft"
+  },
+  "generation": {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "inputRevision": "00000000-0000-4000-8000-000000000002",
+    "mode": "quick",
+    "stage": "validation",
+    "provider": "fixture",
+    "model": "fictional-release-v1",
+    "status": "succeeded"
+  }
+}
