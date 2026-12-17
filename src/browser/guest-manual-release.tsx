@@ -62,6 +62,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   const comparisonHeading = useRef<HTMLHeadingElement>(null);
   const comparing = comparison !== null;
   const currentFields = editable(base);
+  const previous = base?.previous;
   const dirty = fields.some(field => draft[field] !== currentFields[field]);
   const earlier = Boolean(base && base.inputRevision !== project.revision);
   const readiness = useMemo(() => assessManualReadiness(draft), [draft]);
@@ -373,6 +374,26 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
       </form>
       <p role="alert" className={problem ? "guest-error" : "sr-only"}>{problem}</p>
       <p role="status" className={notice ? styles.note : "sr-only"}>{notice}</p>
+      {previous && !needsLatest && comparison === null && (
+        <details className="guest-context">
+          <summary>Compare with previous saved copy</summary>
+          <p className={styles.note}>This browser keeps one previous copy when you save changed words. Comparing doesn’t change your draft or approval.</p>
+          {previous.inputRevision !== project.revision && <p className={styles.note}>The previous copy belongs to an earlier brief.</p>}
+          <dl>
+            {fields.map(field => {
+              const before = previous.fields[field];
+              const saved = currentFields[field];
+              return <div key={field}>
+                <dt>{labels[field]}</dt>
+                <dd>{before === saved ? "Unchanged" : <>
+                  <p className="whitespace-pre-wrap break-words"><strong>Previous:</strong> {before || "Empty"}</p>
+                  <p className="whitespace-pre-wrap break-words"><strong>Saved:</strong> {saved || "Empty"}</p>
+                </>}</dd>
+              </div>;
+            })}
+          </dl>
+        </details>
+      )}
       <ReleaseLens key={[project.id, project.revision, project.artwork?.id, earlier, needsLatest].join(":")}
         scope={project} artworkId={project.artwork?.retention === "keep-resized" ? project.artwork.id : null}
         title={draft.title} description={draft.description} stale={earlier || needsLatest || comparison !== null} />
