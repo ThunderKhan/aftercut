@@ -42,7 +42,7 @@ const icons: Record<LayerId, LucideIcon> = {
 
 export function Editor({ session, update }: Props) {
   const { active, scenes, draft, reference, tour, elapsed } = session;
-  const layers = scenes[draft];
+  const layers = scenes[draft] ?? [];
   const index = layers.findIndex((l) => l.id === active);
   const selected = layers[index];
   const [hand, setHand] = useState(false);
@@ -63,6 +63,8 @@ export function Editor({ session, update }: Props) {
     setZoom(100);
     setPan({ x: 0, y: 0 });
   }
+
+  if (!selected) return null;
 
   return (
     <div className={styles.editor}>
@@ -242,9 +244,12 @@ export function Editor({ session, update }: Props) {
                 <select
                   value={selected.font}
                   aria-label={selected.label + " font"}
-                  onChange={(e) =>
-                    change({ font: e.target.value as Layer["font"] })
-                  }
+                  onChange={(e) => {
+                    const font = e.currentTarget.value;
+                    if (font === "Sans" || font === "Serif" || font === "Mono") {
+                      change({ font });
+                    }
+                  }}
                 >
                   <option>Sans</option>
                   <option>Serif</option>

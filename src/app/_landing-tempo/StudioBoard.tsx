@@ -54,6 +54,7 @@ export function StudioBoard() {
   const takeover = () => set(manual);
   const go = (stage: Stage) => set((prev) => enter(manual(prev), stage));
   const active = playing && visible && !(tour && paused);
+  const previewLayers = scenes[draft];
 
   useEffect(() => {
     const element = root.current;
@@ -62,7 +63,7 @@ export function StudioBoard() {
     const sync = () => setVisible(inFrame && !document.hidden);
     const observer = new IntersectionObserver(
       ([entry]) => {
-        inFrame = entry.isIntersecting && entry.intersectionRatio >= 0.12;
+        inFrame = Boolean(entry && entry.isIntersecting && entry.intersectionRatio >= 0.12);
         sync();
       },
       { threshold: 0.12 },
@@ -338,13 +339,13 @@ export function StudioBoard() {
         </div>
       )}
 
-      {stage === "preview" && (
+      {stage === "preview" && previewLayers && (
         <div className={styles.preview}>
           <div className={styles.film}>
             <Poster
               reference={reference}
               draft={draft}
-              layers={scenes[draft]}
+              layers={previewLayers}
               time={elapsed}
             />
           </div>

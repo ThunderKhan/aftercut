@@ -6,14 +6,27 @@ export const references = [
   { id: "wave", label: "Bold type", color: "#d8ff39" },
   { id: "peak", label: "Warm tone", color: "#ffb23f" },
   { id: "pulse", label: "High contrast", color: "#ff8533" },
-];
+] as const;
 
 // This one prepared fictional release only demonstrates the steps.
 // Text edits in the preview never feed an inference or persistence path.
 const briefText = "Blue Hour. A short film about the last light in a quiet city.";
-const titles = ["Blue Hour", "Blue Hour / Film", "Last Light"];
 const description = "A short film about the last light.";
-export const directions = ["Lead with the name", "Lead with the format", "Lead with the story"];
+const options = [
+  {
+    direction: "Lead with the name", title: "Blue Hour", photoX: 50, photoSize: 100,
+    symbolX: 12, symbolY: 19, symbolSize: 100, titleX: 50, titleY: 50, titleSize: 100,
+  },
+  {
+    direction: "Lead with the format", title: "Blue Hour / Film", photoX: 72, photoSize: 50,
+    symbolX: 12, symbolY: 19, symbolSize: 100, titleX: 34, titleY: 52, titleSize: 72,
+  },
+  {
+    direction: "Lead with the story", title: "Last Light", photoX: 50, photoSize: 100,
+    symbolX: 81, symbolY: 31, symbolSize: 210, titleX: 45, titleY: 59, titleSize: 95,
+  },
+] as const;
+export const directions = options.map((option) => option.direction);
 
 export function referenceArtwork(index: number) {
   return films.find((film) => film.id === references[index]?.id)?.poster ?? null;
@@ -57,8 +70,8 @@ export const progress = (ms: number, index: number) =>
   clamp((ms - index * 425) / (2150 + index * 350));
 
 export function createScenes(reference: number) {
-  const ref = references[reference];
-  return directions.map((_, i): Layer[] => {
+  const ref = references[reference] ?? references[0];
+  return options.map((option, i): Layer[] => {
     const ink = i === 1 ? "#111111" : "#ffffff";
     const base = { visible: true, color: ink, size: 100, x: 50, y: 50 };
     return [
@@ -72,16 +85,16 @@ export function createScenes(reference: number) {
         ...base,
         id: "photo",
         label: "Image",
-        x: [50, 72, 50][i],
-        size: [100, 50, 100][i],
+        x: option.photoX,
+        size: option.photoSize,
       },
       {
         ...base,
         id: "emblem",
         label: "Symbol",
-        x: [12, 12, 81][i],
-        y: [19, 19, 31][i],
-        size: [100, 100, 210][i],
+        x: option.symbolX,
+        y: option.symbolY,
+        size: option.symbolSize,
         color: i === 2 ? ref.color : ink,
       },
       {
@@ -89,7 +102,7 @@ export function createScenes(reference: number) {
         id: "caption",
         label: "Description",
         text: description,
-        x: [23, 23, 23][i],
+        x: 23,
         y: 87,
         font: "Mono",
       },
@@ -97,11 +110,11 @@ export function createScenes(reference: number) {
         ...base,
         id: "title",
         label: "Release title",
-        text: titles[i],
-        x: [50, 34, 45][i],
-        y: [50, 52, 59][i],
+        text: option.title,
+        x: option.titleX,
+        y: option.titleY,
         font: i === 1 ? "Serif" : "Sans",
-        size: [100, 72, 95][i],
+        size: option.titleSize,
       },
     ];
   });
@@ -151,12 +164,17 @@ export function changeLayer(session: Session, patch: Partial<Layer>): Session {
 
 export function reorder(session: Session, step: 1 | -1): Session {
   const scenes = [...session.scenes];
-  const scene = [...scenes[session.draft]];
+  const current = scenes[session.draft];
+  if (!current) return session;
+  const scene = [...current];
   const index = scene.findIndex((l) => l.id === session.active);
   const target = index + step;
   // Keep the color plane behind the art.
   if (index === 0 || target < 1 || target >= scene.length) return session;
-  [scene[target], scene[index]] = [scene[index], scene[target]];
+  const selected = scene[index];
+  const adjacent = scene[target];
+  if (!selected || !adjacent) return session;
+  [scene[target], scene[index]] = [selected, adjacent];
   scenes[session.draft] = scene;
   return { ...session, scenes };
 }

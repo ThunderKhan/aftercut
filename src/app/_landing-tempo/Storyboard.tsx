@@ -5,18 +5,20 @@ import {Pause,Play,RotateCcw} from './icons'
 import {beats,films} from './films'
 import {usePaused} from './MotionProvider'
 import {Player} from './Player'
-const steps=['Styleframes','Storyboard','Film']
+const steps=[{id:0,label:'Styleframes'},{id:1,label:'Storyboard'},{id:2,label:'Film'}] as const
+type StoryStep=(typeof steps)[number]['id']
 const stillStyle=(still:string|null|undefined)=>
  still?{backgroundImage:`url(${JSON.stringify(still)})`}:undefined
 export function Storyboard({initial=4}:{initial?:number}){
  const root=useRef<HTMLElement>(null)
  const visible=useInView(root,{amount:.25})
- const [index,select]=useState(initial),[step,stage]=useState(0),[beat,frame]=useState(0)
+ const [index,select]=useState(initial),[step,stage]=useState<StoryStep>(0),[beat,frame]=useState(0)
  const [tour,auto]=useState(true),[replay,again]=useState(0)
  const paused=usePaused()
  const elapsed=useRef(0)
  const active=tour&&visible&&!paused
  const film=films[index]??films[0]
+ const beatName=(beats[beat]??beats[0]).label
  useEffect(()=>{
  if(!active)return
  let prev=performance.now(),raf=0
@@ -31,16 +33,16 @@ export function Storyboard({initial=4}:{initial?:number}){
  raf=requestAnimationFrame(advance)
  return ()=>cancelAnimationFrame(raf)
  },[active])
- function choose(s:number,b=0){auto(false);stage(s);frame(b);elapsed.current=[0,4000+1500*b,10000][s]}
- return <section className="story wrap block-gap" ref={root} aria-label="Campaign storyboard">
+ function choose(s:StoryStep,b=0){auto(false);stage(s);frame(b);elapsed.current=([0,4000+1500*b,10000] as const)[s]}
+ return <section id="storyboard" tabIndex={-1} className="story wrap block-gap" ref={root} aria-label="Campaign storyboard">
  <div className="story-copy"><div className="eyebrow">02 / Storyboard</div>
  <h2 className="display">Find the <em>rhythm.</em></h2>
  <p className="lead">{['Choose a direction to explore its campaign stills.','Step through each beat before you play the campaign clip.','Play the campaign clip. In Studio, review and approve copy before exporting it.'][step]}</p>
- <div className="switches">{steps.map((s,i)=><button key={s} aria-pressed={i===step} onClick={()=>choose(i)}>{s}</button>)}</div>
+ <div className="switches">{steps.map(({id,label})=><button key={id} aria-pressed={id===step} onClick={()=>choose(id)}>{label}</button>)}</div>
  {!paused&&<button className="tour" onClick={()=>auto(!tour)}>{tour?<Pause size={14}/>:<Play size={14}/>} {tour?'Pause sequence':'Resume sequence'}</button>}
  </div>
  <div className="story-canvas">
- <div className="story-view" key={step}><div className="story-image" style={stillStyle(film.frames[beat])} key={film.id+beat} role="img" aria-label={film.name+' '+beats[beat].label+(film.frames[beat]?'':' (still unavailable)')}>{!film.frames[beat]&&<span>Still unavailable</span>}</div>
+ <div className="story-view" key={step}><div className="story-image" style={stillStyle(film.frames[beat])} key={film.id+beat} role="img" aria-label={film.name+' '+beatName+(film.frames[beat]?'':' (still unavailable)')}>{!film.frames[beat]&&<span>Still unavailable</span>}</div>
  {step===2&&<div className="screen" onPointerDownCapture={()=>auto(false)} onKeyDownCapture={()=>auto(false)}><Player key={replay} id={film.id} hold={tour&&!active}/></div>}</div>
  <div className="frames">
  {step===0&&films.map((f,i)=><button key={f.id} aria-label={f.name+' direction'+(f.poster?'':' (poster unavailable)')} aria-pressed={index===i} title={f.poster?f.name:f.name+' (poster unavailable)'} style={stillStyle(f.poster)} onClick={()=>{choose(0);select(i)}}/>)}
