@@ -1,8 +1,9 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "./icons";
 import "./landing-navigation.css";
 
-export function Logo(){return <Link href="/" className="wordmark" aria-label="Aftercut home"><svg width="41" height="33" viewBox="0 0 41 33" fill="currentColor" aria-hidden="true"><text x="3" y="27" fontSize="28" fontWeight="800">A.</text></svg>Aftercut</Link>}
+export function Logo(){return <Link href="/" className="wordmark" aria-label="Aftercut home"><Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} />Aftercut</Link>}
 
 export function Nav() {
   return (

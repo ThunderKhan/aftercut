@@ -62,7 +62,7 @@
 
 @media (max-width: 400px) {
   .tempo-landing .top.landing-nav .wordmark { font-size: 1.25rem; }
-  .tempo-landing .top.landing-nav .wordmark svg { width: 26px; }
+  .tempo-landing .top.landing-nav .wordmark img { width: 26px; height: auto; }
   .tempo-landing .top.landing-nav .landing-nav-cta { padding-inline: 0.625rem; }
 }
 
@@ -120,6 +120,7 @@
 }
 
 .tempo-landing .landing-footer-display-frame {
+  position: relative;
   display: block;
   block-size: min(16.25vw, 22rem);
   margin-block-start: clamp(3.25rem, 10vw, 10.5rem);
@@ -131,6 +132,7 @@
 }
 
 .tempo-landing .landing-footer-display {
+  position: relative;
   display: block;
   color: var(--landing-border);
   color: color-mix(in srgb, var(--landing-ink) 11%, var(--landing-canvas));
