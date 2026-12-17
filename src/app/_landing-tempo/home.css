@@ -150,6 +150,7 @@
 .tempo-landing .platform-explanation[hidden]{display:none}
 
 /* A quiet editorial reel; no carousel pagination or inline media chrome. */
+.tempo-landing .hero .hero-studies{touch-action:auto}
 .tempo-landing .hero .hero-reel{overflow:hidden;background:var(--landing-ink)}
 .tempo-landing .hero .hero-reel video{display:block;width:100%;height:100%;object-fit:cover}
 .tempo-landing .hero-studies .film-poster:hover,
