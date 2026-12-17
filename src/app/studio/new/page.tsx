@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { GuestProjectCreate } from "@/browser/guest-project-create";
+import { AccountGenerationEntry } from "../account-generation-entry";
 import { StudioGuideLink } from "../studio-frame";
 
 export const metadata: Metadata = {
@@ -29,9 +30,10 @@ export default function StudioEntry() {
       <main className="studio-main" id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         <div className="studio-intro">
           <h1 className="studio-title" id="studio-title">Start with<br className="studio-title-break" /> the story.</h1>
-          <p className="studio-lead">Give your release a name. Then build a starting point for its title, description and tags.</p>
+          <p className="studio-lead">Create a guest draft and build a template kit you can edit in this browser.</p>
         </div>
         <GuestProjectCreate />
+        <AccountGenerationEntry />
         <p className="mt-4"><StudioGuideLink>Read the Studio guide</StudioGuideLink></p>
       </main>
     </div>

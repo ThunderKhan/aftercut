@@ -42,7 +42,7 @@ export default function DocsPage() {
                 </dl>
                 {id === "providers" && (
                   <aside className={styles.identity} aria-label="Offline model identity example">
-                    <p className={styles.caption}>Identity example / Not enabled</p>
+                    <p className={styles.caption}>Identity example / Not a connection status</p>
                     <InferenceIdentity hostId="groq" rawModelId="openai/gpt-oss-20b" theme="light" />
                   </aside>
                 )}

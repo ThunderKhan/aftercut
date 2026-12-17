@@ -30,6 +30,12 @@ an explicitly labeled local template; your draft stays in your browser, and no A
 provider is called. If account generation is enabled, it is separate and does not
 substitute a guest template when a provider is unavailable. See the [local guest guide](docs/LOCAL-PREVIEW.MD).
 
+For the separate **account generation** path, read the [provider setup guide](docs/BYOK-OWNER-PREVIEW.MD) first.
+The local provider runner requires Linux or WSL, not native PowerShell. The regular
+dev server lets you edit a brief at `/studio/generate` but cannot send it. Only after
+setup, choose **Check account access**. Use the dedicated key field and a verified
+free account. A paid plan could charge you. This is not a verified live result.
+
 ## Run locally
 
 Use **Node 24.24.0** (also in `.nvmrc`) and **npm 11.21.3**. Check both with

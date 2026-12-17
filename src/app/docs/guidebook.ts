@@ -1,5 +1,5 @@
 // Reviewed public copy only. This index never reads repository Markdown, app storage or uploads.
-type GuideLink = Readonly<{ href: "/studio/new" | "/studio" | "/demo" | "/login"; label: string }>;
+type GuideLink = Readonly<{ href: "/studio/new" | "/studio" | "/demo" | "/studio/generate"; label: string }>;
 type Guide = Readonly<{
   id: string;
   title: string;
@@ -39,10 +39,10 @@ export const guides: readonly Guide[] = [
     terms: ["api key", "model", "inference", "managed", "cost", "billing", "quota", "google", "supabase", "groq", "openai", "gpt-oss", "20b"],
     entries: [
       { title: "No live generation in Guest Studio", text: "The local sample does not send your topic, notes or artwork to a model, and it doesn’t incur model usage. An identity example shows naming only. It does not make that model available." },
-      { title: "Don’t enter a key", text: "Guest Studio doesn’t use provider keys. Account generation, where available, is a separate workflow and doesn’t fall back to templates. Don’t paste API keys into projects or notes." },
-      { title: "Accounts are optional", text: "Guest Studio works without signing in. Sign-in availability depends on the environment, and signing in does not upload guest drafts." },
+      { title: "Check your provider settings", text: "In Account generation, open the setup instructions if the runner is off. On a configured Linux or WSL preview, choose “Check account access” under Provider settings. You’ll need a verified sign-in. Review Groq’s cost and data terms, then use only the field labeled “Groq key for this request”. Never put a key in a project or notes." },
+      { title: "Keep your work", text: "Sign-in does not upload guest drafts. Account copy lives in this tab, so export what you want to keep before leaving or reloading. If generation is unavailable, you’ll see the reason instead of a template." },
     ],
-    link: { href: "/login", label: "View Studio access options" },
+    link: { href: "/studio/generate", label: "Open account generation settings" },
   },
   {
     id: "privacy", title: "Privacy & retention",
