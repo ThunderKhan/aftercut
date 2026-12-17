@@ -1,0 +1,64 @@
+.account-entry {
+  width: min(100% - 2rem, 34rem);
+  margin-inline: auto;
+  padding-block: clamp(4rem, 10vw, 8rem);
+  color: #232120;
+}
+
+.account-entry h1 {
+  margin-block: 0.5rem;
+  font-size: clamp(2.5rem, 8vw, 4.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.06em;
+}
+
+.account-entry p {
+  max-width: 42ch;
+  margin-block: 0.75rem 1.25rem;
+  line-height: 1.5;
+}
+
+.account-entry .account-entry__eyebrow {
+  margin-block: 0;
+  color: #a33300;
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.account-entry__notice {
+  border-inline-start: 3px solid #a33300;
+  padding-inline-start: 0.75rem;
+}
+
+.account-entry form {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin-block-start: 1.2rem;
+}
+
+.account-entry input {
+  width: min(100%, 23rem);
+}
+
+.account-entry__primary,
+.account-entry button,
+.account-entry input {
+  display: inline-block;
+  border: 1px solid #83563c;
+  padding: 0.65rem 0.85rem;
+  font: inherit;
+}
+
+.account-entry__primary {
+  background-color: #232120;
+  color: #fff;
+  text-decoration: none;
+}
+
+.account-entry :is(a, button, input):focus-visible {
+  outline: 2px solid #a33300;
+  outline-offset: 3px;
+}
