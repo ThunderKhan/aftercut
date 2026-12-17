@@ -1,26 +1,10 @@
 # Google signup and profile readiness
 
-**Closed.** Existing local Google sign-in is not authorization for registration.
-[Supabase general configuration](https://supabase.com/docs/guides/auth/general-configuration)
-controls whether new users can sign up. [Supabase identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking)
-can link same-email identities before an app callback sees a session. Do not
-try to prevent or reverse that after exchanging the OAuth code.
+**Local owner preview only.** The signup and profile source is present. No remote registration policy, first enrollment, name persistence or acceptance has been verified here. Normal Google sign-in is separate from registration.
 
-- Qualify an exact isolated Google-only project, registration policy,
-  existing identities and callback allowlist separately. Exclude mixed,
-  legacy or conflicting identities; disabling manual linking is not sufficient.
-- Before exposing a signup action, review a separate purpose-bound and
-  single-use PKCE flow with isolated verifier storage and failure cleanup.
-  Preserve existing login and MFA. Verify the server-issued permanent user,
-  exact project/issuer, account UUID, session claims and immutable Google
-  subject before considering promotion. Do not use email as the account key.
-- No profile storage, OAuth routes, keys, receipts, or provider settings are
-  enabled by these source files. The profile SQL is review-only, not applied.
-  A profile route would use a fresh verified owner with a scoped AAL2 bearer,
-  fixed qualified project, same-origin request, and a revision-checked write.
-  Any provider name prefill must be optional and editable. Display names never
-  establish identity or access. Keep data out of URLs, logs and public exports.
-- Owner qualification must distinguish new Google enrolment, repeat Google
-  authorization, rejected conflicting identities, missing/expired verifier,
-  and AAL1, anonymous, or foreign access to profiles. No operational proof
-  was gathered here.
+1. **Qualify the project first.** Confirm one exact isolated, owner-approved Google-only Supabase project and an upstream restriction that admits only the approved Google identity before exchange. Verify that no legacy or conflicting identities exist and that email/password, anonymous sessions, other providers and manual linking are disabled. Do not rely on app checks to prevent an upstream creation or same-email link; [Supabase may link identities before the callback](https://supabase.com/docs/guides/auth/auth-identity-linking). Verify the [separate sign-up setting](https://supabase.com/docs/guides/auth/general-configuration). Do not open signup if any item is uncertain. Keep email and SMTP off. Allow the exact `http://localhost:3002/auth/signup/callback` in Supabase, separately from `/auth/callback`; the Google Web client still uses the dedicated project's HTTPS `/auth/v1/callback`.
+2. **Qualify the local runner.** Follow the [local owner setup](../../LOCAL-OWNER-SETUP.MD). Use the runner's development-only direct loopback and private MFA directory; never set its PID marker manually. Only for an approved isolated check, use `AFTERCUT_GOOGLE_SIGNUP_PREVIEW=approved-google-only-v1`, `AFTERCUT_GOOGLE_SIGNUP_PROJECT` equal to the exact configured Supabase URL, and `AFTERCUT_GOOGLE_SIGNUP_SUBJECT` equal to the privately confirmed immutable Google subject. The signup guard also requires `AFTERCUT_PROFILE_PREVIEW=owner-rls-v1` and `AFTERCUT_AUTH_MFA_PREVIEW=owner-totp-v1`. These are local opt-ins, not proof of dashboard configuration or storage readiness. Never put actual IDs, tokens, credentials or screenshots in Git, logs or chat.
+3. **Use the same owner.** Signup uses separate single-use PKCE before returning to `/profile`. An approved existing Google subject should resolve to the same Supabase UUID; don't create a second account to complete setup. Privately confirm the owner's Supabase UUID (not the Google subject), set `AFTERCUT_AUTH_MFA_OWNER_ID`, and complete Supabase authenticator verification. Google two-step sign-in alone is not Supabase AAL2.
+4. **Profile writes are separately gated.** [Profile SQL](PROFILE-OWNERSHIP.review.sql) is review-only and unapplied; it is not an activation instruction. Separately authorize the schema and qualify ownership, restricted column access, AAL2, and revision checks on the isolated project before attempting a write. `/api/profile` requires a newly verified session for the configured owner, exact same-origin request, scoped AAL2 bearer, session stamp and expected revision. First and last names are editable display data. Optional Google prefill does not grant access. Setup and profile changes do not require an AI key or incur a model call.
+
+Record only redacted acceptance outcomes: approved first and repeat Google entry keep one owner UUID; unrelated Google identities cannot enroll or link upstream; interrupted, expired and repeated callbacks preserve unrelated sessions; anonymous, AAL1 and foreign profile access fail; the AAL2 owner can save names and stale revisions are rejected. Stop if any gate or negative result is unverified. No signup, auth call, SQL, provider call, deployment or acceptance was performed for this note.
