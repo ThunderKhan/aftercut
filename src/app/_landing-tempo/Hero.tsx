@@ -1,12 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ReleaseCarousel } from "./ReleaseCarousel";
 
 export function Hero() {
   const [platformHint, setPlatformHint] = useState<"closed" | "temporary" | "pinned">("closed");
-  const description = useRef<HTMLParagraphElement>(null);
   const platformTrigger = useRef<HTMLButtonElement>(null);
   const touchFocus = useRef(false);
   const platformOpen = platformHint !== "closed";
@@ -16,7 +16,7 @@ export function Hero() {
       if (event.key === "Escape") setPlatformHint("closed");
     }
     function dismissOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !description.current?.contains(event.target)) setPlatformHint("closed");
+      if (event.target instanceof Node && !platformTrigger.current?.contains(event.target)) setPlatformHint("closed");
     }
     document.addEventListener("keydown", dismissWithEscape);
     document.addEventListener("pointerdown", dismissOutside);
@@ -33,7 +33,7 @@ export function Hero() {
   return (
     <section className="hero">
       <h1><span>From brief</span> <span>to</span> <em>release.<svg viewBox="0 0 363 32" preserveAspectRatio="none" aria-hidden="true"><path d="M5 25 Q160 -4 355 16 Q224 9 81 27" fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" pathLength="1" /></svg></em></h1>
-      <p className="hero-description" ref={description} onPointerLeave={event => {
+      <p className="hero-description" onPointerLeave={event => {
         if (event.pointerType !== "touch" && document.activeElement !== platformTrigger.current) {
           setPlatformHint(mode => mode === "temporary" ? "closed" : mode);
         }
@@ -50,7 +50,11 @@ export function Hero() {
             touchFocus.current = false;
             setPlatformHint(mode => mode === "pinned" ? "closed" : "pinned");
           }}>
-          YouTube
+          {/* Approved inline placement. Direct vector export of the full-color
+              Almost Black digital master from https://brand.youtube/youtube-logo/ */}
+          <Image src="/landing-tempo/youtube-logo.svg" alt="YouTube" width={818} height={275}
+            loading="eager" unoptimized draggable={false} />
+          <span className="platform-label">YouTube</span>
         </button>{" "}title ideas, a description and a hashtag.
         <span className="platform-explanation" id="tempo-platform-explanation" role="tooltip" hidden={!platformOpen}>
           Aftercut prepares the words. You upload the video and publish it yourself.
