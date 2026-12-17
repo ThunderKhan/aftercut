@@ -37,6 +37,11 @@ export function Hero() {
     const element = video.current;
     const region = strip.current;
     if (staticMode || !element || !region) return;
+    if (typeof IntersectionObserver === "undefined") {
+      let cancelled = false;
+      queueMicrotask(() => { if (!cancelled) setMediaFailed(true); });
+      return () => { cancelled = true; };
+    }
     let visible = false;
     let active = true;
     const sync = () => {
@@ -51,7 +56,7 @@ export function Hero() {
       }
     };
     const observer = new IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
+      visible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.25);
       sync();
     }, { threshold: 0.25 });
     observer.observe(region);
