@@ -1,8 +1,8 @@
 # AC-011 — Generate a real guest Quick kit
 
-- Status: OPEN
+- Status: IN_PROGRESS
 - Priority: P0
-- Owner: Unassigned
+- Owner: JARVIS
 - Blocked by: [AC-010](AC-010-create-and-reopen-a-guest-project.md) (local project and input revision)
 - Shared write scope: POST /api/generate, first adapter, project result
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T02, [03.PRD.MD](../docs/03.PRD.MD) R02, R03, R12, R14, [04.TRD.MD](../docs/04.TRD.MD), [05.UI-UX.MD](../docs/05.UI-UX.MD), [10.CONTRACTS.MD](../docs/10.CONTRACTS.MD), [11.AI-PIPELINE.MD](../docs/11.AI-PIPELINE.MD), [12.SECURITY.MD](../docs/12.SECURITY.MD), [14.DEPLOYMENT.MD](../docs/14.DEPLOYMENT.MD)
@@ -13,7 +13,7 @@ Send a validated guest topic through one managed generation call with a versione
 
 ## Scope
 
-**Boundary** — POST /api/generate, first adapter, project result. Confirm paths and coordinate overlapping writes before editing.
+**Boundary** — POST /api/generate, first adapter, project result. This local-only slice covers the guest Quick panel and IndexedDB kit persistence; the live route and provider adapter remain deferred.
 
 **Out of scope** — Deep analysis, silent provider switching and fabricated fallback.
 
@@ -27,12 +27,12 @@ Evidence plan: One redacted live request trace, rendered kit and deterministic C
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: JARVIS, `ac/AC-011-quick-fixture`
+- Base and checked revision: AC-010 `fd1eb7cb6500bec3e6088f1244955d67b63d38ab`, plus this branch’s local fixture patch.
+- PR and artifacts: No PR opened while test execution is deferred.
+- Checks: PASS for local static TypeScript (`tsc --noEmit --incremental false`) and `git diff --check`. Unit, browser, build and live checks NOT RUN per owner.
+- Limitations and outstanding blockers: This slice is a browser-only sample using Aftercut templates, not AI output. It links a versioned local fixture to the current IndexedDB guest project, keeps previous data on write failure, and does not contact a provider. Whole-app offline reload, live acceptance, provider telemetry, output quality and quota evidence remain unverified.
+- Review and acceptance: Deferred; all live acceptance criteria remain unchecked.
+- Handoff: In the integrated final verification pass, use a fictional topic to create a sample, reopen it, then verify stale revision rejection, old database upgrade, delete cleanup, keyboard/mobile behavior and no inference requests. Qualify the separate live path before live acceptance.
 
 [Ticket rules](TICKET-RULES.md)

@@ -1,9 +1,10 @@
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
+import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
 
 type StorageIssue = "blocked" | "unavailable" | "write" | "unreadable" | "missing" | "stale";
-type StoreName = "projects" | "meta";
+type StoreName = "projects" | "meta" | "kits";
 const databaseName = "aftercut-guest";
-const databaseVersion = 1;
+const databaseVersion = 2;
 const guestKey = "owner";
 
 export class GuestProjectError extends Error {
@@ -44,13 +45,16 @@ function openGuestDatabase(): Promise<IDBDatabase> {
       blocked = true;
       reject(new GuestProjectError("blocked"));
     };
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = ({ oldVersion }) => {
       if (blocked) {
         request.transaction?.abort();
         return;
       }
-      request.result.createObjectStore("projects", { keyPath: "id" });
-      request.result.createObjectStore("meta");
+      if (oldVersion < 1) {
+        request.result.createObjectStore("projects", { keyPath: "id" });
+        request.result.createObjectStore("meta");
+      }
+      if (oldVersion < 2) request.result.createObjectStore("kits", { keyPath: "projectId" });
     };
     request.onerror = () => reject(new GuestProjectError("unavailable"));
     request.onsuccess = () => {
@@ -149,15 +153,16 @@ export async function createGuestProject(input: unknown): Promise<GuestProject> 
 }
 
 function changeDraft<T>(
-  id: string, expectedRevision: string, update: (store: IDBObjectStore, current: GuestProject) => T,
+  id: string, expectedRevision: string, update: (store: IDBObjectStore, current: GuestProject, tx: IDBTransaction) => T,
+  stores: StoreName[] = ["projects"],
 ): Promise<T> {
-  return transact(["projects"], "readwrite", (tx, read, finish) => {
+  return transact(stores, "readwrite", (tx, read, finish) => {
     const projects = tx.objectStore("projects");
     read(projects.get(id), (row) => {
       if (row === undefined) throw new GuestProjectError("missing");
       const current = decodeProject(row);
       if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
-      finish(update(projects, current));
+      finish(update(projects, current, tx));
     });
   });
 }
@@ -178,5 +183,58 @@ export async function renameGuestProject(id: string, expectedRevision: string, t
 }
 
 export function deleteGuestProject(id: string, expectedRevision: string): Promise<void> {
-  return changeDraft(id, expectedRevision, (store) => { store.delete(id); });
+  return changeDraft(id, expectedRevision, (store, _current, tx) => {
+    tx.objectStore("kits").delete(id);
+    store.delete(id);
+  }, ["projects", "kits"]);
+}
+
+function currentEdition(row: unknown, project: GuestProject): boolean {
+  if (row === undefined) return false;
+  const current = decodeProject(row);
+  return current.id === project.id &&
+    current.owner.id === project.owner.id && current.revision === project.revision;
+}
+
+export function getGuestQuickKit(project: GuestProject): Promise<QuickKit | null> {
+  return transact(["projects", "kits"], "readonly", (tx, read, finish) => {
+    read(tx.objectStore("projects").get(project.id), (row) => {
+      if (!currentEdition(row, project)) {
+        finish(null);
+        return;
+      }
+      read(tx.objectStore("kits").get(project.id), (row: unknown) => {
+        if (!row || typeof row !== "object" || !("ownerId" in row) || !("inputRevision" in row) || !("result" in row) ||
+            row.ownerId !== project.owner.id || row.inputRevision !== project.revision) {
+          finish(null);
+          return;
+        }
+        const kit = readQuickFixture(row.result, { id: project.id, inputRevision: project.revision });
+        if (!kit) throw new GuestProjectError("unreadable");
+        finish(kit);
+      });
+    });
+  });
+}
+
+export async function saveGuestQuickKit(project: GuestProject, result: QuickKit): Promise<QuickSave> {
+  const kit = readQuickFixture(result, { id: project.id, inputRevision: project.revision });
+  if (!kit) return "unavailable";
+  try {
+    return await transact<QuickSave>(["projects", "kits"], "readwrite", (tx, read, finish) => {
+      read(tx.objectStore("projects").get(project.id), (row) => {
+        if (!currentEdition(row, project)) {
+          finish("stale");
+          return;
+        }
+        // Project revision validation and replacement commit atomically. A failed write preserves the last kit.
+        tx.objectStore("kits").put({
+          projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id, result: kit,
+        });
+        finish("saved");
+      });
+    });
+  } catch {
+    return "unavailable";
+  }
 }

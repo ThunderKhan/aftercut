@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { getGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
+import { GuestQuickKit } from "@/browser/quick-kit";
 import { guestFormatLabel, type GuestProject } from "@/services/guest-project";
 
 type Outcome =
@@ -44,11 +45,14 @@ export function GuestProjectView({ id }: { id: string }) {
   );
 
   return (
-    <section className="studio-brief guest-detail" aria-labelledby="guest-detail-title">
-      <p className="studio-marker">01 / Local draft</p>
-      <h2 id="guest-detail-title">{project.topic}</h2>
-      <p className="guest-detail-meta">{guestFormatLabel(project.type)} · Stored only in this browser</p>
-      <p className="guest-message">Your brief is saved. This screen does not send it to a model.</p>
-    </section>
+    <div className="space-y-5">
+      <section className="studio-brief guest-detail" aria-labelledby="guest-detail-title">
+        <p className="studio-marker">01 / Local draft</p>
+        <h2 id="guest-detail-title">{project.topic}</h2>
+        <p className="guest-detail-meta">{guestFormatLabel(project.type)} · Stored only in this browser</p>
+        <p className="guest-message">Your brief is saved. This screen does not send it to a model.</p>
+      </section>
+      <GuestQuickKit project={project} />
+    </div>
   );
 }
