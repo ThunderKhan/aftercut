@@ -6,7 +6,14 @@ type Name = { name: string; marks?: Marks };
 const neutral = { light: "neutral-light", dark: "neutral-dark" } as const;
 
 const hosts = {
+  // Keep the older identity-preview alias. New provider selections use google.
   gemini: { name: "Google Gemini" },
+  google: { name: "Google Gemini" },
+  xai: { name: "xAI / Grok" },
+  openai: { name: "OpenAI" },
+  anthropic: { name: "Anthropic" },
+  nvidia: { name: "NVIDIA" },
+  custom: { name: "Custom provider" },
   groq: { name: "Groq" },
   openrouter: {
     name: "OpenRouter",
@@ -16,12 +23,15 @@ const hosts = {
 
 const developers = {
   google: { name: "Google" },
+  xai: { name: "xAI" },
   openai: { name: "OpenAI" },
   liquid: { name: "Liquid AI" },
 } as const satisfies Record<string, Name>;
 
 const families = {
   "gemini-flash-lite": { developer: "google" },
+  "gemini-flash": { developer: "google" },
+  grok: { developer: "xai" },
   "gpt-oss": { developer: "openai" },
   "lfm3": { developer: "liquid" },
 } as const satisfies Record<string, { developer: keyof typeof developers; marks?: Marks }>;
@@ -35,11 +45,23 @@ const models: Readonly<Record<HostId, Readonly<Record<string, Model>>>> = {
   gemini: {
     "gemini-3.1-flash-lite": { name: "Gemini 3.1 Flash-Lite", family: "gemini-flash-lite" },
   },
+  google: {
+    "gemini-3.1-flash-lite": { name: "Gemini 3.1 Flash-Lite", family: "gemini-flash-lite" },
+    "gemini-3.8-flash": { name: "Gemini 3.8 Flash", family: "gemini-flash" },
+  },
+  xai: {
+    "grok-4.7": { name: "Grok 4.7", family: "grok" },
+  },
+  openai: {},
+  anthropic: {},
+  nvidia: {},
+  custom: {},
   groq: {
     "openai/gpt-oss-20b": { name: "GPT-OSS 20B", family: "gpt-oss" },
   },
   openrouter: {
     "openai/gpt-oss-20b": { name: "OpenAI: gpt-oss-20b", family: "gpt-oss" },
+    "openai/gpt-oss-20b:free": { name: "OpenAI: gpt-oss-20b", family: "gpt-oss" },
     "liquid/lfm-3-1.7b:free": { name: "LiquidAI: LFM3-1.7B (free)", family: "lfm3" },
   },
 };
@@ -52,9 +74,18 @@ function markPath(marks: Marks | undefined, theme: IdentityTheme) {
   return identityAssets[(marks ?? neutral)[theme]].path;
 }
 
+export function resolveProviderIdentity(hostId: string, theme: IdentityTheme) {
+  const host = lookup<Name>(hosts, hostId);
+  return {
+    name: host?.name ?? "Unknown inference provider",
+    mark: markPath(host?.marks, theme),
+    official: host?.marks !== undefined,
+  };
+}
+
 export function resolveInferenceIdentity(hostId: string, rawModelId: string, theme: IdentityTheme) {
   const knownHost = Object.hasOwn(hosts, hostId) ? hostId as HostId : undefined;
-  const host: Name | undefined = knownHost ? hosts[knownHost] : undefined;
+  const { name, mark } = resolveProviderIdentity(hostId, theme);
   const model = knownHost ? lookup(models[knownHost], rawModelId) : undefined;
   const family: { developer: keyof typeof developers; marks?: Marks } | undefined =
     model ? families[model.family] : undefined;
@@ -63,7 +94,7 @@ export function resolveInferenceIdentity(hostId: string, rawModelId: string, the
   const safeRawModelId = /^[a-z0-9][a-z0-9._:/@+-]{0,127}$/iu.test(rawModelId) && !rawModelId.includes("://")
     ? rawModelId : undefined;
   return {
-    provider: { name: host?.name ?? "Unknown inference provider", mark: markPath(host?.marks, theme) },
+    provider: { name, mark },
     model: {
       name: model?.name ?? "Unknown model",
       rawId: safeRawModelId,
