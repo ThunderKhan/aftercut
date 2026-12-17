@@ -8,11 +8,13 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     const errors: string[] = [];
     const external: string[] = [];
     const apiRequests: string[] = [];
+    const retiredFontRequests: string[] = [];
     const origin = new URL(baseURL ?? "http://127.0.0.1:3100").origin;
     page.on("request", request => {
       const url = new URL(request.url());
       if (["http:", "https:"].includes(url.protocol) && url.origin !== origin) external.push(url.origin);
       if (url.origin === origin && url.pathname.startsWith("/api/")) apiRequests.push(url.pathname);
+      if (url.origin === origin && url.pathname.startsWith("/landing/tempo-fonts/")) retiredFontRequests.push(url.pathname);
     });
     page.on("pageerror", error => errors.push(error.message));
     expect((await page.goto("/"))?.status()).toBe(200);
@@ -21,6 +23,9 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(icon).toHaveAttribute("href", "/landing-tempo/aftercut-icon.svg");
     expect((await page.request.get("/landing-tempo/aftercut-icon.svg")).ok()).toBe(true);
 
+    const landing = page.locator(".tempo-landing");
+    await expect(landing).toHaveCSS("background-color", "rgb(246, 245, 244)");
+    await expect(landing).toHaveCSS("font-family", /Inter Variable/);
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1 })).toHaveText("Cut to release.");
     const skip = page.getByRole("link", { name: "Skip to content" });
@@ -41,6 +46,9 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(resources).toHaveAttribute("aria-expanded", "false");
 
     const hero = main.locator(".hero");
+    const primary = hero.getByRole("link", { name: "Open Studio", exact: true });
+    await expect(primary).toHaveCSS("background-color", "rgb(180, 60, 0)");
+    await expect(primary).toHaveCSS("color", "rgb(255, 255, 255)");
     const platform = hero.getByRole("button", { name: "YouTube", exact: true });
     await page.locator("#content").focus();
     await page.keyboard.press("Tab");
@@ -89,8 +97,12 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     }
     await expect(main.locator("#storyboard")).toBeVisible();
     await expect(main.locator("#release-studies").locator("article")).toHaveCount(3);
+    const wordmark = page.getByRole("contentinfo").locator(".landing-footer-display");
+    await expect(wordmark).toHaveText("Aftercut.");
+    await expect(wordmark).toHaveAttribute("aria-hidden", "true");
     await expect(page.locator('a[href="/demo"]')).toHaveCount(0);
     expect(apiRequests).toEqual([]);
+    expect(retiredFontRequests).toEqual([]);
     expect(external).toEqual([]);
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

@@ -42,7 +42,7 @@ export function Storyboard({initial=4}:{initial?:number}){
  {!paused&&<button className="tour" onClick={()=>auto(!tour)}>{tour?<Pause size={14}/>:<Play size={14}/>} {tour?'Pause sequence':'Resume sequence'}</button>}
  </div>
  <div className="story-canvas" onFocusCapture={()=>auto(false)}>
- <div className="story-view" key={step}><div className="story-image" style={stillStyle(film.frames[beat])} key={film.id+beat} role="img" aria-label={film.name+' '+beatName+(film.frames[beat]?'':' (still unavailable)')}>{!film.frames[beat]&&<span>Still unavailable</span>}</div>
+ <div className="story-view" key={step}><div className="story-image" style={stillStyle(film.frames[beat])} key={film.id+beat} role="img" aria-label={film.frames[beat]?film.name+', '+beatName+'. '+film.description:film.name+' '+beatName+' (still unavailable)'}>{!film.frames[beat]&&<span>Still unavailable</span>}</div>
  {step===2&&<div className="screen" onPointerDownCapture={()=>auto(false)} onKeyDownCapture={()=>auto(false)}><Player key={replay} id={film.id} hold={tour&&!active}/></div>}</div>
  <div className="frames">
  {step===0&&films.map((f,i)=><button key={f.id} aria-label={f.name+' direction'+(f.poster?'':' (poster unavailable)')} aria-pressed={index===i} title={f.poster?f.name:f.name+' (poster unavailable)'} style={stillStyle(f.poster)} onClick={()=>{choose(0);select(i)}}/>)}
