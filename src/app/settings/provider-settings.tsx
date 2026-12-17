@@ -12,6 +12,30 @@ import { changeKey, readKeyStatus, type KeyChange, type MutationResult, type Vau
 import styles from "./settings.module.css";
 
 type Feedback = { kind: "status" | "error" | "field"; text: string };
+type CatalogProvider = (typeof providerCatalog)[number];
+
+function storageSummary(vault: VaultStatus): string {
+  switch (vault.kind) {
+    case "loading": return "Checking saved key storage…";
+    case "signed-out": return "Sign in to see which keys this installation can store. Guest Studio doesn’t need a saved key.";
+    case "restricted": return "Saved key settings aren’t available for this account.";
+    case "unavailable": return "Couldn’t check saved keys. Check again before changing a key.";
+    case "ready":
+      if (!vault.data.configured) return "Saved key storage is off in this installation.";
+      if (vault.data.availableProviders.length === 0) {
+        return vault.data.credentials.length > 0
+          ? "No providers accept new or replacement keys here. You can still remove a previously saved key."
+          : "No providers are enabled for saved keys in this installation.";
+      }
+      return "Only the key status and fingerprint are shown after saving. Saving a key doesn’t check it with its provider.";
+  }
+}
+
+function generationSummary(provider: CatalogProvider): string {
+  if (provider.billing === "priced") return "Blocked in this preview: priced model.";
+  if (provider.models.length === 0) return "No integrated model in this installation.";
+  return "Not verified in Settings. Check model access in Account generation.";
+}
 
 const actionMessages: Record<MutationResult, Feedback> = {
   saved: { kind: "status", text: "Key saved. It hasn’t been checked with the provider." },
@@ -27,7 +51,7 @@ export function ProviderSettings() {
   const scheme = useStudioScheme();
   const [vault, setVault] = useState<VaultStatus>({ kind: "loading" });
   const [readAttempt, setReadAttempt] = useState(0);
-  const [selectedId, setSelectedId] = useState<ProviderId | undefined>(providerCatalog[0]?.id);
+  const [selectedId, setSelectedId] = useState<ProviderId>();
   const [pending, setPending] = useState<KeyChange["kind"] | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -36,14 +60,30 @@ export function ProviderSettings() {
   const keepKey = useRef<HTMLButtonElement>(null);
   const write = useRef<AbortController | null>(null);
   const providerHeading = useRef<HTMLHeadingElement>(null);
-  const selected = providerCatalog.find(row => row.id === selectedId);
-  const parsedId = credentialProvider.safeParse(selected?.id);
+  const storageStatus = useRef<HTMLParagraphElement>(null);
+  const focusProvider = useRef(false);
   const account = vault.kind === "ready" && vault.data.configured ? vault.data : null;
   const accountStamp = account?.accountStamp ?? null;
-  const existing = account?.credentials.find(row => row.provider === selectedId);
-  const canSave = Boolean(accountStamp) && parsedId.success && (account?.availableProviders.includes(parsedId.data) ?? false);
+  const canStore = (id: ProviderId) => Boolean(accountStamp) &&
+    providerCatalog.some(provider => provider.id === id && provider.credentialMode === "byok") &&
+    (account?.availableProviders.includes(id) ?? false);
+  const editableProviders = providerCatalog.filter(provider => provider.billing !== "priced" && canStore(provider.id));
+  const previouslySaved = providerCatalog.filter(provider => !editableProviders.includes(provider) &&
+    account?.credentials.some(row => row.provider === provider.id));
+  const managed = [...editableProviders, ...previouslySaved];
+  const catalog = providerCatalog.filter(provider => !managed.includes(provider));
+  // The first eligible key panel is a reading default, not an inference
+  // selection. Do not open the priced provider automatically, even if stored.
+  const selected = selectedId === undefined
+    ? managed.find(provider => provider.billing !== "priced")
+    : providerCatalog.find(provider => provider.id === selectedId);
+  const parsedId = credentialProvider.safeParse(selected?.id);
+  const existing = account?.credentials.find(row => row.provider === selected?.id);
+  const canSave = parsedId.success && canStore(parsedId.data);
   const busy = pending !== null;
   const fieldError = feedback?.kind === "field" ? feedback.text : null;
+  const keyStatus = pending === "save" ? "Saving the key…" : pending === "remove" ? "Removing the key…" :
+    feedback?.kind === "status" ? feedback.text : "";
 
   useEffect(() => {
     const request = new AbortController();
@@ -70,6 +110,12 @@ export function ProviderSettings() {
     if (confirmRemove) keepKey.current?.focus();
   }, [confirmRemove]);
 
+  useEffect(() => {
+    if (!focusProvider.current) return;
+    focusProvider.current = false;
+    providerHeading.current?.focus();
+  }, [selectedId]);
+
   function refreshStatus() {
     setVault({ kind: "loading" });
     setReadAttempt(attempt => attempt + 1);
@@ -79,6 +125,7 @@ export function ProviderSettings() {
     if (!parsedId.success || !accountStamp || write.current) return;
     const request = new AbortController();
     write.current = request;
+    setSelectedId(parsedId.data);
     setPending(change.kind);
     setFeedback(null);
     const outcome = await changeKey(parsedId.data, change, accountStamp, request.signal);
@@ -116,12 +163,38 @@ export function ProviderSettings() {
     void commit({ kind: "save", key, expectedVersion: account.versions[parsedId.data] ?? null });
   }
 
-  function selectProvider(id: ProviderId) {
-    if (write.current || id === selectedId) return;
+  function selectProvider(id: ProviderId, fromCatalog: boolean) {
+    if (write.current) return;
+    if (id === selected?.id) {
+      if (fromCatalog) providerHeading.current?.focus();
+      return;
+    }
     if (password.current) password.current.value = "";
     setConfirmRemove(false);
     setFeedback(null);
+    focusProvider.current = fromCatalog;
     setSelectedId(id);
+  }
+
+  function providerOption(provider: CatalogProvider, fromCatalog: boolean) {
+    const saved = account?.credentials.find(row => row.provider === provider.id);
+    const id = "provider-option-" + provider.id;
+    const caption = saved ? saved.status === "disabled" ? "Key disabled" : "Key saved" :
+      canStore(provider.id) ? provider.billing === "priced" ? "Key storage only · generation blocked" : "Can save a key" :
+        provider.billing === "priced" ? "Generation blocked: priced model" :
+          provider.models.length === 0 ? "Not integrated here" : "Saved keys not available here";
+    return (
+      <li key={provider.id}>
+        <button type="button" className={styles.provider} aria-pressed={provider.id === selected?.id}
+          aria-labelledby={id} aria-describedby={id + "-status"}
+          aria-controls={selected ? "selected-provider" : undefined}
+          disabled={busy} onClick={() => selectProvider(provider.id, fromCatalog)}>
+          <InferenceProviderMark hostId={provider.id} label={provider.displayName} theme={scheme} />
+          <span id={id}>{provider.displayName}</span>
+          <small id={id + "-status"}>{caption}</small>
+        </button>
+      </li>
+    );
   }
 
   function cancelRemoval() {
@@ -133,167 +206,151 @@ export function ProviderSettings() {
     <section className={styles.surface} aria-labelledby="key-settings-title">
       <h2 id="key-settings-title">Provider keys</h2>
       <div className={styles.accountState}>
-        {vault.kind === "loading" && <p role="status">Checking key storage…</p>}
+        <p ref={storageStatus} tabIndex={-1} role="status">{storageSummary(vault)}</p>
         {vault.kind === "signed-out" && (
-          <div className={styles.statusRow}>
-            <Link href="/login" className={styles.signIn} prefetch={false}>Sign in to manage keys</Link>
-            <p>Guest Studio doesn’t require an account or a saved key.</p>
-          </div>
+          <Link href="/login" className={styles.signIn} prefetch={false}>Sign in to manage keys</Link>
         )}
-        {vault.kind === "restricted" && <p>Saved keys aren’t available for this account.</p>}
         {vault.kind === "unavailable" && (
-          <div className={styles.statusRow}>
-            <p>Couldn’t check key storage.</p>
-            <button className="guest-quiet" type="button" onClick={refreshStatus}>Check again</button>
-          </div>
+          <button className="guest-quiet" type="button" onClick={() => {
+            refreshStatus();
+            storageStatus.current?.focus();
+          }}>Check again</button>
         )}
         {vault.kind === "ready" && !vault.data.configured && (
-          <p>
-            Saved key storage is off. A local operator must{" "}
-            <a href="https://github.com/ThunderKhan/aftercut/blob/main/docs/evidence/credential-vault/README.md"
-              target="_blank" rel="noopener noreferrer" className="guest-text-link">
-              configure account storage<span className="sr-only"> (opens in a new tab)</span>
-            </a>{" "}first. Guest Studio doesn’t need a key.
-          </p>
+          <a href="https://github.com/ThunderKhan/aftercut/blob/main/docs/evidence/credential-vault/README.md"
+            target="_blank" rel="noopener noreferrer" className="guest-text-link">
+            Local operator setup<span className="sr-only"> (opens in a new tab)</span>
+          </a>
         )}
-        {account && <p>Only the key’s status and fingerprint are shown after saving. Saving a key doesn’t check it with the provider.</p>}
       </div>
+      <p className={keyStatus ? styles.status : "sr-only"} role="status">{keyStatus}</p>
+      <p className={feedback?.kind === "error" ? styles.error : "sr-only"} role="alert">
+        {feedback?.kind === "error" ? feedback.text : ""}
+      </p>
 
-      <div className={styles.columns}>
-        <ul className={styles.providers} aria-label="Providers">
-          {providerCatalog.map(provider => {
-            const saved = account?.credentials.find(row => row.provider === provider.id);
-            return (
-              <li key={provider.id}>
-                <button
-                  type="button"
-                  className={styles.provider}
-                  aria-pressed={provider.id === selectedId}
-                  aria-controls="selected-provider"
-                  disabled={busy}
-                  onClick={() => selectProvider(provider.id)}
-                >
-                  <InferenceProviderMark hostId={provider.id} label={provider.displayName} theme={scheme} />
-                  <span>{provider.displayName}</span>
-                  {saved && <small>{saved.status === "disabled" ? "Key disabled" : "Key saved"}</small>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-
-        <section className={styles.panel} id="selected-provider" aria-labelledby="provider-name" aria-busy={busy}>
-          {selected && (
-            <>
-              <div className={styles.panelHeader}>
-                <h3 id="provider-name" ref={providerHeading} tabIndex={-1}>{selected.displayName}</h3>
-                <p className={styles.storage}>
-                  {existing ? existing.status === "disabled" ? "Saved key disabled" : "Key saved" :
-                    canSave ? "No saved key" : "Key entry unavailable"}
-                </p>
+      {(managed.length > 0 || selected) && <div className={styles.columns} data-with-list={managed.length > 0}>
+        {managed.length > 0 &&
+          <ul className={styles.providers} aria-label="Providers with saved keys or key actions">
+            {managed.map(provider => providerOption(provider, false))}
+          </ul>}
+        {selected && (
+          <section className={styles.panel} id="selected-provider" aria-labelledby="provider-name" aria-busy={busy}>
+            <h3 id="provider-name" ref={providerHeading} tabIndex={-1}>{selected.displayName}</h3>
+            <dl className={styles.capabilities}>
+              <div>
+                <dt>Saved key</dt>
+                <dd>{existing ? existing.status === "disabled" ? "Saved key disabled" : "Key saved" :
+                  canSave ? "No saved key" : vault.kind === "loading" ? "Checking…" : "Unavailable here"}</dd>
               </div>
-              {existing && (
-                <dl className={styles.fingerprint}>
-                  <dt>Fingerprint</dt><dd><code>{existing.fingerprint}</code></dd>
-                </dl>
-              )}
-              {selected.billing === "priced" && (
-                <p className={styles.muted}>This model is priced. Generation is disabled, even with a saved key.</p>
-              )}
-              {selected.id === "custom" && (
-                <p className={styles.muted}>Custom providers require an approved connector. This installation doesn’t accept custom endpoints, models or icon uploads.</p>
-              )}
-              {canSave && (
-                <form method="post" noValidate autoComplete="off" className={styles.keyForm} onSubmit={submitKey}>
-                  <div className={styles.field}>
-                    <label htmlFor="provider-api-key">{existing ? "New API key" : "API key"}</label>
-                    <input
-                      key={selected.id}
-                      id="provider-api-key"
-                      ref={password}
-                      type="password"
-                      autoComplete="off"
-                      spellCheck={false}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      maxLength={512}
-                      disabled={busy || confirmRemove}
-                      aria-invalid={fieldError ? true : undefined}
-                      aria-describedby={fieldError ? "key-help key-error" : "key-help"}
-                      onChange={() => { if (fieldError) setFeedback(null); }}
-                      required
-                    />
-                    <p id="key-help">
-                      {existing ? "This will replace the key saved for this provider." : "Paste a key you own for this provider."}{" "}
-                      A key is required to save. The provider may charge for requests you choose to run.
-                    </p>
-                    {fieldError && <p id="key-error" className={styles.error}>{fieldError}</p>}
-                  </div>
-                  <div className={styles.actions}>
-                    <button className="studio-primary" type="submit" disabled={confirmRemove} aria-disabled={busy || undefined}>
-                      {existing ? "Replace key" : "Save key"}
-                    </button>
-                    {pending === "save" && <span className={styles.muted}>Saving…</span>}
-                    {existing && !confirmRemove && (
-                      <button
-                        className="guest-quiet"
-                        type="button"
-                        ref={removeTrigger}
-                        disabled={busy}
-                        onClick={() => {
-                          if (password.current) password.current.value = "";
-                          setConfirmRemove(true);
-                        }}
-                      >
-                        Remove key
-                      </button>
-                    )}
-                  </div>
-                </form>
-              )}
-              {existing && accountStamp && !canSave && !confirmRemove && (
-                <button className="guest-quiet" type="button" ref={removeTrigger} disabled={busy} onClick={() => setConfirmRemove(true)}>Remove key</button>
-              )}
-              {existing && accountStamp && confirmRemove && (
-                <div className={styles.confirm} role="group" aria-labelledby="remove-key-title">
-                  <h4 id="remove-key-title">Remove the saved key?</h4>
-                  <p>This removes the key from Aftercut. It won’t revoke the key at {selected.displayName}.</p>
-                  <div className={styles.actions}>
-                    <button
-                      className="guest-danger"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void commit({ kind: "remove", expectedVersion: existing.version })}
-                    >
-                      {pending === "remove" ? "Removing…" : "Remove from Aftercut"}
-                    </button>
-                    <button className="guest-quiet" type="button" disabled={busy} ref={keepKey} onClick={cancelRemoval}>Keep key</button>
-                  </div>
+              <div>
+                <dt>Generation</dt>
+                <dd>{generationSummary(selected)}</dd>
+              </div>
+            </dl>
+            {existing && (
+              <dl className={styles.fingerprint}>
+                <dt>Fingerprint</dt><dd><code>{existing.fingerprint}</code></dd>
+              </dl>
+            )}
+            {existing && account && !canSave && (
+              <p className={styles.muted}>You can remove this key, but this installation doesn’t accept a replacement.</p>
+            )}
+            {selected.id === "custom" && (
+              <p className={styles.muted}>Custom providers require an approved connector. This installation doesn’t accept custom endpoints, models or icon uploads.</p>
+            )}
+            {canSave && (
+              <form method="post" noValidate autoComplete="off" className={styles.keyForm} onSubmit={submitKey}>
+                <div className={styles.field}>
+                  <label htmlFor="provider-api-key">{existing ? "New API key" : "API key"}</label>
+                  <input
+                    key={selected.id}
+                    id="provider-api-key"
+                    ref={password}
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    maxLength={512}
+                    disabled={busy || confirmRemove}
+                    aria-invalid={fieldError ? true : undefined}
+                    aria-describedby={fieldError ? "key-help key-error" : "key-help"}
+                    onChange={() => { if (fieldError) setFeedback(null); }}
+                    required
+                  />
+                  <p id="key-help">
+                    {existing ? "This will replace the key saved for this provider." : "Paste a key you own for this provider."}{" "}
+                    A key is required to save. The provider may charge for requests you choose to run.
+                  </p>
+                  {fieldError && <p id="key-error" className={styles.error}>{fieldError}</p>}
                 </div>
+                <div className={styles.actions}>
+                  <button className="studio-primary" type="submit" disabled={confirmRemove} aria-disabled={busy || undefined}>
+                    {existing ? "Replace key" : "Save key"}
+                  </button>
+                  {existing && !confirmRemove && (
+                    <button
+                      className="guest-quiet"
+                      type="button"
+                      ref={removeTrigger}
+                      disabled={busy}
+                      onClick={() => {
+                        if (password.current) password.current.value = "";
+                        setConfirmRemove(true);
+                      }}
+                    >
+                      Remove key
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+            {existing && accountStamp && !canSave && !confirmRemove && (
+              <button className="guest-quiet" type="button" ref={removeTrigger} disabled={busy} onClick={() => setConfirmRemove(true)}>Remove key</button>
+            )}
+            {existing && accountStamp && confirmRemove && (
+              <div className={styles.confirm} role="group" aria-labelledby="remove-key-title">
+                <h4 id="remove-key-title">Remove the saved key?</h4>
+                <p>This removes the key from Aftercut. It won’t revoke the key at {selected.displayName}.</p>
+                <div className={styles.actions}>
+                  <button
+                    className="guest-danger"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void commit({ kind: "remove", expectedVersion: existing.version })}
+                  >
+                    {pending === "remove" ? "Removing…" : "Remove from Aftercut"}
+                  </button>
+                  <button className="guest-quiet" type="button" disabled={busy} ref={keepKey} onClick={cancelRemoval}>Keep key</button>
+                </div>
+              </div>
+            )}
+            <section className={styles.models} aria-labelledby="provider-models">
+              <h4 id="provider-models">Model catalog</h4>
+              {selected.models.length === 0 ? <p>No models are listed for this provider.</p> : (
+                <>
+                  <p>Catalog entries aren’t proof that a model can run. Studio shows which choices are available for a generation.</p>
+                  <ul>
+                    {selected.models.map(model => (
+                      <li key={model.id}><strong>{model.displayName}</strong><code>{model.id}</code></li>
+                    ))}
+                  </ul>
+                </>
               )}
-              <p className={feedback?.kind === "error" ? styles.error : "sr-only"} role="alert">
-                {feedback?.kind === "error" ? feedback.text : ""}
-              </p>
-              <p className={feedback?.kind === "status" ? styles.muted : "sr-only"} role="status">
-                {feedback?.kind === "status" ? feedback.text : ""}
-              </p>
-              <section className={styles.models} aria-labelledby="provider-models">
-                <h4 id="provider-models">Model catalog</h4>
-                {selected.models.length === 0 ? <p>No models are listed for this provider.</p> : (
-                  <>
-                    <p>Catalog entries aren’t proof that a model can run. Studio shows which choices are available for a generation.</p>
-                    <ul>
-                      {selected.models.map(model => (
-                        <li key={model.id}><strong>{model.displayName}</strong><code>{model.id}</code></li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </section>
-            </>
-          )}
-        </section>
-      </div>
+            </section>
+          </section>
+        )}
+      </div>}
+
+      {catalog.length > 0 && (
+        <details className={styles.catalog}>
+          <summary>Browse provider catalog</summary>
+          <p>These listings do not confirm model access, price or quota.</p>
+          <ul className={styles.catalogProviders} aria-label="Other providers">
+            {catalog.map(provider => providerOption(provider, true))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
