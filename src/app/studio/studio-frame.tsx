@@ -11,7 +11,7 @@ export function StudioGuideLink({ children }: { children: ReactNode }) {
 }
 
 export function StudioFrame({
-  title, lead, actionHref, actionLabel, children, compact = false, headingRef,
+  title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef,
 }: {
   title: string;
   lead: string;
@@ -19,6 +19,7 @@ export function StudioFrame({
   actionLabel: string;
   children: ReactNode;
   compact?: boolean;
+  hideSettings?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
@@ -30,6 +31,11 @@ export function StudioFrame({
         </Link>
         <nav aria-label="Studio" className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
           <StudioGuideLink>Help</StudioGuideLink>
+          {!hideSettings && (
+            <Link className="guest-text-link" href="/settings" prefetch={false} target="_blank" rel="noopener noreferrer">
+              Settings<span className="sr-only"> (opens in a new tab)</span>
+            </Link>
+          )}
           <Link className={compact ? "guest-quiet" : "studio-primary"} href={actionHref}>
             {actionLabel}
           </Link>
