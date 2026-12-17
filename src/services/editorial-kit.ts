@@ -46,6 +46,38 @@ export const manualCopyDraft = manualCopyFields.extend({
 }).refine(draft => draft.approvedRevision === null || draft.approvedRevision === draft.revision);
 export type ManualCopyDraft = z.infer<typeof manualCopyDraft>;
 
+export const manualCopyFieldOrder = ["title", "description", "hashtags", "tags"] as const;
+export type ManualCopyField = (typeof manualCopyFieldOrder)[number];
+export type ManualCopyChoices = Partial<Record<ManualCopyField, "mine" | "saved">>;
+export type ManualCopyRebase = Readonly<{
+  fields: Readonly<ManualCopyFields>;
+  conflicts: readonly Readonly<{ field: ManualCopyField; mine: string; saved: string }>[];
+}>;
+
+export function planManualCopyRebase(
+  original: ManualCopyFields, mine: ManualCopyFields, saved: ManualCopyFields,
+): ManualCopyRebase {
+  const fields = { ...saved };
+  const conflicts: ManualCopyRebase["conflicts"][number][] = [];
+  for (const field of manualCopyFieldOrder) {
+    if (mine[field] === original[field]) continue;
+    if (saved[field] === original[field] || saved[field] === mine[field]) fields[field] = mine[field];
+    else conflicts.push({ field, mine: mine[field], saved: saved[field] });
+  }
+  return { fields, conflicts };
+}
+
+/** This only produces text for review. It cannot carry a revision or an approval. */
+export function applyManualCopyRebase(plan: ManualCopyRebase, choices: ManualCopyChoices): ManualCopyFields | null {
+  const fields = { ...plan.fields };
+  for (const { field, mine, saved } of plan.conflicts) {
+    const choice = choices[field];
+    if (choice !== "mine" && choice !== "saved") return null;
+    fields[field] = choice === "mine" ? mine : saved;
+  }
+  return fields;
+}
+
 export type EditorialConflict = { field: string; savedValue: string };
 
 export function reconcileEditorialFields(base: EditorialFields, local: EditorialFields, saved: EditorialFields) {

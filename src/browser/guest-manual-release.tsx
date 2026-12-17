@@ -10,7 +10,8 @@ import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } fr
 import { ReleaseLens } from "@/browser/release-lens";
 import { ReleasePassport } from "@/browser/release-passport";
 import {
-  approvedPublicKit, assessManualReadiness, editorialStorageLimits, type ManualCopyFields,
+  applyManualCopyRebase, approvedPublicKit, assessManualReadiness, editorialStorageLimits, manualCopyFieldOrder,
+  planManualCopyRebase, type ManualCopyChoices, type ManualCopyFields, type ManualCopyRebase,
 } from "@/services/editorial-kit";
 import type { GuestProject } from "@/services/guest-project";
 import { publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
@@ -19,9 +20,15 @@ import type { ReleaseDownloadFormat } from "@/services/release-export";
 import styles from "./guest-project-workflow.module.css";
 
 const labels = { title: "Title", description: "Description", hashtags: "Hashtags", tags: "YouTube tags" } as const;
-const fields = Object.keys(labels) as (keyof ManualCopyFields)[];
+const fields = manualCopyFieldOrder;
 const empty = { title: "", description: "", hashtags: "", tags: "" };
 const copyOptions = [["kit", "Whole kit"], ...fields.map(field => [field, labels[field]] as const)] as const;
+
+type Comparison = Readonly<{
+  saved: StoredManualCopy | null;
+  plan: ManualCopyRebase;
+  choices: ManualCopyChoices;
+}>;
 
 function editable(copy: StoredManualCopy | null): ManualCopyFields {
   if (!copy) return { ...empty };
@@ -43,18 +50,24 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   const [needsLatest, setNeedsLatest] = useState(false);
   const [needsReopen, setNeedsReopen] = useState(false);
   const [copyField, setCopyField] = useState<PublicCopyField>("kit");
-  const [comparison, setComparison] = useState<{ saved: StoredManualCopy | null } | null>(null);
+  const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [requiresFreshApproval, setRequiresFreshApproval] = useState(false);
   const [clipboard, setClipboard] = useState<string | null>(null);
   const running = useRef(false);
   const feedback = useRef<HTMLTextAreaElement>(null);
+  const editingHeading = useRef<HTMLHeadingElement>(null);
+  const comparisonHeading = useRef<HTMLHeadingElement>(null);
+  const comparing = comparison !== null;
   const currentFields = editable(base);
   const dirty = fields.some(field => draft[field] !== currentFields[field]);
   const earlier = Boolean(base && base.inputRevision !== project.revision);
   const readiness = useMemo(() => assessManualReadiness(draft), [draft]);
-  const approved = base && !dirty && !earlier && !needsLatest && !comparison
+  const approved = base && !dirty && !earlier && !needsLatest && !comparing && !requiresFreshApproval
     ? approvedPublicKit(base.draft, base.draft.revision) : null;
-  const blockedApproval = Boolean(base && !earlier && !dirty && base.draft.approvedRevision && !approved && !needsLatest && !comparison);
+  const blockedApproval = Boolean(base && !earlier && !dirty && base.draft.approvedRevision && !approved &&
+    !needsLatest && !comparing && !requiresFreshApproval);
   const selectedCopy = approved && publicCopyText(approved, copyField) ? copyField : "kit";
+  const resolved = comparison ? applyManualCopyRebase(comparison.plan, comparison.choices) : null;
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -70,6 +83,9 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
   useEffect(() => {
+    if (comparing) comparisonHeading.current?.focus();
+  }, [comparing]);
+  useEffect(() => {
     if (clipboard !== null) {
       feedback.current?.focus();
       feedback.current?.select();
@@ -83,12 +99,20 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
     if (!needsLatest) setProblem("");
   }
 
-  function accept(saved: StoredManualCopy | null) {
+  function accept(saved: StoredManualCopy | null, reviewAgain = false) {
     setBase(saved);
     setDraft(editable(saved));
     setNeedsLatest(false);
     setNeedsReopen(false);
     setComparison(null);
+    setRequiresFreshApproval(reviewAgain);
+  }
+
+  function finishComparison(message: string) {
+    setComparison(null);
+    setProblem("");
+    setNotice(message);
+    requestAnimationFrame(() => editingHeading.current?.focus());
   }
 
   async function operate(run: () => Promise<void>) {
@@ -153,9 +177,14 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
         return;
       }
       const saved = await readGuestManualCopy(project);
-      if (dirty) setComparison({ saved });
-      else accept(saved);
-      setNotice(dirty ? "Latest saved copy loaded for comparison. Your unsaved edits are still here." : "Loaded the latest saved copy.");
+      if (dirty) {
+        const plan = planManualCopyRebase(currentFields, draft, editable(saved));
+        setComparison({ saved, plan, choices: {} });
+        setNotice("Your unsaved edits are still here. Nothing has been saved.");
+      } else {
+        accept(saved, true);
+        setNotice(saved ? "Opened the latest saved copy. Approve it here before exporting." : "There’s no saved release copy.");
+      }
     });
   }
 
@@ -202,10 +231,11 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   return (
     <section className={styles.manual} aria-labelledby={id + "-writing"}>
       <div className={styles.row}>
-        <h3 id={id + "-writing"}>Write the public kit</h3>
+        <h3 id={id + "-writing"} ref={editingHeading} tabIndex={-1}>Write the public kit</h3>
         <p className={styles.state}>
-          {earlier ? "Earlier brief" : needsLatest || comparison ? "Saved copy changed" :
-            dirty ? "Unsaved changes" : approved ? "Approved revision" : base ? "Saved draft" : "Not yet saved"}
+          {comparing ? "Comparing drafts" : earlier ? "Earlier brief" : needsLatest ? "Saved copy changed" :
+            dirty ? "Unsaved changes" : approved ? "Approved revision" :
+              base ? requiresFreshApproval ? "Ready for review" : "Saved draft" : "Not yet saved"}
         </p>
       </div>
       <p className={styles.note}>Write your own title and description. Save before leaving this project.</p>
@@ -221,30 +251,56 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
         <button type="button" className="guest-quiet" disabled={busy} onClick={reviewLatest}>Check latest saved copy</button>
       )}
       {comparison && (
-        <div className={styles.decision}>
-          <h4>Compare before replacing anything</h4>
-          <dl>
-            {fields.map(field => <div key={field}>
-              <dt>{labels[field]}</dt><dd dir="auto">{comparison.saved?.draft[field] || "Empty"}</dd>
-            </div>)}
-          </dl>
-          <div className={styles.row}>
-            {(!comparison.saved || comparison.saved.inputRevision === project.revision) && (
-              <button type="button" className="guest-quiet" onClick={() => {
-                setBase(comparison.saved);
-                setComparison(null);
-                setNeedsLatest(false);
-                setProblem("");
-                setNotice("Kept your unsaved words over the reviewed revision. Save when you’re ready.");
-              }}>Keep my unsaved words</button>
-            )}
+        <section className={styles.decision} aria-labelledby={id + "-compare"}>
+          <h4 id={id + "-compare"} ref={comparisonHeading} tabIndex={-1}>Review the two copies</h4>
+          {!comparison.saved && <p>There’s no saved copy now. Keeping any of your edits will start a new draft.</p>}
+          {comparison.saved && comparison.saved.inputRevision !== project.revision && (
+            <p>The saved words belong to an earlier brief. Bring them forward separately before saving or approving.</p>
+          )}
+          <p>
+            {comparison.plan.conflicts.length > 0
+              ? "Choose a version for each field that changed in both copies. Other edits are kept."
+              : "The edits don’t conflict. You can keep the changes from both copies."}
+            {" "}Nothing is saved or approved by these choices.
+          </p>
+          {comparison.plan.conflicts.map(conflict => (
+            <fieldset key={conflict.field} className={styles.compareField}>
+              <legend>{labels[conflict.field]}</legend>
+              <div className={styles.compareOptions}>
+                {(["mine", "saved"] as const).map(choice => (
+                  <div key={choice}>
+                    <label>
+                      <input type="radio" name={id + "-compare-" + conflict.field} value={choice}
+                        checked={comparison.choices[conflict.field] === choice}
+                        onChange={() => setComparison(current => current
+                          ? { ...current, choices: { ...current.choices, [conflict.field]: choice } } : current)} />
+                      {choice === "mine" ? "Use my edit" : "Use saved text"}
+                    </label>
+                    <p dir="auto">{conflict[choice] || "Empty"}</p>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          <div className={styles.actions}>
+            <button type="button" className="studio-primary" disabled={!resolved} onClick={() => {
+              if (!resolved) return;
+              setBase(comparison.saved);
+              setDraft(resolved);
+              setNeedsLatest(false);
+              setRequiresFreshApproval(true);
+              finishComparison("Opened the combined copy. Review it before saving or approving.");
+            }}>{comparison.plan.conflicts.length > 0 ? "Use selected versions" : "Use combined copy"}</button>
             <button type="button" className="guest-quiet" onClick={() => {
-              accept(comparison.saved);
-              setProblem("");
-              setNotice("Discarded the unsaved words and opened the latest saved copy.");
-            }}>Discard my unsaved words</button>
+              accept(comparison.saved, true);
+              finishComparison(comparison.saved ? "Opened the saved copy. Approve it here before exporting." :
+                "Discarded the unsaved edits. There’s no saved copy.");
+            }}>Discard my unsaved edits</button>
+            <button type="button" className="guest-quiet" onClick={() => {
+              finishComparison("Kept your unsaved edits. Check the saved copy again before saving or approving.");
+            }}>Skip comparison for now</button>
           </div>
-        </div>
+        </section>
       )}
       <form onSubmit={event => { event.preventDefault(); save(false); }}>
         <div className={styles.editorFields}>
@@ -299,7 +355,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
         scope={project} artworkId={project.artwork?.retention === "keep-resized" ? project.artwork.id : null}
         title={draft.title} description={draft.description} stale={earlier || needsLatest || comparison !== null} />
       <ReleasePassport kit={approved} state={approved ? "approved" : needsLatest || comparison ? "stale" : blockedApproval ? "blocked" :
-        base?.draft.approvedRevision ? "changed" : "draft"} actions={
+        base?.draft.approvedRevision && !requiresFreshApproval ? "changed" : "draft"} actions={
         <div className={styles.actions}>
           <label className={styles.field}>
             <span>What to copy</span>
