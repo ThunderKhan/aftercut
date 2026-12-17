@@ -5,7 +5,7 @@ import { readBoundedJson } from "@/server/byok/json-body";
 import { getProjectAccess, projectFailure, projectReply, projectSessionStamp, sameProjectSession } from "@/server/projects/access";
 import { importOwnedDraft } from "@/server/projects/repository";
 import { accountProjectStamp } from "@/services/account-projects";
-import { guestImportParcel } from "@/services/guest-import-plan";
+import { guestImportParcel } from "@/services/guest-import-parcel";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

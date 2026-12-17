@@ -1,21 +1,11 @@
 import { z } from "zod";
 
-import { guestProject, guestTopic, type GuestProject } from "@/services/guest-project";
+import { guestProject, type GuestProject } from "@/services/guest-project";
+import { guestImportParcel, guestImportSourceRevision as sourceRevision, type GuestImportParcel } from "@/services/guest-import-parcel";
+
+export { guestImportParcel } from "@/services/guest-import-parcel";
 
 const id = z.uuid();
-const sourceRevision = z.strictObject({ projectId: id, revision: id }).readonly();
-
-export const guestImportParcel = z.strictObject({
-  schemaVersion: z.literal(1),
-  source: sourceRevision,
-  draft: z.strictObject({
-    topic: guestTopic,
-    type: guestProject.shape.type,
-    language: z.string().trim().min(1).max(64),
-  }).readonly(),
-}).readonly();
-
-type GuestImportParcel = z.infer<typeof guestImportParcel>;
 type Omitted = "release-context" | "private-text" | "artwork" | "source-references" | "preferences";
 
 export type GuestImportPreview = Readonly<{

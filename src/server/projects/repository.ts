@@ -10,7 +10,7 @@ import {
   accountProjectId, accountProjectLanguage, accountProjectTopic, accountProjectType, type AccountProjectDraft,
   type AccountProjectSummary,
 } from "@/services/account-projects";
-import type { guestImportParcel } from "@/services/guest-import-plan";
+import type { GuestImportParcel } from "@/services/guest-import-parcel";
 
 type Context = Readonly<{ owner: VerifiedVaultOwner; config: PreviewAuth; signal: AbortSignal }>;
 type StoreResult<T> = { state: "ok"; value: T } | { state: "unavailable" | "not-found" | "stale" | "different-copy" };
@@ -153,7 +153,7 @@ export async function checkOwnedImportSchema(context: Context) {
   return tested.state === "ok" && Array.isArray(tested.rows) && tested.rows.length === 0;
 }
 
-type Parcel = z.infer<typeof guestImportParcel>;
+type Parcel = GuestImportParcel;
 type Receipt = Readonly<{
   schemaVersion: 1;
   accountId: string;
