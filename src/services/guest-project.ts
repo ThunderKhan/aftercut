@@ -1,0 +1,27 @@
+import { z } from "zod";
+
+import { project } from "@/services/release-contract";
+
+export const guestTopicLimit = 160;
+export const guestProjectId = z.uuid();
+export const guestProjectFormats = [
+  ["song", "Song"],
+  ["film", "Film"],
+  ["music-video", "Music video"],
+  ["trailer", "Trailer"],
+] as const;
+
+export const guestTopic = z.string().trim().min(1, "Enter a release topic.").max(guestTopicLimit, "Use 160 characters or fewer.");
+export const guestProjectDraft = z.strictObject({
+  topic: guestTopic,
+  type: project.shape.type,
+});
+export const guestProject = project.extend({
+  topic: guestTopic,
+  owner: z.strictObject({ scope: z.literal("guest"), id: guestProjectId }),
+});
+export type GuestProject = z.infer<typeof guestProject>;
+
+export function guestFormatLabel(type: GuestProject["type"]) {
+  return guestProjectFormats.find(([value]) => value === type)?.[1] ?? "No format selected";
+}

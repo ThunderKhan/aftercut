@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import "./studio-entry.css";
+import { GuestProjectCreate } from "@/browser/guest-project-create";
 
 export const metadata: Metadata = {
-  title: "Studio entry | Aftercut",
-  description: "Aftercut studio entry design specimen.",
+  title: "New project | Aftercut",
+  description: "Create a guest release draft in your browser.",
 };
 
 export default function StudioEntry() {
@@ -32,18 +32,7 @@ export default function StudioEntry() {
           <section className="studio-brief" aria-labelledby="studio-brief-title">
             <p className="studio-marker">01 / Your brief</p>
             <h2 id="studio-brief-title">Name the project.</h2>
-            <div className="studio-field">
-              <label htmlFor="release-topic">Release topic</label>
-              <input
-                id="release-topic"
-                type="text"
-                name="topic"
-                maxLength={160}
-                aria-describedby="studio-topic-help"
-                placeholder="e.g. Night Ferry, a short film"
-              />
-              <p id="studio-topic-help">Type a project title or a short description. This preview doesn’t save or generate anything.</p>
-            </div>
+            <GuestProjectCreate />
           </section>
 
           <section className="studio-preview" aria-labelledby="studio-preview-title">
