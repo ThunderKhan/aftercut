@@ -56,7 +56,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         {emailEnabled ? (
           <form className={styles.email} method="post" action="/auth/email">
             <label htmlFor="preview-email">Email address</label>
-            <input id="preview-email" name="email" type="email" placeholder="john.doe@example.com" required maxLength={254}
+            <input id="preview-email" name="email" type="email" spellCheck={false} placeholder="john.doe@example.com" required maxLength={254}
               autoComplete="email" aria-describedby="preview-email-help" />
             <p id="preview-email-help" className={styles.controlNote}>
               Open the sign-in link in this browser within 20 minutes.
