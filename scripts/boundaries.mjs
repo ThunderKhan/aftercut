@@ -57,6 +57,7 @@ function isProviderEntry(path) {
     path.startsWith("src/server/providers/") || path.startsWith("src/services/providers/") ||
     path.startsWith("src/app/api/projects/") || path.startsWith("src/app/api/import/") ||
     path.startsWith("src/server/projects/") ||
+    path.startsWith("src/server/deep/") ||
     path === "src/services/generation/provider-catalog.ts" || path === "src/server/inference.ts";
 }
 

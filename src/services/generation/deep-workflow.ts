@@ -188,6 +188,16 @@ export function reserveDeepStage(raw: unknown, authorization: unknown, command: 
   return propose({ ...commonNext, phase: "review-reserved", genome: state.genome, draft: state.draft });
 }
 
+/** Check a reserved phase against fresh host authority before consuming its stage-specific claim. */
+export function readReservedDeepStage(raw: unknown, authorization: unknown, now: number) {
+  const checked = current(raw, authorization, now);
+  if (!checked.ok) return checked;
+  const { state, host } = checked;
+  const attempt = state.attempts.at(-1);
+  if (!attempt || state.phase !== attempt.stage + "-reserved") return denied("wrong-stage");
+  return { ok: true as const, state, attempt, authorizationExpiresAt: Date.parse(host.authorizationExpiresAt) };
+}
+
 const receiptHead = attempt.extend({ runId: id, scope });
 const receipt = z.discriminatedUnion("result", [
   receiptHead.extend({ result: z.literal("failed"), reason: failure }),

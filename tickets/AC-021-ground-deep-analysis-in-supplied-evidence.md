@@ -39,4 +39,11 @@ Evidence plan: Source mapping and cache isolation tests, live capability result 
 - The overlay is a standalone validation seam, not a transport or route. It has no provider, identity, credentials, URLs to fetch, persist/send behavior or actual analysis. A text-bound proposal remains unverified and review-required. No release gate or vision prerequisite was cleared.
 - Handoff: The local resolver rejects unknown or ambiguously identified sources and mismatched owner/project/revision/capability tuple. Use the inventory as a provenance aid only. Do not release Deep dependents based on this branch.
 
+### Account text analysis preparation
+
+- [Server-only analysis packet](../src/server/deep/text-analysis.ts) on base `13f78243e2bbb40f9aa8c4541cbf60131922f706`. It requires a current verified account and AAL2 Data API session, exact AC-022 analysis reservation, provider-and-model qualification for text analysis, a fresh durable single-worker claim, and consent that pins the project language and the digest and revision of every selected owned normalized text row. The data envelope uses request-local aliases, not stable owner/project/source IDs; original text is transferred only if the future adapter sends this expressly selected slice. No vision, URL retrieval, unselected text, credential, automatic downgrade, or Quick/sample fallback.
+- The parser rechecks the latest owner, policy, stage, source and deadline binding, caps actual input/output usage and provider content, and resolves literal excerpts and interpretation references against the exact owned rows. Output is a private, unapproved Genome proposal, not an analysis receipt or released kit. Only the later transaction may commit the proposal and issue a current AC-022 Genome head. Provider-specific response verification, private-source repository provisioning, atomic claim/commit, consented vision and live supported-model evidence are still blocked. No route or user-visible stage changed. NOT RUN — tests, provider requests and deployment are deferred by the owner.
+
+- PASS — Static TypeScript, scoped ESLint, provider import boundary, ticket graph, secret scan and staged whitespace checks on this overlay. This does not qualify any provider or prove live behavior.
+
 [Ticket rules](TICKET-RULES.md)
