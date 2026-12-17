@@ -238,12 +238,13 @@
 .signupPasswordRow input[type="password"]::-ms-reveal { display: none; }
 .signupPasswordRow button {
   position: absolute;
-  inset-block-start: 1px;
+  inset-block: 0;
   inset-inline-end: 1px;
+  margin-block: auto;
   display: grid;
   place-items: center;
   inline-size: 44px;
-  min-block-size: 44px;
+  block-size: 44px;
   border-radius: 7px;
   color: var(--ink);
 }
