@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
+import { GuestArtworkPanel } from "@/browser/guest-artwork-panel";
 import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestReleaseContext } from "@/browser/guest-project-store";
 import { GuestContextEditor } from "@/browser/guest-context-editor";
 import { GuestTextSources } from "@/browser/guest-text-sources";
@@ -52,10 +53,10 @@ export function GuestProjectView({ id }: { id: string }) {
         <p className="studio-marker">01 / Local draft</p>
         <h2 id="guest-detail-title">{project.topic}</h2>
         <p className="guest-detail-meta">{guestFormatLabel(project.type)} · Stored only in this browser</p>
-        <p className="guest-message">Your brief is saved. This screen does not send it to a model.</p>
+        <p className="guest-message">The local Quick sample uses your topic only. The optional inputs below stay in this browser.</p>
       </section>
       <GuestContextEditor
-        key={project.id}
+        key={"context:" + project.id}
         initial={project.releaseContext}
         save={async (draft) => {
           try {
@@ -68,7 +69,7 @@ export function GuestProjectView({ id }: { id: string }) {
         }}
       />
       <GuestTextSources
-        key={project.id}
+        key={"text:" + project.id}
         sources={project.textSources ?? []}
         attach={async (prepared, retention) => {
           try {
@@ -91,6 +92,11 @@ export function GuestProjectView({ id }: { id: string }) {
             return { ok: false, message: guestStorageMessage(error) };
           }
         }}
+      />
+      <GuestArtworkPanel
+        key={"artwork:" + project.id}
+        project={project}
+        onProjectChange={updated => setOutcome({ kind: "loaded", project: updated })}
       />
       <GuestQuickKit project={project} />
     </div>
