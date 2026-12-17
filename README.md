@@ -25,7 +25,66 @@ Creative brief + optional assets → Creative context → Release kit → Human 
 
 ## Status
 
-Early development. The repository is initialized; the application and setup instructions will be added as implementation progresses.
+The credential-free shell at `/` lets you inspect what a release kit contains. It
+does not generate a kit, store a project or call a provider.
+
+## Run locally
+
+Use **Node 24.24.0** (also in `.nvmrc`) and **npm 11.21.3**. Check both with
+`node -v` and `npm -v`. If your Node installation bundles a different npm,
+select the pinned version in your Node version manager or run
+`npm install --global npm@11.21.3 --ignore-scripts` in that Node environment.
+
+From the root of a clean Git checkout:
+
+```sh
+node scripts/dependencies.mjs
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Tab to **What’s in a release kit?**
+and press Enter to expand the outline. Press Space to collapse it. No account,
+environment variables or provider keys are needed. Stop with Ctrl+C.
+
+## Verify a change
+
+```sh
+npx playwright install chromium
+npm run check
+```
+
+On a fresh Linux runner use `npx playwright install --with-deps chromium` to
+include system libraries. Alternatively set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`
+to a compatible Chromium binary. The suite runs the dependency, secret and
+browser-import guards, ESLint, strict typecheck, Vitest, production build and
+Playwright. It starts and stops its own production server on 127.0.0.1:3100;
+leave the port free. Screenshots land in `test-results/`. CI uploads only the
+two public shell screenshots. For a manual production run, use `npm run build`
+then `npm start`.
+
+- **Dependencies:** commit exact direct versions and npm’s v3 lockfile together.
+  Only HTTPS npm registry tarballs with SHA-512 integrity are accepted. Bundled
+  children must be declared by a hashed parent. Project install scripts are
+  disabled. Run `npm run check:deps` before installing a changed lockfile.
+- **Boundaries:** use `src/app` for routes, `src/browser` for client components,
+  `src/services` for application rules and `src/server` for privileged code.
+  Mark server adapters with `import "server-only"`. `npm run check:imports`
+  follows static imports, re-exports and literal dynamic imports within `src`
+  from browser modules and `"use client"` entries. It rejects server and
+  Node-only imports and opaque dynamic imports there. It does not inspect
+  third-party package internals.
+- **Secrets:** never add real credentials, even in tests. Use ignored
+  `.env.local` only for local settings. `npm run check:secrets` checks tracked
+  and non-ignored text files for common provider tokens, private keys and
+  suspicious assignments. It reports paths and line numbers, not matching
+  content. It is a heuristic, not a scan of Git history or binary assets.
+- **Tests:** use `npm test` for Vitest fixtures and `npm run test:e2e` after
+  a production build for the keyboard, layout and reduced-motion smoke checks.
+  Guard tests mutate disposable fixtures only.
+
+Inter Variable is bundled locally through Fontsource under the
+[SIL Open Font License](public/inter-OFL.txt).
 
 ## License
 
