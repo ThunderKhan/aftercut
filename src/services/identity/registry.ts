@@ -1,0 +1,74 @@
+import { identityAssets, type IdentityAssetId } from "./asset-manifest";
+
+export type IdentityTheme = "light" | "dark";
+type Marks = Readonly<Record<IdentityTheme, IdentityAssetId>>;
+type Name = { name: string; marks?: Marks };
+const neutral = { light: "neutral-light", dark: "neutral-dark" } as const;
+
+const hosts = {
+  gemini: { name: "Google Gemini" },
+  groq: { name: "Groq" },
+  openrouter: {
+    name: "OpenRouter",
+    marks: { light: "openrouter-grape", dark: "openrouter-volt" },
+  },
+} as const satisfies Record<string, Name>;
+
+const developers = {
+  google: { name: "Google" },
+  openai: { name: "OpenAI" },
+  liquid: { name: "Liquid AI" },
+} as const satisfies Record<string, Name>;
+
+const families = {
+  "gemini-flash-lite": { developer: "google" },
+  "gpt-oss": { developer: "openai" },
+  "lfm3": { developer: "liquid" },
+} as const satisfies Record<string, { developer: keyof typeof developers; marks?: Marks }>;
+
+type HostId = keyof typeof hosts;
+type FamilyId = keyof typeof families;
+type Model = { name: string; family: FamilyId };
+
+// Identity-only: presence does not mean credentials, capability or rollout verified.
+const models: Readonly<Record<HostId, Readonly<Record<string, Model>>>> = {
+  gemini: {
+    "gemini-3.1-flash-lite": { name: "Gemini 3.1 Flash-Lite", family: "gemini-flash-lite" },
+  },
+  groq: {
+    "openai/gpt-oss-20b": { name: "GPT-OSS 20B", family: "gpt-oss" },
+  },
+  openrouter: {
+    "openai/gpt-oss-20b": { name: "OpenAI: gpt-oss-20b", family: "gpt-oss" },
+    "liquid/lfm-3-1.7b:free": { name: "LiquidAI: LFM3-1.7B (free)", family: "lfm3" },
+  },
+};
+
+function lookup<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+function markPath(marks: Marks | undefined, theme: IdentityTheme) {
+  return identityAssets[(marks ?? neutral)[theme]].path;
+}
+
+export function resolveInferenceIdentity(hostId: string, rawModelId: string, theme: IdentityTheme) {
+  const knownHost = Object.hasOwn(hosts, hostId) ? hostId as HostId : undefined;
+  const host: Name | undefined = knownHost ? hosts[knownHost] : undefined;
+  const model = knownHost ? lookup(models[knownHost], rawModelId) : undefined;
+  const family: { developer: keyof typeof developers; marks?: Marks } | undefined =
+    model ? families[model.family] : undefined;
+  const developer: Name | undefined = family ? developers[family.developer] : undefined;
+  // Unknown upstream values remain data. Never use them to create a URL.
+  const safeRawModelId = /^[a-z0-9][a-z0-9._:/@+-]{0,127}$/iu.test(rawModelId) && !rawModelId.includes("://")
+    ? rawModelId : undefined;
+  return {
+    provider: { name: host?.name ?? "Unknown inference provider", mark: markPath(host?.marks, theme) },
+    model: {
+      name: model?.name ?? "Unknown model",
+      rawId: safeRawModelId,
+      developer: developer?.name,
+      mark: markPath(family?.marks ?? developer?.marks, theme),
+    },
+  };
+}
