@@ -289,18 +289,76 @@ export function removeGuestTextSource(project: GuestProject, sourceId: string): 
   });
 }
 
-export async function renameGuestProject(id: string, expectedRevision: string, topic: string): Promise<GuestProject> {
+export type RenameReview = {
+  topic: string;
+  kitId: string;
+  editorialRevision: string;
+  approved: boolean;
+};
+
+type RenameResult =
+  | { state: "saved"; project: GuestProject }
+  | { state: "review"; review: RenameReview };
+
+function renameImpact(row: unknown, project: GuestProject, topic: string): RenameReview | null {
+  if (row === undefined) return null;
+  if (!row || typeof row !== "object" || !("ownerId" in row) || row.ownerId !== project.owner.id ||
+      !("inputRevision" in row) || !guestProjectId.safeParse(row.inputRevision).success) {
+    throw new GuestProjectError("unreadable");
+  }
+  // Kits from a previous input revision are already out of date.
+  if (row.inputRevision !== project.revision) return null;
+  const kit = readQuickFixture("result" in row ? row.result : undefined, {
+    id: project.id, inputRevision: project.revision,
+  });
+  if (!kit) throw new GuestProjectError("unreadable");
+  const edits = "editorial" in row && row.editorial !== undefined ? editorialDraft.safeParse(row.editorial) : null;
+  if (edits && !edits.success) throw new GuestProjectError("unreadable");
+  return {
+    topic,
+    kitId: kit.kit.id,
+    editorialRevision: edits ? edits.data.revision : kit.kit.id,
+    approved: edits !== null && edits.data.approvedRevision !== null,
+  };
+}
+
+export async function renameGuestProject(
+  project: GuestProject, topic: string, reviewed: RenameReview | null,
+): Promise<RenameResult> {
   const name = guestTopic.parse(topic);
-  return changeDraft(id, expectedRevision, (store, current) => {
-    if (current.topic === name) return current;
-    const updated = guestProject.parse({
-      ...current,
-      topic: name,
-      revision: crypto.randomUUID(),
-      updatedAt: new Date().toISOString(),
+  // Generating, editing or approving a kit does not rotate the project's
+  // revision. Check both rows in the same transaction as the rename.
+  return transactForGuest<RenameResult>(["projects", "kits"], "readwrite", (ownerId, tx, read, finish) => {
+    if (ownerId !== project.owner.id) throw new GuestProjectError("missing");
+    const projects = tx.objectStore("projects");
+    read(projects.get(project.id), (row: unknown) => {
+      if (!isGuestRowOwnedBy(row, ownerId)) throw new GuestProjectError("missing");
+      const current = decodeProject(row);
+      if (current.revision !== project.revision) throw new GuestProjectError("stale");
+      if (current.topic === name) {
+        finish({ state: "saved", project: current });
+        return;
+      }
+      read(tx.objectStore("kits").get(project.id), (saved: unknown) => {
+        const impact = renameImpact(saved, current, name);
+        if (impact && !reviewed) {
+          finish({ state: "review", review: impact });
+          return;
+        }
+        if (reviewed && (!impact || reviewed.topic !== name || reviewed.kitId !== impact.kitId ||
+            reviewed.editorialRevision !== impact.editorialRevision || reviewed.approved !== impact.approved)) {
+          throw new GuestProjectError("stale");
+        }
+        const updated = guestProject.parse({
+          ...current,
+          topic: name,
+          revision: crypto.randomUUID(),
+          updatedAt: new Date().toISOString(),
+        });
+        projects.put(updated);
+        finish({ state: "saved", project: updated });
+      });
     });
-    store.put(updated);
-    return updated;
   });
 }
 
