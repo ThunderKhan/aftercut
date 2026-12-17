@@ -26,7 +26,7 @@ export type ReadinessFinding = Readonly<{
   field: ReadinessField;
   severity: "blocking" | "advisory" | "unknown";
   code: "required" | "plain-text" | "title-line" | "limit" | "unicode-uncertain" |
-    "hashtag-syntax" | "hashtag-limit" | "hashtag-recognition" |
+    "hashtag-syntax" | "hashtag-duplicate" | "hashtag-limit" | "hashtag-recognition" |
     "tag-syntax" | "tag-may-drop" | "tag-duplicate" | "appended-description-limit";
   message: string;
   itemIndex?: number;
@@ -52,6 +52,10 @@ export function measureMetadataLength(value: string, limit: number): LengthMeasu
     graphemeClusters !== null && graphemeClusters > limit ? "over" : "review";
   return { limit, utf16Units: value.length, codePoints, graphemeClusters, status };
 }
+
+// Aftercut’s one-line fields reject pasted line/paragraph separators too.
+// CR, VT and FF are already rejected by the plain-text control check.
+const breaksSingleLine = /[\n\u0085\u2028\u2029]/u;
 
 function unsafePublicText(value: string): boolean {
   for (const character of value) {
@@ -106,7 +110,9 @@ export function assessReleaseReadiness(candidate: Candidate) {
     if (!candidate[field].trim()) add(field, "blocking", "required", fields[field] + " is required for local approval.");
     if (unsafePublicText(candidate[field])) add(field, "blocking", "plain-text", fields[field] + " contains angle brackets, invalid Unicode or unsupported control characters.");
   }
-  if (candidate.title.includes("\n")) add("title", "blocking", "title-line", "Use one line for the title.");
+  if (breaksSingleLine.test(candidate.title)) {
+    add("title", "blocking", "title-line", "Remove any pasted line break. Use one line for the title.");
+  }
 
   // The lists stay separate in local exports. Count the proposed description
   // with appended hashtags as advice, not as a claim the user pasted them there.
@@ -119,10 +125,16 @@ export function assessReleaseReadiness(candidate: Candidate) {
         "Appending the separate hashtags may exceed the description limit, depending on how Unicode is counted.");
   }
 
+  const seenHashtags = new Set<string>();
   candidate.hashtags.forEach((hashtag, index) => {
     if (!/^#[^#\s]+$/u.test(hashtag) || unsafePublicText(hashtag)) {
       add("hashtags", "blocking", "hashtag-syntax", "Use one # prefix, without spaces or unsupported characters.", index);
+      return;
     }
+    if (seenHashtags.has(hashtag)) {
+      add("hashtags", "advisory", "hashtag-duplicate", "This exact hashtag repeats an earlier entry. Your entries are kept.", index);
+    }
+    seenHashtags.add(hashtag);
   });
   const title = inlineHashtags(candidate.title);
   const description = inlineHashtags(candidate.description);
@@ -142,8 +154,10 @@ export function assessReleaseReadiness(candidate: Candidate) {
 
   const seen = new Set<string>();
   candidate.tags.forEach((tag, index) => {
-    if (!tag.trim() || /[#\n]/u.test(tag) || unsafePublicText(tag)) {
+    if (!tag.trim() || tag.includes("#") || unsafePublicText(tag)) {
       add("tags", "blocking", "tag-syntax", "Use a nonempty plain tag on one line, without # or unsupported characters.", index);
+    } else if (breaksSingleLine.test(tag)) {
+      add("tags", "blocking", "tag-syntax", "Remove the pasted line break in this tag. Use Enter between separate tags.", index);
     }
     const measurement = measureMetadataLength(tag, youtubeMetadataLimits.singleTag);
     if (tag.length === 1 && tag.charCodeAt(0) <= 255) {
