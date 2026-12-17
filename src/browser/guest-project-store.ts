@@ -1,7 +1,7 @@
 import { prepareArtwork } from "@/browser/prepare-artwork";
 import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
 import {
-  editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFields, manualCopyProjection,
+  editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFieldOrder, manualCopyFields, manualCopyProjection,
   type EditorialDraft, type EditorialFields, type ManualCopyDraft, type ManualCopyFields,
 } from "@/services/editorial-kit";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
@@ -374,13 +374,22 @@ function currentEdition(row: unknown, project: GuestEditorialScope): boolean {
     current.owner.id === project.owner.id && current.revision === project.revision;
 }
 
-export type StoredManualCopy = Readonly<{ inputRevision: string; draft: ManualCopyDraft }>;
+type PreviousManualCopy = Readonly<{ schemaVersion: 1; inputRevision: string; fields: Readonly<ManualCopyFields> }>;
+export type StoredManualCopy = Readonly<{ inputRevision: string; draft: ManualCopyDraft; previous?: PreviousManualCopy }>;
 export type ManualCopyStamp = Readonly<{ inputRevision: string; revision: string; approvedRevision: string | null }>;
 
 // Distinct keys keep legacy generated/template bytes intact. Existing IndexedDB
 // v3 uses a string keyPath; no schema upgrade or record conversion is needed.
 function manualCopyKey(projectId: string) {
   return "manual:" + projectId;
+}
+
+function previousManualCopy(raw: unknown): PreviousManualCopy | undefined {
+  if (!raw || typeof raw !== "object" || !("schemaVersion" in raw) || raw.schemaVersion !== 1 ||
+      !("inputRevision" in raw) || !("fields" in raw)) return;
+  const input = guestProjectId.safeParse(raw.inputRevision);
+  const fields = manualCopyFields.safeParse(raw.fields);
+  if (input.success && fields.success) return { schemaVersion: 1, inputRevision: input.data, fields: fields.data };
 }
 
 function storedManualCopy(raw: unknown, project: GuestEditorialScope): StoredManualCopy | null {
@@ -393,7 +402,8 @@ function storedManualCopy(raw: unknown, project: GuestEditorialScope): StoredMan
   const input = guestProjectId.safeParse(raw.inputRevision);
   const draft = manualCopyDraft.safeParse(raw.draft);
   if (!input.success || !draft.success) throw new GuestProjectError("unreadable");
-  return { inputRevision: input.data, draft: draft.data };
+  const previous = "previous" in raw ? previousManualCopy(raw.previous) : undefined;
+  return { inputRevision: input.data, draft: draft.data, ...(previous ? { previous } : {}) };
 }
 
 export function manualCopyStamp(copy: StoredManualCopy): ManualCopyStamp {
@@ -410,7 +420,7 @@ function sameManualStamp(copy: StoredManualCopy | null, expected: ManualCopyStam
 function accessManualCopy<T>(
   project: GuestEditorialScope,
   mode: IDBTransactionMode,
-  use: (copy: StoredManualCopy | null, save: (draft: ManualCopyDraft) => StoredManualCopy) => T,
+  use: (copy: StoredManualCopy | null, save: (draft: ManualCopyDraft, previous?: PreviousManualCopy) => StoredManualCopy) => T,
 ): Promise<T> {
   return transactForGuest<T>(["projects", "kits"], mode, (ownerId, tx, read, finish) => {
     if (ownerId !== project.owner.id) throw new GuestProjectError("stale");
@@ -419,8 +429,8 @@ function accessManualCopy<T>(
       const kits = tx.objectStore("kits");
       read(kits.get(manualCopyKey(project.id)), (row: unknown) => {
         const saved = storedManualCopy(row, project);
-        finish(use(saved, draft => {
-          const next = { inputRevision: project.revision, draft };
+        finish(use(saved, (draft, previous = saved?.previous) => {
+          const next: StoredManualCopy = { inputRevision: project.revision, draft, ...(previous ? { previous } : {}) };
           kits.put({
             kind: "manual-copy-v1", projectId: manualCopyKey(project.id),
             ownerProjectId: project.id, ownerId, ...next,
@@ -445,9 +455,15 @@ export function saveGuestManualCopy(
     }
     const checked = manualCopyFields.safeParse(fields);
     if (!checked.success || (approve && !manualCopyProjection(checked.data).success)) throw new GuestProjectError("write");
+    const { title, description, hashtags, tags } = current?.draft ?? checked.data;
+    const priorFields = { title, description, hashtags, tags };
+    const changed = manualCopyFieldOrder.some(field => priorFields[field] !== checked.data[field]);
+    const previous = current && changed
+      ? { schemaVersion: 1 as const, inputRevision: current.inputRevision, fields: priorFields }
+      : undefined;
     const revision = crypto.randomUUID();
     return save(manualCopyDraft.parse({ ...checked.data, schemaVersion: 1, origin: "manual", revision,
-      approvedRevision: approve ? revision : null }));
+      approvedRevision: approve ? revision : null }), previous);
   });
 }
 
