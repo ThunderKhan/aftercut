@@ -1,0 +1,21 @@
+# Multi-provider Quick: source preparation, not activation
+
+Documentation checked 2026-12-17. No live API call, model listing, credential check, deployment or account changes were made. None of the rows below establishes account eligibility or passes AC-041/042. The existing guest-only fixture is not an adapter or fallback.
+
+| Inference host | Exact text model candidate | Evidence and limits |
+|---|---|---|
+| xAI | `grok-4.7` | [Model and pricing](https://docs.grok.com/developers/models/grok-4.7), [structured output](https://docs.grok.com/developers/model-capabilities/text/structured-outputs), [Responses API](https://docs.grok.com/developers/rest-api-reference/inference/responses) and [stateless option](https://docs.grok.com/developers/model-capabilities/text/generate-text#disable-storing-previous-requestresponse-on-server). Priced. Request and response shape documented in source, but non-dispatchable for this rollout. Not Groq. |
+| Google Gemini | `gemini-3.8-flash` | [Stable model, output support and tier terms](https://aistudio.google.com/docs/models/gemini-3.8-flash), [REST contract](https://aistudio.google.com/api-reference/generate-content/generate-content). Publicly documented Free and Paid tiers are different. Free-tier data handling needs explicit review. A key alone proves neither rate, price nor consent. |
+| OpenRouter | `openai/gpt-oss-20b:free` | [Exact variant](https://openrouter.ai/openai/gpt-oss-20b:free), [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs), [routing and price restrictions](https://openrouter.ai/docs/guides/routing/provider-selection), [workspace key routing](https://openrouter.ai/docs/guides/overview/auth/byok). Zero-priced listing, not guaranteed eligibility. The OpenAI-developed model is hosted through OpenRouter, never a direct OpenAI API call. |
+| Groq | `openai/gpt-oss-20b` | [Groq's exact model](https://console.groq.com/docs/model/openai/gpt-oss-20b) and [strict schema support](https://console.groq.com/docs/structured-outputs). Reuses the single-provider request schema and parser exactly. Its owner-preview qualification is unchanged. |
+| OpenAI, Anthropic, NVIDIA, Custom | — | Identity only. No execution, billing claim, network target derivation, or custom endpoint field. |
+
+The account route must derive owner from a verified session, check the selected exact pair against server-side qualification and a short-lived credential fingerprint, obtain explicit consent, reserve one bounded attempt durably, and only then call the prepared one-use adapter. The server does not read browser selections as a grant. Adapters have fixed URLs, no redirects, no retries or repair requests, bounded JSON reads, token and time limits, strict local release validation, and no raw upstream transcript/error or credential output. Public input is only explicitly supplied topic, format and language; no URLs, source attachments or browser draft import.
+
+For OpenRouter, require documented operator evidence of a shared-capacity free workspace with no upstream BYOK, no paid/private routes, and no default plugins or presets that can change the request. Store the exact approved endpoint slug and expected reporting label, never a URL. The request disables fallback, requires full parameter support, restricts to that endpoint, asks for zero price and restrictive data routing, and rejects mismatched model/host, absent consent/qualification, or nonzero/BYOK receipts. Post-response fields supplement but cannot replace the pre-dispatch cost gate.
+
+Verified account terms, exact provider receipt/model identity, actual token budget and one separately authorized no-cost fictional qualification are still required before enabling. If a provider lacks those proofs or disables the chosen contract, show unavailable, not a sample or paid alternative.
+
+## Source checks
+
+Applied the repository `implement`, `verification-before-completion` and `security-best-practices` skills, including their Next.js guidance on runtime validation, server-only secrets, fixed outbound destinations and lower-level resource bounds. Static TypeScript and import-boundary checks are distinct from runtime tests and provider qualification.

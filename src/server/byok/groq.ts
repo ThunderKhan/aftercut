@@ -8,6 +8,8 @@ import { assessReleaseReadiness } from "@/services/release-readiness";
 import { readBoundedJson } from "./json-body";
 import type { ByokProfile } from "./profile";
 
+type GroqBounds = Pick<ByokProfile, "maxProviderBytes" | "maxPromptTokens" | "maxCompletionTokens" | "maxCombinedTokens" | "maxResponseBytes">;
+
 const endpoint = "https://api.groq.com/openai/v1/chat/completions";
 const strategies = ["cinematic", "emotional", "curiosity", "discovery", "minimalist"] as const;
 const schema = {
@@ -75,7 +77,7 @@ const system = [
   "No markdown, HTML, placeholders, directions to editors, browsing, or tool calls. Return the requested JSON only.",
 ].join(" ");
 
-export function buildGroqBody(input: ByokPublicInput, profile: ByokProfile): string | null {
+export function buildGroqBody(input: ByokPublicInput, profile: GroqBounds): string | null {
   const body = JSON.stringify({
     model: byokModel,
     messages: [
@@ -107,7 +109,7 @@ type GroqReply =
       output: z.infer<typeof output>;
     } };
 
-export async function callGroqOnce(body: string, key: string, profile: ByokProfile, signal: AbortSignal): Promise<GroqReply> {
+export async function callGroqOnce(body: string, key: string, profile: GroqBounds, signal: AbortSignal): Promise<GroqReply> {
   const started = performance.now();
   let response: Response;
   try {
