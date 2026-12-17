@@ -36,4 +36,10 @@ Evidence plan: Browser trace for create, reload, rename and delete. Link redacte
 - Review and acceptance: Pending end-of-batch verification and review; no main change.
 - Handoff: AC-011 reads the guest project and its input revision. Verify create/reopen, reload, stale writes and storage failures before final acceptance.
 
+### Guest rename follow-up
+
+- Branch: `ac/AC-010-rename-guard`, based on `8dd955cb2368f34ad0f3d1eeec820cf58b335305`.
+- Scope: Project list and guest storage only. Preserve the current kit on cancellation or an unchanged name. Confirm before changing the release topic under a current kit, and recheck both project and editorial revisions inside the write transaction. No schema changes, history, automatic rebuild or transfer of approval.
+- NOT RUN — automated and browser checks deferred by the owner. Later verify whitespace-only changes, rename with no kit, cancel with an approved kit, editing the kit in a second tab between review and confirmation, and explicitly accepting a new topic. A stale confirmation must not advance the project revision. No acceptance claimed.
+
 [Ticket rules](TICKET-RULES.md)

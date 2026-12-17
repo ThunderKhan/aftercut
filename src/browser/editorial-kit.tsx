@@ -11,8 +11,10 @@ import {
   type EditorialDraft, type EditorialFields, type GeneratedKit, type PublicKit,
 } from "@/services/editorial-kit";
 
-import { downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
+import { downloadApprovedRelease, downloadLabels, ReleaseDownloads } from "@/browser/release-downloads";
+import { ReleaseLens } from "@/browser/release-lens";
 import { ReleasePassport } from "@/browser/release-passport";
+import type { GuestProject } from "@/services/guest-project";
 import type { LengthMeasurement, ReadinessField, ReadinessFinding } from "@/services/release-readiness";
 import type { ReleaseDownloadFormat } from "@/services/release-export";
 
@@ -73,7 +75,10 @@ function editable(draft: EditorialDraft): EditorialFields {
   return { selectedTitle, titles, description, hashtags, tags };
 }
 
-export function GuestEditorialKit({ project, kit }: { project: GuestEditorialScope; kit: GeneratedKit }) {
+export function GuestEditorialKit({ project, kit }: {
+  project: GuestEditorialScope & Pick<GuestProject, "artwork">;
+  kit: GeneratedKit;
+}) {
   const prefix = useId();
   const { id, owner: { id: ownerId }, revision } = project;
   const scope = useMemo<GuestEditorialScope>(() => ({
@@ -289,7 +294,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
           setProblem("The saved revision changed. Review it before downloading.");
           return;
         }
-        setNotice(format === "txt" ? "TXT download requested." : "Markdown download requested.");
+        setNotice(downloadLabels[format] + " download requested.");
       } catch {
         setProblem("This browser could not start the download. You can still copy the approved kit.");
       }
@@ -400,6 +405,15 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
         </div>
       </div>
 
+      <ReleaseLens
+        key={[ownerId, id, revision, kit.id, project.artwork?.id, stale].join(":")}
+        scope={scope}
+        artworkId={project.artwork?.retention === "keep-resized" ? project.artwork.id : null}
+        title={current.titles[current.selectedTitle]}
+        description={current.description}
+        stale={stale}
+      />
+
       <section className={styles.readiness} aria-labelledby={prefix + "-readiness"}>
         <h4 id={prefix + "-readiness"}>Release readiness</h4>
         <p id={prefix + "-readiness-status"}>
@@ -415,7 +429,8 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       <ReleasePassport kit={approvedKit} state={isApproved ? "approved" : stale ? "stale" : needsReview ? "blocked" : hadApproval ? "changed" : "draft"} actions={
         <div className={styles.actions}>
           {copyButton("kit")}
-          <ReleaseDownloads disabled={busy || !isApproved} onDownload={format => void download(format)} />
+          <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={busy || !isApproved}
+            onDownload={format => void download(format)} />
         </div>
       } />
       <p role="status" className={!notice ? "sr-only" : undefined}>{notice}</p>

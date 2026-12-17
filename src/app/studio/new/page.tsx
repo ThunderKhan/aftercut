@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { GuestProjectCreate } from "@/browser/guest-project-create";
+import { StudioGuideLink } from "../studio-frame";
 
 export const metadata: Metadata = {
   title: "New project | Aftercut",
@@ -31,6 +32,7 @@ export default function StudioEntry() {
           <p className="studio-lead">Give your release a name. Then build a starting point for its title, description and tags.</p>
         </div>
         <GuestProjectCreate />
+        <p className="mt-4"><StudioGuideLink>Read the Studio guide</StudioGuideLink></p>
       </main>
     </div>
   );

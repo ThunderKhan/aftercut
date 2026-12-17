@@ -13,10 +13,10 @@ export const guides: readonly Guide[] = [
   {
     id: "getting-started", title: "Getting started",
     summary: "Open a guest project or see a finished example.",
-    terms: ["quick start", "first draft", "demo", "guest", "song", "film", "music video", "trailer"],
+    terms: ["quick start", "first draft", "language", "English", "Hindi", "हिन्दी", "demo", "guest", "song", "film", "music video", "trailer"],
     entries: [
-      { title: "Start with a topic", text: "Open a new project, enter a release topic and choose a format. A topic is enough to save the draft. You don’t need an account or an API key." },
-      { title: "Build a local sample", text: "Open the draft and select Build local sample. Aftercut uses prewritten templates for the topic and format. It does not ask an AI model to generate copy." },
+      { title: "Start with a topic", text: "Enter a working title or a short description. A format is optional. Choose Create local draft to save it. You don’t need an account or an API key." },
+      { title: "Build a local sample", text: "Choose English (default) or Hindi when you create the draft. Then select Build local sample. The template changes the wording around your topic without translating it or calling an AI model." },
       { title: "See the finished shape", text: "The offline examples show fictional releases. Looking at them does not create a project or change your drafts." },
     ],
     link: { href: "/studio/new", label: "Start a guest project" },
@@ -27,8 +27,9 @@ export const guides: readonly Guide[] = [
     terms: ["edit", "approval", "readiness", "deep", "evidence lens", "release lens", "palette", "lyrics", "script"],
     entries: [
       { title: "Shape the public copy", text: "Compare five title strategies, then edit the selected title, description, hashtags and YouTube tags. Save to keep the draft, or approve it when the readiness review has no blocking findings. Readiness is a local check, not platform acceptance or a spoiler review." },
-      { title: "Inspect what you supplied", text: "Private release inputs is optional. Add notes, text sources or artwork, then open the Evidence Lens to inspect local details such as text passages and measured colors. Links are saved as references, not read or treated as evidence." },
-      { title: "Review after a change", text: "Editing approved copy clears its approval. Saving changes to private inputs also makes the previous sample and approval out of date. Build a sample for the current inputs and review it again. Live Deep analysis is not enabled." },
+      { title: "Inspect what you supplied", text: "Open Private release inputs if you want to add context. Add notes, text sources or artwork, then open the Evidence Lens to inspect local details such as text passages and measured colors. Links are saved as references, not read or treated as evidence." },
+      { title: "Preview before approval", text: "Release Lens shows the selected title and description as you edit. Switch between Desktop and Phone, or choose Show full text to remove clipping. This is an approximation, not a promise about YouTube. If you kept a resized cover, you can show it here without adding it to the export." },
+      { title: "Review after a change", text: "Editing approved copy clears its approval. Saving new private inputs or renaming the release changes the underlying draft. Keep a copy of any edits you need first: the old kit won’t be available after the change. If you have a current kit, renaming requires confirmation. Live Deep analysis is not enabled." },
     ],
     link: { href: "/studio", label: "Open your projects" },
   },
@@ -58,9 +59,9 @@ export const guides: readonly Guide[] = [
     summary: "See exactly what the current approved release contains.",
     terms: ["passport", "clipboard", "markdown", "txt", "download", "public kit", "json", "csv", "pdf"],
     entries: [
-      { title: "Read the Release Passport", text: "After you approve a revision, the Passport shows the four public fields: selected title, description, hashtags and YouTube tags. Its approximate device preview isn’t a promise about a platform’s truncation or reach." },
-      { title: "Use the current approved revision", text: "Copy the kit or download TXT or Markdown. The action checks the saved revision again. If it changed, reopen the project, review the current copy and approve it before exporting." },
-      { title: "Know what is left out", text: "Private inputs, source files, internal evidence IDs and readiness notes aren’t included in these exports. Read the public copy before approval: wording you intentionally put into a public field will be shared. JSON, CSV and PDF are not available in this release." },
+      { title: "Read the Release Passport", text: "After you approve a revision, the Passport shows the four public fields: selected title, description, hashtags and YouTube tags. Unselected title options stay in the editor." },
+      { title: "Use the current approved revision", text: "Copy the kit or download TXT, Markdown or JSON. Each action rechecks your saved approval. JSON keeps hashtags and YouTube tags in separate lists alongside the title, description and format version. It isn’t a project backup." },
+      { title: "Know what is left out", text: "Private inputs, source files, internal evidence IDs and readiness notes aren’t included in these exports. Read the public copy before approval: wording you intentionally put into a public field will be shared. CSV and PDF aren’t available." },
     ],
   },
   {
@@ -69,7 +70,7 @@ export const guides: readonly Guide[] = [
     terms: ["didn’t save", "error", "blank", "missing draft", "retry", "clipboard", "permission", "approve", "storage"],
     entries: [
       { title: "Can’t find a draft?", text: "Open All projects from the browser and site address where you created it. Private windows or a different profile have separate storage. Cleared site data cannot be recovered by Aftercut." },
-      { title: "Can’t save a change?", text: "Leave the draft open and keep a separate copy of important edits. If the browser reports that storage is unavailable, allow site storage and try again. If another tab changed the project, reopen it before applying the edit again." },
+      { title: "Can’t save a change?", text: "Leave the draft open and keep a separate copy of important edits. If the browser reports that storage is unavailable, allow site storage and try again. If another tab changed the same kit, choose Review latest saved revision. Edits to different fields can be combined. For conflicts, compare the saved values before keeping or discarding your edits. Save again to keep the result." },
       { title: "Copy or download unavailable?", text: "Finish approval for the current draft. If clipboard access is blocked, the editor offers a manual copy field. If a download doesn’t start, check the browser’s download permissions or use Copy public kit." },
     ],
     link: { href: "/demo", label: "See the offline examples" },

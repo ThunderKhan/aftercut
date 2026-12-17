@@ -6,6 +6,7 @@ import { getGuestProject, getGuestQuickKit, saveGuestQuickKit } from "@/browser/
 import { releaseLanguage } from "@/browser/guest-release-language";
 import { useLocalQuickRecovery } from "@/browser/quick-recovery";
 import type { GuestProject } from "@/services/guest-project";
+import { sampleLanguageInput, sampleLanguageName } from "@/services/generation/sample-language";
 import { readQuickFixture, type QuickKit, type QuickProject, type QuickSave } from "@/services/generation/quick";
 
 export type GuestKitStep = Readonly<{
@@ -26,7 +27,8 @@ export function GuestQuickKit(props: GuestQuickKitProps) {
 function StoredQuickKit({ project, onStepChange }: GuestQuickKitProps) {
   const input: QuickProject = {
     id: project.id, inputRevision: project.revision, guestId: project.owner.id,
-    topic: project.topic, type: project.type, createdAt: project.createdAt, updatedAt: project.updatedAt,
+    topic: project.topic, type: project.type, language: project.language,
+    createdAt: project.createdAt, updatedAt: project.updatedAt,
   };
   const [loaded, setLoaded] = useState<{ state: "loading" | "blocked" } | { state: "ready"; kit: QuickKit | null }>({ state: "loading" });
 
@@ -106,7 +108,8 @@ function QuickKitDraft({ project, savedKit, onSaveKit, onRetryOpen, editor, stor
   const pending = state.phase === "generating" || state.phase === "retrying" ||
     state.phase === "repairing" || state.phase === "persisting";
   const showCancel = pending && state.phase !== "persisting";
-  const canGenerate = storage === "ready" && state.phase === "idle" && !saved;
+  const language = sampleLanguageInput.safeParse(project.language);
+  const canGenerate = language.success && storage === "ready" && state.phase === "idle" && !saved;
   const canRetry = storage === "ready" && state.phase === "failed" && state.error.retryable;
 
   useEffect(() => {
@@ -130,7 +133,12 @@ function QuickKitDraft({ project, savedKit, onSaveKit, onRetryOpen, editor, stor
         <div className="min-w-0">
           <h2 id={headingId} ref={heading} tabIndex={-1}>{saved ? "Review your sample kit" : "Make a release kit"}</h2>
           <p className="guest-kit-explainer">{saved ? "Edit the words and approve the revision before you copy or download." : releaseLanguage(project.type).angle}</p>
-          <p className="guest-kit-source">Template sample · Topic and format only · No AI request</p>
+          <p className="guest-kit-source">
+            Template sample{language.success && " · " + sampleLanguageName[language.data]} · No AI request
+          </p>
+          {!language.success && !saved && (
+            <p role="alert" className="guest-error">This language has no local template. Start a new draft in English or Hindi.</p>
+          )}
         </div>
         <div className="guest-kit-actions">
           {!saved && <button

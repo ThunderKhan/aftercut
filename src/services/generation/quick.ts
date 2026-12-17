@@ -1,9 +1,11 @@
+import { hindiSample, sampleLanguageInput } from "@/services/generation/sample-language";
 import { exchangeRelease, releaseResult, type ReleaseResult } from "@/services/release-contract";
 
 export type QuickProject = Readonly<{
   id: string;
   inputRevision: string;
   topic: string;
+  language?: string | undefined;
   type?: "song" | "film" | "music-video" | "trailer" | undefined;
   createdAt: string;
   updatedAt: string;
@@ -39,13 +41,16 @@ const releaseTypes = {
 function shortTopic(topic: string): string {
   const singleLine = topic.replace(/\s+/gu, " ").trim();
   if (singleLine.length <= 64) return singleLine;
-  // Keep code points intact while reserving space for platform title suffixes.
+  // Never cut through a vowel mark, conjunct or emoji. With no grapheme
+  // segmenter, keep the text for the existing readiness review instead.
+  if (typeof Intl.Segmenter !== "function") return singleLine;
+  const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(singleLine);
   let lead = "";
-  for (const point of singleLine) {
-    if (lead.length + point.length > 63) break;
-    lead += point;
+  for (const { segment } of segments) {
+    if (lead.length + segment.length > 63) break;
+    lead += segment;
   }
-  return lead.trimEnd() + "…";
+  return lead ? lead.trimEnd() + "…" : singleLine;
 }
 
 type FixtureCopy = Pick<QuickKit["kit"], "titles" | "hashtags" | "tags"> & { description: string };
@@ -86,17 +91,20 @@ function formatCopy(subject: string, type: QuickProject["type"]): FixtureCopy | 
 // Templates treat untrusted topic as plain text and never infer credits, dates, links, or named people.
 export function runQuickFixture(project: QuickProject, requestId: string = crypto.randomUUID()): Promise<ReleaseResult> {
   const session = { scope: "guest" as const, id: project.guestId ?? project.id };
+  const selected = sampleLanguageInput.safeParse(project.language);
   return exchangeRelease(
     {
       schemaVersion: 1, projectId: project.id, expectedRevision: project.inputRevision,
-      input: { topic: project.topic, type: project.type }, mode: "quick",
+      // An unsupported explicit choice must fail the request, not default to English.
+      input: { topic: project.topic, type: project.type, language: selected.success ? selected.data : null },
+      mode: "quick",
     },
     {
       requestId, session,
       project: { id: project.id, owner: session, revision: project.inputRevision, createdAt: project.createdAt, updatedAt: project.updatedAt },
       contextId: crypto.randomUUID(), contextVersion: 1, kitId: crypto.randomUUID(), generationId: crypto.randomUUID(),
     },
-    async ({ topic, type }) => {
+    async ({ topic, type, language }) => {
       const subject = shortTopic(topic);
       const format = type ? releaseTypes[type] : "Release";
       return {
@@ -105,7 +113,7 @@ export function runQuickFixture(project: QuickProject, requestId: string = crypt
           facts: [], observations: [], hypotheses: [], unknowns: ["Credits and release details were not provided."],
           constraints: ["Topic-only example; review titles and add verified details before publishing."],
         },
-        output: formatCopy(subject, type) ?? {
+        output: language === "hi" ? hindiSample(subject, topic, type) : formatCopy(subject, type) ?? {
           titles: [
             { strategy: "cinematic", text: subject + " | A First Look", rationale: "Frames the topic as a first look without giving the story away." },
             { strategy: "emotional", text: "Take a Moment With " + subject, rationale: "Makes space for a personal response without deciding what the viewer should feel." },

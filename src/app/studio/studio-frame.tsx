@@ -1,6 +1,15 @@
 import type { ReactNode, Ref } from "react";
 import Link from "next/link";
 
+export function StudioGuideLink({ children }: { children: ReactNode }) {
+  // Open help separately so following it cannot unmount an unsaved draft.
+  return (
+    <Link className="guest-text-link" href="/docs" prefetch={false} target="_blank" rel="noopener noreferrer">
+      {children}<span className="sr-only"> (opens in a new tab)</span>
+    </Link>
+  );
+}
+
 export function StudioFrame({
   title, lead, actionHref, actionLabel, children, compact = false, headingRef,
 }: {
@@ -19,9 +28,12 @@ export function StudioFrame({
         <Link className="studio-wordmark" href="/" aria-label="Aftercut home">
           AFTERCUT<span aria-hidden="true">.</span>
         </Link>
-        <Link className={compact ? "guest-quiet" : "studio-primary"} href={actionHref}>
-          {actionLabel}
-        </Link>
+        <nav aria-label="Studio" className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+          <StudioGuideLink>Help</StudioGuideLink>
+          <Link className={compact ? "guest-quiet" : "studio-primary"} href={actionHref}>
+            {actionLabel}
+          </Link>
+        </nav>
       </header>
       <main className="studio-main" id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         <div className="studio-intro">

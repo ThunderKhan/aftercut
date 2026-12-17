@@ -131,7 +131,7 @@ export function GuestProjectView({ id }: { id: string }) {
               <strong>Private release inputs</strong>
             </summary>
             <p className="guest-context-note">
-              Context, text files and artwork stay in this browser. The local sample uses only the topic and format.
+              Context, text files and artwork stay in this browser. The local sample uses your topic, format and chosen template language.
               If you already have a kit, copy or download anything you need before changing inputs.
               Saving a change makes that kit and its approval out of date.
             </p>

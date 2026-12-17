@@ -1,0 +1,80 @@
+.lens {
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--studio-rule);
+  padding-block-start: .75rem;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.toolbar,
+.widths,
+.controls,
+.lens label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  min-inline-size: 0;
+}
+
+.toolbar { justify-content: space-between; }
+.toolbar h4 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.025em; }
+
+.lens label {
+  min-block-size: 2.75rem;
+  gap: .5rem;
+  cursor: pointer;
+}
+
+.lens label:hover { text-decoration: underline; text-underline-offset: .2em; }
+.lens label:has(:checked) { font-weight: 600; }
+.lens input { accent-color: var(--studio-link); }
+.note, .controls p { color: var(--secondary); }
+
+.stage {
+  display: grid;
+  min-inline-size: 0;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  inline-size: min(100%, 44rem);
+  padding-block: 1rem .5rem;
+}
+
+.stage[data-width="desktop"]:has(.artwork) {
+  grid-template-columns: minmax(0, 32%) minmax(0, 1fr);
+}
+
+.stage[data-width="phone"] { inline-size: min(100%, 20rem); }
+.artwork {
+  position: relative;
+  display: grid;
+  align-items: center;
+  aspect-ratio: 16 / 9;
+  min-inline-size: 0;
+  overflow: hidden;
+  border-radius: .5rem;
+  background: var(--studio-workspace);
+  color: var(--studio-on-workspace);
+}
+
+.artwork p { padding: .75rem; font-size: .8125rem; }
+.artwork canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; }
+.copy { min-inline-size: 0; overflow-wrap: anywhere; }
+.copy span { color: var(--muted); font-weight: 400; }
+.title { font-size: 1.125rem; line-height: 1.35; letter-spacing: -.015em; font-weight: 600; }
+.description { margin-block-start: .5rem; white-space: pre-wrap; color: var(--secondary); }
+
+.stage[data-full="false"] :is(.title, .description) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.stage[data-width="desktop"][data-full="false"] .title { -webkit-line-clamp: 1; }
+.stage[data-width="phone"] .title { font-size: 1rem; letter-spacing: normal; }
+@media (max-width: 30rem) {
+  .stage[data-width="desktop"]:has(.artwork) { grid-template-columns: minmax(0, 1fr); }
+  .stage[data-width="desktop"] .artwork { inline-size: min(100%, 12rem); }
+}

@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import Link from "next/link";
 
-import { deleteGuestProject, guestStorageMessage, listGuestProjects, renameGuestProject } from "@/browser/guest-project-store";
+import {
+  deleteGuestProject, guestStorageMessage, listGuestProjects, renameGuestProject, type RenameReview,
+} from "@/browser/guest-project-store";
 import { guestFormatLabel, guestTopic, type GuestProject } from "@/services/guest-project";
 
 type Outcome =
@@ -26,8 +28,10 @@ function EditProjectDialog({
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [name, setName] = useState(selection.project.topic);
+  const [review, setReview] = useState<RenameReview | null>(null);
   const [error, setError] = useState<{ message: string; input: boolean } | null>(null);
   const renaming = selection.kind === "rename";
+  const unchanged = renaming && name.trim() === selection.project.topic;
 
   useEffect(() => {
     const element = dialog.current;
@@ -43,9 +47,13 @@ function EditProjectDialog({
     };
   }, [renaming, fallbackFocus]);
 
+  useEffect(() => {
+    if (review) cancel.current?.focus();
+  }, [review]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current) return;
+    if (busy.current || unchanged) return;
     const next = guestTopic.safeParse(name);
     if (renaming && !next.success) {
       setError({ input: true, message: next.error.issues[0]?.message ?? "Enter a project name." });
@@ -58,17 +66,27 @@ function EditProjectDialog({
     try {
       const { id, revision } = selection.project;
       if (renaming) {
-        onSave(await renameGuestProject(id, revision, name));
+        const result = await renameGuestProject(selection.project, name, review);
+        if (result.state === "review") {
+          setReview(result.review);
+          return;
+        }
+        onSave(result.project);
       } else {
         await deleteGuestProject(id, revision);
         onSave(null);
       }
     } catch (cause) {
+      setReview(null);
       setError({ input: false, message: guestStorageMessage(cause) });
+    } finally {
       busy.current = false;
       setPending(false);
     }
   }
+
+  const savingLabel = renaming ? "Saving…" : "Deleting…";
+  const actionLabel = renaming ? (review ? "Rename anyway" : "Save name") : "Delete draft";
 
   return (
     <dialog
@@ -87,21 +105,49 @@ function EditProjectDialog({
               id="guest-project-name"
               ref={firstField}
               value={name}
-              onChange={(event) => { setName(event.target.value); if (error?.input) setError(null); }}
+              onChange={(event) => {
+                setName(event.target.value);
+                setReview(null);
+                setError(null);
+              }}
               readOnly={pending}
               aria-invalid={error?.input || undefined}
-              aria-describedby={error?.input ? "guest-dialog-error" : undefined}
+              aria-describedby={error?.input ? "guest-dialog-error" : "guest-rename-help"}
             />
+            <p id="guest-rename-help" role="status">
+              {review ? (
+                <>
+                  <strong>{review.approved ? "Your approved kit" : "Your current kit"} and its edits will no longer be available.</strong>{" "}
+                  Cancel to keep them, or rename and build a new kit.
+                </>
+              ) : "This name is also the release topic. If you have a kit, you’ll need to confirm the change."}
+            </p>
           </div>
         ) : (
           <p id="guest-delete-help"><strong>{selection.project.topic}</strong> will be removed from this browser. This can’t be undone.</p>
         )}
         {error && <p id="guest-dialog-error" className="guest-error" role="alert">{error.message}</p>}
         <div className="guest-actions">
-          <button ref={cancel} className="guest-quiet" type="button" onClick={onClose} disabled={pending}>Cancel</button>
-          <button type="submit" className={renaming ? "studio-primary" : "guest-danger"} disabled={pending}>
-            {renaming ? pending ? "Saving…" : "Save name" : pending ? "Deleting…" : "Delete draft"}
+          {review && (
+            <button className="guest-danger" type="submit" disabled={pending} aria-describedby="guest-rename-help">
+              {pending ? savingLabel : actionLabel}
+            </button>
+          )}
+          <button
+            ref={cancel}
+            className="guest-quiet"
+            type="button"
+            onClick={onClose}
+            disabled={pending}
+            aria-describedby={review ? "guest-rename-help" : undefined}
+          >
+            Cancel
           </button>
+          {!review && (
+            <button type="submit" className={renaming ? "studio-primary" : "guest-danger"} disabled={pending || unchanged}>
+              {pending ? savingLabel : actionLabel}
+            </button>
+          )}
         </div>
       </form>
     </dialog>
