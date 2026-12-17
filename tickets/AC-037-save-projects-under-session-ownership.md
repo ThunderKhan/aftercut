@@ -35,4 +35,10 @@ Evidence plan: Migration rehearsal, RLS table and two-account browser proof. Lin
 - Review and acceptance: Pending
 - Handoff: Verify the merged behavior before releasing dependents.
 
+### Gated draft workspace
+
+- Studio links to the [account workspace](../src/app/studio/account/page.tsx). It can list recent drafts, open one owned draft, create, and save topic, format and language using the current account stamp and exact revision. No delete, assets, context or approval/history is accepted.
+- The normal runner cannot contact account storage. The dedicated loopback storage preview still requires owner-approved provisioning and a verified second factor. SQL remains [review material](../docs/evidence/AC-037/ACCOUNT-PROJECT-PREPARATION.md).
+- NOT RUN — after owner provisioning, check two-account separation, lost receipts and stale edits, same-session revision CAS, keyboard and phone layouts. Do not mark this ticket complete from source or automatic guest smoke checks.
+
 [Ticket rules](TICKET-RULES.md)

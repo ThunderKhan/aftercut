@@ -27,15 +27,17 @@ Evidence plan: Idempotency fixtures, concurrency trace and owner isolation matri
 
 ## Execution record
 
-An offline review contract is staged separately in [AC-039 import preparation](../docs/evidence/AC-039/IMPORT-PREPARATION.MD).
-It does not unblock cloud execution or satisfy the acceptance criteria. No import, networking, or deletion occurs.
+The [AC-039 import preparation](../docs/evidence/AC-039/IMPORT-PREPARATION.MD)
+records the offline contract and newly staged gated guest review. The source
+adds explicit metadata-only copying via the verified account transport; the
+default remains closed and current runtime gates are not accepted.
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
+- Owner and branch: `ac/AC-039-reviewed-guest-copy` (isolated source slice)
+- Base and tested revisions: `a4be4dd663d4a1fae3ed8470837a3b444e160331`; no tested revision
+- PR and artifacts: No PR; source and evidence only
+- Checks: NOT RUN. No import, auth, SQL, provider calls or deployment performed.
+- Limitations and outstanding blockers: AC-037 owner/RLS proof and the duplicate, concurrent, lost receipt, source revision, and owner-change checks above.
 - Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Handoff: Verify the merged behavior and explicitly configured local gate before releasing dependents.
 
 [Ticket rules](TICKET-RULES.md)

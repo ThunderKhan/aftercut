@@ -66,6 +66,16 @@ function equalSource(a: GuestImportParcel["source"], b: GuestImportParcel["sourc
   return a.projectId === b.projectId && a.revision === b.revision;
 }
 
+/** Compare two projections read through the same owning browser store. */
+export function sameGuestImportReview(reviewed: GuestImportPreview, current: GuestImportPreview): boolean {
+  const a = reviewed.parcel;
+  const b = current.parcel;
+  return reviewed.localOwnerId === current.localOwnerId &&
+    equalSource(a.source, b.source) && a.draft.topic === b.draft.topic &&
+    a.draft.type === b.draft.type && a.draft.language === b.draft.language &&
+    reviewed.omitted.join(",") === current.omitted.join(",");
+}
+
 export function confirmGuestImport(input: {
   reviewed: GuestImportPreview;
   consent: unknown;
@@ -81,17 +91,11 @@ export function confirmGuestImport(input: {
   const account = verifiedAccount.safeParse(input.verifiedDestination);
   if (!account.success || account.data.id !== approved.data.accountId) return { state: "account-changed" };
   const current = previewGuestImport(input.currentSnapshot, input.trustedLocalOwner);
-  if (current.state !== "review" || current.preview.localOwnerId !== input.reviewed.localOwnerId) return { state: "source-changed" };
-
-  const now = current.preview.parcel;
-  const reviewed = input.reviewed.parcel;
-  if (!equalSource(now.source, reviewed.source) || now.draft.topic !== reviewed.draft.topic ||
-      now.draft.type !== reviewed.draft.type || now.draft.language !== reviewed.draft.language ||
-      current.preview.omitted.join(",") !== input.reviewed.omitted.join(",")) return { state: "source-changed" };
+  if (current.state !== "review" || !sameGuestImportReview(input.reviewed, current.preview)) return { state: "source-changed" };
 
   // Use the regenerated current projection; never dispatch unreviewed input.
   return { state: "ready", request: Object.freeze({
-    parcel: now, expectedAccountId: account.data.id, localOwnerId: current.preview.localOwnerId,
+    parcel: current.preview.parcel, expectedAccountId: account.data.id, localOwnerId: current.preview.localOwnerId,
   }) };
 }
 
