@@ -232,22 +232,59 @@
 
 .signupPassword { gap: .375rem; }
 
-.signupPasswordRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: .5rem;
-  align-items: center;
-}
-
+.signupPasswordRow { position: relative; }
+.signupPasswordRow input { padding-inline-end: 3.25rem; }
 .signupPasswordRow button {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-end: 1px;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
   min-block-size: 44px;
-  padding-inline: .375rem;
-  color: #ab3600;
-  font-size: .875rem;
-  text-decoration: underline;
-  text-underline-offset: .18em;
+  border-radius: 7px;
+  color: var(--ink);
 }
+.signupPasswordRow button:hover { background: #faf5f0; }
+.signupPasswordRow button:focus-visible { outline-offset: -3px; }
+.signupPasswordRow button svg { pointer-events: none; }
 
 @media (min-width: 32rem) {
   .signupNames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.card .googleButton {
+  gap: 10px;
+  padding-inline: 12px;
+  border-color: #747775;
+  background: #fff;
+  color: #1f1f1f;
+  font-size: .875rem;
+}
+.card .googleButton:not(:disabled):hover { background: #f8f9fa; }
+.card .googleButton:disabled { color: #61646b; }
+.googleMark {
+  flex-shrink: 0;
+  inline-size: 20px;
+  block-size: auto;
+}
+
+@media (min-width: 54rem) {
+  .shell { gap: clamp(.75rem, 1.6vw, 1.25rem); padding: clamp(.75rem, 1.6vw, 1.25rem); }
+  .formPanel { padding-block: clamp(1rem, 3vh, 1.75rem); }
+  .card { gap: .75rem; }
+  .card h1 { margin-block-start: .375rem; }
+  .signupFields, .signupNames { gap: .625rem; }
 }
