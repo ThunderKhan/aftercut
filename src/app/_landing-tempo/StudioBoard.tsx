@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePaused } from "./MotionProvider";
 import styles from "./studio/studio.module.css";
 
@@ -13,6 +13,8 @@ const alternatives = [sampleTitle, "Blue Hour: A short film", "The City at Last 
 const sampleDescription = "A short film about a city winding down, seen through the last light of the day.";
 const motionQuery = "(prefers-reduced-motion: reduce)";
 const getMotion = () => window.matchMedia(motionQuery).matches;
+const hasObserver = () => typeof IntersectionObserver !== "undefined";
+const subscribeStatic = () => () => undefined;
 function subscribe(listener: () => void) {
   const query = window.matchMedia(motionQuery);
   query.addEventListener("change", listener);
@@ -22,11 +24,14 @@ function subscribe(listener: () => void) {
 export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; alt: string } }) {
   const root = useRef<HTMLElement>(null);
   const paused = usePaused();
+  const canObserve = useSyncExternalStore(subscribeStatic, hasObserver, () => false);
   const reduced = useSyncExternalStore(subscribe, getMotion, () => true);
+  const [referenceAdded, setReferenceAdded] = useState(false);
   const [visible, setVisible] = useState(false);
   const [tour, setTour] = useState(false);
   const [frame, setFrame] = useState(0);
   const [step, setStep] = useState<Step>("Brief");
+  const focusStep = useRef(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const [topic, setTopic] = useState(sampleTitle);
   const [format, setFormat] = useState("Short film");
@@ -61,27 +66,33 @@ export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; al
     return () => window.clearTimeout(timer);
   }, [active, frame, step]);
 
+  useLayoutEffect(() => {
+    if (!focusStep.current) return;
+    focusStep.current = false;
+    stepHeading.current?.focus();
+  }, [step]);
+
   function choose(value: Step) {
     setTour(false);
+    if (step !== value) focusStep.current = true;
     setStep(value);
-    stepHeading.current?.focus();
   }
 
   return (
     <section ref={root} aria-label="Guest Studio preview, fictional release, no draft is saved" className={styles.studio}>
       <div className={styles.header}>
-        <p className={styles.status}>Fictional example. No model is called. Nothing is saved.</p>
-        {!reduced && <button type="button" disabled={paused} onClick={() => {
+        <p className={styles.status}>Fictional example. Studio preview · No model calls</p>
+        {canObserve && !reduced && <button type="button" disabled={paused} onClick={() => {
           if (tour) setTour(false);
           else { setStep("Brief"); setFrame(0); setTour(true); }
         }}>{tour ? "Stop walkthrough" : "Play walkthrough"}</button>}
       </div>
       <div onFocusCapture={() => setTour(false)} onPointerDownCapture={() => setTour(false)}>
-        <h3 ref={stepHeading} tabIndex={-1} className={styles.current} aria-current="step">{step}</h3>
+        <h3 ref={stepHeading} tabIndex={-1} className={styles.current} aria-current="step">Step {step === "Brief" ? 1 : step === "Edit" ? 2 : 3} of 3 · {step}</h3>
         <div className={styles.workspace}>
           {step === "Brief" && <div className={styles.brief}>
             <div className={styles.fields}>
-              <label>Release topic<input value={tour ? guidedTopic.slice(0, frame * 3) : topic} maxLength={120} onChange={(event) => setTopic(event.currentTarget.value)} /></label>
+              <label>Release topic<input value={tour ? guidedTopic.slice(0, Math.max(0, frame - 5) * 4) : topic} maxLength={120} onChange={(event) => setTopic(event.currentTarget.value)} /></label>
               <label>Release type<select value={format} onChange={(event) => setFormat(event.currentTarget.value)}><option>Short film</option><option>Song</option></select></label>
               <label>Preview model
                 <select value={model} onChange={(event) => setModel(event.currentTarget.value)}>
@@ -94,7 +105,11 @@ export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; al
               <p className={styles.status}>Example names only. The next step opens the same fictional Blue Hour copy. It is not based on your topic or model choice.</p>
               <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Edit prepared copy</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
             </div>
-            {referenceArt && (!tour || frame >= 5) && <figure className={styles.art}><Image src={referenceArt.src} alt={referenceArt.alt} width={640} height={400} unoptimized /><figcaption className={styles.status}>Prepared reference image</figcaption></figure>}
+            {referenceArt && <div className={styles.reference}>
+              <button type="button" className={styles.referenceButton} onClick={() => setReferenceAdded((added) => !added)}>{referenceAdded ? "Remove sample reference" : "Add sample reference"}</button>
+              {active && frame < 5 && <span className={styles.referenceCursor} aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 2v14l4-4 3 6 3-1-3-6h6z" fill="currentColor" stroke="#fff" strokeWidth="1.5" /></svg></span>}
+              {(referenceAdded || (tour && frame >= 4)) && <figure className={styles.art}><Image src={referenceArt.src} alt={referenceArt.alt} width={640} height={400} unoptimized /><figcaption className={styles.status}>Prepared reference image</figcaption></figure>}
+            </div>}
           </div>}
           {step === "Edit" && <div className={styles.fields}>
             <label>Prepared title choices<select value={alternatives.find((option) => option === title) ?? ""} onChange={(event) => { if (event.currentTarget.value) setTitle(event.currentTarget.value); }}><option value="">Custom title</option>{alternatives.map((option) => <option key={option}>{option}</option>)}</select></label>

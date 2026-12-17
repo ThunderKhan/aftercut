@@ -41,3 +41,18 @@
   .pointer { animation: cue .3s ease-out both; }
 }
 @keyframes cue { from { opacity: 0; transform: translateX(-.3rem); } to { opacity: 1; transform: none; } }
+
+.reference { display: grid; gap: .5rem; position: relative; align-content: start; }
+.referenceButton {
+  min-height: 44px; justify-self: start; padding: .35rem .9rem; border-radius: 999px;
+  border: 1px solid var(--landing-border, #dbd9d3);
+  background: var(--landing-surface, #fff); color: inherit;
+}
+.referenceCursor { position: absolute; top: 1.55rem; left: 40%; pointer-events: none; color: var(--landing-ink, #0e0e0f); }
+@media (prefers-reduced-motion: no-preference) {
+  .referenceCursor { animation: attach-cue .7s ease-out both; }
+}
+@keyframes attach-cue {
+  from { transform: translate(.8rem, .6rem); }
+  to { transform: none; }
+}
