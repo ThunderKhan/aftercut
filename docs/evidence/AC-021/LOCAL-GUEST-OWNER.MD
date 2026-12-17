@@ -1,0 +1,10 @@
+# AC-021 preparation: active guest scope
+
+This follow-on hardens existing local IndexedDB reads and writes before the Evidence Lens reads private project inputs. It does not generate Deep context, transmit an input, add an API, change the Evidence Lens, or satisfy AC-021 acceptance.
+
+- In the same transaction as a project or kit access, read the existing `meta.owner` record. Read-only operations return empty or absent for an absent owner or a foreign project; mutations fail closed. A malformed owner record is reported as unreadable, not repaired or replaced.
+- Check the owner predicate before decoding or returning a foreign project; keep the matching revision, stored-kit owner and editorial checks. The helper is for the guest workspace's own app data boundary, not an authenticated server session, encryption, or protection against scripts already running inside the same origin.
+- Preserve v2/v3 data and opening/upgrade definitions. Owned projects, private sources, artwork, kits and approvals keep their keys. Project deletion retains the existing atomic cascade through the same stores after guest scope and revision match. No cleanup or reassignment of a foreign row is performed.
+- No provider, network endpoint, background cleanup or cloud storage is added. The eventual authorized Deep boundary must derive owner from its own verified session, bind capability and input revision, and separately enforce consent, source selection, bounded limits and retention.
+
+On Studio/context base `bdc3603ce63df7ec9a9bcac5219ef6a959d4485e`, static project TypeScript passed with this source overlay. Source comparison confirmed the migration, create and delete functions and existing private/editorial update callbacks were unchanged. Runtime verification is deferred by owner direction. At final review, verify owned v2/v3 reload/delete, a second guest's rows remaining absent and untouched during reads/writes/export, an absent or malformed meta owner, and unchanged files/kits after a rejected mutation. Do not mark AC-021 accepted without its official local and bounded live evidence.
