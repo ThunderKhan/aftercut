@@ -13,6 +13,7 @@
   --landing-action-fill: #b43c00;
   --landing-action-fill-hover: #be3e00;
   --landing-action-ink: #b43c00;
+  --landing-footer-start: color-mix(in srgb, var(--landing-action) 2%, transparent);
   --landing-focus: var(--landing-ink);
   --landing-font: "Inter Variable", Arial, sans-serif;
   --landing-section-space: clamp(5rem, 9vw, 7.5rem);
@@ -34,7 +35,9 @@
 .tempo-landing :is(button, select, input):disabled { cursor: default; }
 .tempo-landing :focus-visible { outline: 3px solid var(--landing-focus); outline-offset: 4px; }
 .tempo-landing :is(#content, .studies):focus-visible { outline-offset: -4px; }
-.tempo-landing :is(#guest-preview, #faq, #content) { scroll-margin-top: 6rem; }
+.tempo-landing :is(#guest-preview, #release-kit, #faq, #content, button, input, select, textarea, a) {
+  scroll-margin-top: 6rem;
+}
 .tempo-landing ::selection { color: var(--landing-ink); background: #f9dbcc; }
 .tempo-landing .wrap { width: min(90%, 72rem); margin-inline: auto; }
 .tempo-landing .skip {
@@ -62,21 +65,23 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.tempo-landing .btn:hover { background: var(--landing-action-fill-hover); }
 .tempo-landing .btn.light {
   color: var(--landing-action-ink);
   border-color: currentColor;
   background: transparent;
 }
-.tempo-landing .btn.light:hover { background: var(--landing-surface-warm); }
+@media (hover: hover) {
+  .tempo-landing .btn:where(:not(:disabled)):hover { background: var(--landing-action-fill-hover); }
+  .tempo-landing .btn.light:hover { background: var(--landing-surface-warm); }
+}
 .tempo-landing .btn:disabled { color: var(--landing-ink-tertiary); background: var(--landing-canvas); }
-@media (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .tempo-landing[data-paused=false] .btn:enabled:hover,
   .tempo-landing[data-paused=false] a.btn:hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 16px -8px #322f2f42;
   }
-  .tempo-landing[data-paused=false] .btn:active { transform: scale(.98); }
+  .tempo-landing[data-paused=false] .btn:not(:disabled):active { transform: scale(.98); }
 }
 .tempo-landing[data-paused=true] *, .tempo-landing[data-paused=true] *::before, .tempo-landing[data-paused=true] *::after {
   animation-play-state: paused !important;

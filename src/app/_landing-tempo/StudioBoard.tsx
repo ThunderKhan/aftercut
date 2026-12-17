@@ -2,30 +2,130 @@
 
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, Pause, Play, RotateCcw } from "./icons";
+import { ArrowRight, Check, ChevronDown, Clapperboard, Music, Pause, Play, Plus, RotateCcw, Still, X } from "./icons";
 import { useMotion, useVisible } from "./MotionProvider";
-import { advance, cues, example, initialBoard, stages, takeOver, titles, type Preview, type Stage } from "./studio/walkthrough";
+import { advance, cues, initialBoard, manualBoard, stages, takeOver, titles, type Board, type Preview, type Stage } from "./studio/walkthrough";
 import styles from "./studio/studio.module.css";
 
+function Reference({ copy, dragging, toggle }: { copy: Preview; dragging: boolean; toggle: () => void }) {
+  const reviewing = copy.stage === "Review";
+  const art = (
+    <Image src="/landing/proof/blue-hour.webp" alt="A woman on the pier watches the last ferry leave at dusk"
+      width={960} height={540} unoptimized draggable={false} />
+  );
+
+  if (copy.stage !== "Brief") return (
+    <figure className={styles.monitor}>
+      {copy.reference && <div className={styles.screen}>{art}</div>}
+      <figcaption>
+        <p className={styles.caption}>{reviewing ? copy.format + " brief" : "Selected title"}</p>
+        {reviewing
+          ? <blockquote dir="auto">{copy.topic || "No topic entered"}</blockquote>
+          : <p className={styles.liveTitle} dir="auto">{copy.title || "Untitled"}</p>}
+      </figcaption>
+    </figure>
+  );
+
+  return (
+    <button type="button" className={styles.drop} data-added={copy.reference} data-dragging={dragging}
+      aria-label={copy.reference ? "Remove sample reference" : "Add sample reference"}
+      onClick={toggle}>
+      <span className={styles.tray}>
+        <span className={styles.print}>{art}</span>
+        <span className={styles.pickup} data-spot="pickup" />
+        <span className={styles.landing} data-spot="drop" />
+      </span>
+      <span className={styles.file}>
+        <span className={styles.fileName}><Still size={16} />blue-hour.webp</span>
+        <span>960 × 540</span>
+      </span>
+      <span className={styles.strip}>
+        <span>Reference still{!copy.reference && <span className={styles.optional}> (optional)</span>}</span>
+        <span className={styles.artAction}>
+          {copy.reference ? <><X size={16} />Remove</> : <><Plus size={16} />Add sample</>}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function Brief({ copy, change, next }: {
+  copy: Preview;
+  change: (patch: Partial<Preview>) => void;
+  next: () => void;
+}) {
+  return <>
+    <h4>Write a brief</h4>
+    <label className={styles.topic}>
+      <span className={styles.labelRow}>Release topic
+        <span aria-hidden="true" className={styles.count}>{copy.topic.length} / 240</span>
+      </span>
+      <textarea data-spot="topic" autoComplete="off" maxLength={240} rows={4} value={copy.topic}
+        placeholder="What’s your song or film about?" onChange={e => change({ topic: e.target.value })} />
+    </label>
+    <div className={styles.options}>
+      <fieldset>
+        <legend>Release type</legend>
+        <div className={styles.formats}>
+          {["Short film", "Song"].map(format => (
+            <label key={format}>
+              <input className="sr-only" type="radio" name="preview-format" value={format}
+                checked={format === copy.format} onChange={() => change({ format })} />
+              {format === "Short film" ? <Clapperboard size={16} /> : <Music size={16} />}
+              {format}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label>Preview model
+        <span className={styles.picker}>
+          <select value={copy.model} onChange={e => change({ model: e.target.value })}>
+            {["GPT-OSS", "Gemini", "Claude", "GPT-6.3 Astra"].map(name => <option key={name}>{name}</option>)}
+          </select>
+          <ChevronDown size={16} />
+        </span>
+      </label>
+    </div>
+    <div className={styles.actions}>
+      <p className={styles.hint}>Try a prepared example. Your text is never saved or sent to AI.</p>
+      <button type="button" data-spot="next" className="btn" onClick={next}>See sample titles<ArrowRight size={16} /></button>
+    </div>
+  </>;
+}
+
 export function StudioBoard() {
-  const [board, setBoard] = useState(initialBoard);
+  const [board, setBoard] = useState<Board | null>(null);
+  const [held, setHeld] = useState(false);
   const root = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const pointer = useRef<HTMLSpanElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusStep = useRef(false);
-  const { paused, reduced } = useMotion();
-  const visible = useVisible(root, 0.2);
-  const { copy, cue, dirty } = board;
+  const { paused } = useMotion();
+  const visible = useVisible(root, 0.42);
+  // Motion preferences choose the initial state only. Once started, an
+  // interrupted walkthrough keeps its exact fields until an explicit reset.
+  const start = paused ? manualBoard : initialBoard;
+  const { copy, cue } = board ?? start;
   const { stage, title } = copy;
-  const playing = cue !== null;
-  const active = playing && visible && !paused;
+  const step = stages.indexOf(stage) + 1;
+  const automatic = cue !== null && !paused;
+  const active = automatic && visible && !held;
   const action = cue === null ? null : cues[cue];
   const spot = action?.spot;
+  const typing = Boolean(action?.patch?.topic || (spot === "title" && action?.patch?.title));
 
   useEffect(() => {
     if (!active || !action) return;
-    const timer = setTimeout(() => setBoard(current => current.cue === cue ? advance(current) : current), action.delay);
+    // Recheck the cue inside the updater. Focus or an edit can cancel a
+    // scheduled tick even after it has entered the browser's task queue.
+    const timer = setTimeout(() => {
+      if (document.hidden) return;
+      setBoard(current => {
+        const snapshot = current ?? initialBoard;
+        return snapshot.cue === cue ? advance(snapshot) : snapshot;
+      });
+    }, action.delay);
     return () => clearTimeout(timer);
   }, [active, action, cue]);
 
@@ -38,14 +138,15 @@ export function StudioBoard() {
   useLayoutEffect(() => {
     const area = workspace.current;
     const cursor = pointer.current;
-    const target = area?.querySelector<HTMLElement>('[data-spot="' + spot + '"]');
-    if (!active || !area || !target || !cursor) return;
+    if (!active || !area || !spot || !cursor) return;
+    const target = area.querySelector<HTMLElement>('[data-spot="' + spot + '"]');
+    if (!target) return;
     function position() {
       if (!area || !target || !cursor) return;
       const box = area.getBoundingClientRect();
       const item = target.getBoundingClientRect();
-      const x = item.left - box.left + item.width * (spot === "topic" ? .22 : .55);
-      const y = item.top - box.top + item.height * .52;
+      const x = item.left - box.left + (spot === "topic" || spot === "choice" ? 24 : item.width * .55);
+      const y = item.top - box.top + (spot === "topic" ? 28 : item.height * .54);
       cursor.style.transform = "translate3d(" + x + "px," + y + "px,0)";
     }
     position();
@@ -57,11 +158,11 @@ export function StudioBoard() {
   }, [active, spot, stage]);
 
   function stop() {
-    setBoard(current => takeOver(current));
+    setBoard(current => takeOver(current ?? start));
   }
 
   function change(patch: Partial<Preview>) {
-    setBoard(current => takeOver(current, patch));
+    setBoard(current => takeOver(current ?? start, patch));
   }
 
   function go(stage: Stage) {
@@ -70,93 +171,48 @@ export function StudioBoard() {
   }
 
   function reset() {
-    focusStep.current = true;
-    setBoard(initialBoard);
-    if (stage === "Brief") {
-      focusStep.current = false;
-      heading.current?.focus();
-    }
+    setHeld(false);
+    setBoard(null);
+    focusStep.current = stage !== "Brief";
+    if (!focusStep.current) heading.current?.focus();
   }
-
-  function play() {
-    if (playing) return stop();
-    setBoard({ copy: { ...example, topic: "" }, dirty: false, cue: 0 });
-  }
-
-  const art = (
-    <Image src="/landing/proof/blue-hour.webp" alt="A woman on the pier watches the last ferry leave at dusk"
-      width={960} height={540} unoptimized draggable={false} />
-  );
 
   return (
     <section ref={root} aria-label="Guest Studio preview" className={styles.studio}>
       <header className={styles.header}>
         <p className={styles.identity}>
           <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={24} height={24} />Studio preview
+          <span className={styles.project}>Blue Hour</span>
         </p>
-        <h3 ref={heading} tabIndex={-1} className={styles.current} aria-current="step" aria-live="polite">
-          Step {stages.indexOf(stage) + 1} of {stages.length} · {stage}
+        <h3 ref={heading} tabIndex={-1} className={styles.current} aria-current="step" aria-live="polite" aria-atomic="true">
+          <span className={styles.progress} aria-hidden="true">
+            {stages.map((name, index) => <span key={name} data-filled={index < step} />)}
+          </span>
+          Step {step} of {stages.length} · {stage}
         </h3>
         <div className={styles.controls}>
-          {(!reduced || playing) && !dirty && (
-            <button type="button" onClick={play} disabled={paused && !playing}>
-              {playing ? <Pause size={15} /> : <Play size={15} />}
-              {playing ? "Stop walkthrough" : "Play walkthrough"}
+          {automatic && (
+            <button type="button" onClick={() => setHeld(value => !value)}
+              aria-label={held ? "Resume walkthrough" : "Pause walkthrough"} title={held ? "Resume walkthrough" : "Pause walkthrough"}>
+              {held ? <Play size={16} /> : <Pause size={16} />}
             </button>
           )}
-          <button type="button" onClick={reset}><RotateCcw size={15} />Reset</button>
+          <button type="button" onClick={reset}><RotateCcw size={16} />Reset</button>
         </div>
       </header>
-      <div ref={workspace} className={styles.workspace}
-        onFocusCapture={stop} onPointerDownCapture={stop} onKeyDownCapture={stop}>
+      <div ref={workspace} className={styles.workspace} data-stage={stage}
+        onFocusCapture={stop} onKeyDownCapture={stop} onClickCapture={stop}
+        onPointerDownCapture={event => {
+          // A touch may be a scroll through the preview. A tap still takes
+          // over on focus or click, before any control updates its value.
+          if (event.pointerType !== "touch") stop();
+        }}>
         <div className={styles.reference}>
-          {stage === "Brief" ? (
-            <button type="button" className={styles.drop} aria-pressed={copy.reference}
-              aria-label={copy.reference ? "Remove sample reference" : "Add sample reference"}
-              data-added={copy.reference} data-dragging={active && spot === "drop" && !copy.reference}
-              onClick={() => change({ reference: !copy.reference })}>
-              <span className={styles.tray}>
-                <span className={styles.print} aria-hidden={!copy.reference}>{art}</span>
-                <span className={styles.pickup} data-spot="pickup" />
-                <span className={styles.landing} data-spot="drop" />
-              </span>
-              <span className={styles.artAction}>
-                {copy.reference ? "Remove sample reference" : "Add sample reference"}
-              </span>
-            </button>
-          ) : copy.reference ? (
-            <figure className={styles.attached}>{art}<figcaption>Blue Hour · Reference still</figcaption></figure>
-          ) : null}
-          {stage === "Brief" ? <p>Optional still from the sample film, Blue Hour</p> : (
-            <div className={styles.context}>
-              <p>{copy.format} brief</p>
-              <blockquote>{copy.topic || "No topic entered"}</blockquote>
-            </div>
-          )}
+          <Reference copy={copy} dragging={spot === "drop" && !copy.reference}
+            toggle={() => change({ reference: !copy.reference })} />
         </div>
-        <div className={styles.editor}>
-          {stage === "Brief" && <>
-            <label>Release topic
-              <textarea data-spot="topic" autoComplete="off" maxLength={240} rows={3} value={copy.topic}
-                placeholder="What’s your song or film about?" onChange={e => change({ topic: e.target.value })} />
-            </label>
-            <div className={styles.options}>
-              <label>Release type
-                <select value={copy.format} onChange={e => change({ format: e.target.value })}>
-                  <option>Short film</option><option>Song</option>
-                </select>
-              </label>
-              <label>Preview model
-                <select value={copy.model} onChange={e => change({ model: e.target.value })}>
-                  {["GPT-OSS", "Gemini", "Claude", "GPT-6.3 Astra"].map(name => <option key={name}>{name}</option>)}
-                </select>
-              </label>
-            </div>
-            <p className={styles.hint}>Try the prepared Blue Hour titles. This preview doesn’t call AI or save your edits.</p>
-            <div className={styles.actions}>
-              <button type="button" data-spot="next" className="btn" onClick={() => go("Titles")}>See sample titles</button>
-            </div>
-          </>}
+        <div className={styles.editor} data-spotlight={active ? spot : undefined}>
+          {stage === "Brief" && <Brief copy={copy} change={change} next={() => go("Titles")} />}
           {stage === "Titles" && <>
             <fieldset className={styles.choices}>
               <legend>Choose a title for Blue Hour</legend>
@@ -171,11 +227,14 @@ export function StudioBoard() {
             {!titles.some(option => option === title) && <p className={styles.hint}>Your edited title stays selected until you choose another.</p>}
             <div className={styles.actions}>
               <button type="button" onClick={() => go("Brief")}>Back to brief</button>
-              <button type="button" data-spot="next" className="btn" onClick={() => go("Edit")}>Edit copy</button>
+              <button type="button" data-spot="next" className="btn" onClick={() => go("Edit")}>Edit copy<ArrowRight size={16} /></button>
             </div>
           </>}
           {stage === "Edit" && <>
-            <label>Release title
+            <label>
+              <span className={styles.labelRow}>Release title
+                <span aria-hidden="true" className={styles.count}>{title.length} / 100</span>
+              </span>
               <input data-spot="title" autoComplete="off" maxLength={100} value={title} onChange={e => change({ title: e.target.value })} />
             </label>
             <label>Release description
@@ -192,27 +251,28 @@ export function StudioBoard() {
             <div className={styles.actions}>
               <button type="button" onClick={() => go("Titles")}>Back to titles</button>
               <button type="button" data-spot="next" className="btn" onClick={() => go("Review")}
-                disabled={!title.trim() || !copy.description.trim()}>Review copy</button>
+                disabled={!title.trim() || !copy.description.trim()}>Review copy<ArrowRight size={16} /></button>
             </div>
-            {(!title.trim() || !copy.description.trim()) && <p role="status">Add a title and description to review your copy.</p>}
+            <p role="status" className={styles.warning}>{(!title.trim() || !copy.description.trim()) && "Add a title and description to review your copy."}</p>
           </>}
           {stage === "Review" && <>
             <div className={styles.review}>
               <p className={styles.ready}><Check size={18} />Ready for review</p>
-              <h4>{title}</h4>
-              <p>{copy.description}</p>
-              {copy.hashtag && <p>{copy.hashtag}</p>}
-              {copy.tags && <p className={styles.hint}>YouTube tags · {copy.tags}</p>}
+              <h4 dir="auto">{title}</h4>
+              <p dir="auto">{copy.description}</p>
+              {copy.hashtag && <p dir="auto">{copy.hashtag}</p>}
+              {copy.tags && <p className={styles.hint}>YouTube tags · <bdi>{copy.tags}</bdi></p>}
             </div>
             <p className={styles.hint}>In Studio, approve this version before you copy or download it. Your preview stays here.</p>
             <div className={styles.actions}>
               <button type="button" onClick={() => go("Edit")}>Return to editing</button>
-              <a className="btn light" href="#release-kit">See what’s in the export</a>
+              <a className="btn" href="#release-kit">See what’s in the export</a>
             </div>
           </>}
         </div>
-        {active && <span ref={pointer} className={styles.cursor} data-click={action?.click} aria-hidden="true">
-          <svg width="28" height="32" viewBox="0 0 28 32">
+        {active && spot && <span ref={pointer} className={styles.cursor} data-click={action?.click}
+          data-typing={typing} aria-hidden="true">
+          <svg width="26" height="30" viewBox="0 0 28 32">
             <path d="M2 2v25l6.8-6 4.4 9.3 5.5-2.7-4.4-9.2H24Z" fill="currentColor" stroke="white" strokeWidth="2" strokeLinejoin="round" />
           </svg>
         </span>}

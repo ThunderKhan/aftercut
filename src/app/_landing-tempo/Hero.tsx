@@ -48,7 +48,7 @@ export function Hero() {
           onPointerCancel={() => { touchFocus.current = false; }}
           onClick={() => {
             touchFocus.current = false;
-            setPlatformHint(mode => mode === "closed" ? "pinned" : "closed");
+            setPlatformHint(mode => mode === "pinned" ? "closed" : "pinned");
           }}>
           YouTube
         </button>{" "}title ideas, a description and a hashtag.

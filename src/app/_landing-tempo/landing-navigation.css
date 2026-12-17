@@ -76,6 +76,13 @@
 .tempo-landing .landing-footer {
   padding-top: var(--landing-section-space);
   text-align: center;
+  /* Continue the FAQ's last color stop. Only the type below gets moving light. */
+  background: linear-gradient(
+    var(--landing-footer-start),
+    color-mix(in srgb, var(--landing-action) 4%, transparent) 40%,
+    color-mix(in srgb, var(--landing-action) 9%, transparent) 70%,
+    color-mix(in srgb, var(--landing-action) 17%, transparent)
+  );
 }
 .tempo-landing .landing-footer-content h2 {
   font-size: clamp(2.5rem, 5.5vw, 4.5rem);
@@ -103,7 +110,7 @@
   position: relative;
   display: block;
   overflow: clip;
-  margin-top: clamp(40px, 6vw, 96px);
+  margin-top: clamp(32px, 4vw, 64px);
   height: 15.4vw;
 }
 .tempo-landing .landing-footer-display {
@@ -124,8 +131,8 @@
   display: block;
   pointer-events: none;
   color: var(--landing-ink);
-  opacity: .12;
-  mask-image: linear-gradient(#000 23%, transparent 84%);
+  opacity: .15;
+  mask-image: linear-gradient(#000 24%, transparent 85%);
 }
 @media (hover: hover) and (pointer: fine) {
   .tempo-landing .landing-footer-letter:hover > span {
@@ -142,5 +149,6 @@
   .tempo-landing .landing-footer-letter:hover > span { transform: none; }
 }
 @media (forced-colors: active) {
+  .tempo-landing :is(.landing-faq, .landing-footer) { background: Canvas; }
   .tempo-landing .landing-footer-display-frame { display: none; }
 }

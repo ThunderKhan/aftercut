@@ -1,8 +1,5 @@
 .tempo-landing .landing-kit {
   margin-top: var(--landing-section-space);
-  padding-block: clamp(4rem, 7vw, 6rem);
-  background: var(--landing-surface-warm);
-  scroll-margin-top: 5rem;
 }
 .tempo-landing .kit-layout {
   display: grid;
@@ -19,6 +16,7 @@
 }
 .tempo-landing .landing-kit p {
   max-width: 44ch;
+  text-wrap: pretty;
   color: var(--landing-ink-secondary);
   font-size: 1.0625rem;
   line-height: 1.55;
@@ -36,12 +34,14 @@
 .tempo-landing .kit-sheet {
   min-width: 0;
   padding: clamp(24px, 4vw, 48px);
-  background: white;
+  background: var(--landing-surface);
   box-shadow: 0 2px 6px rgb(50 35 25 / 5%), 0 20px 48px -24px rgb(50 35 25 / 22%);
-  border-radius: 8px;
+  border-radius: 16px;
   overflow-wrap: anywhere;
 }
-.tempo-landing .kit-sheet figcaption { font-size: 1.25rem; font-weight: 500; letter-spacing: -.02em; }
+.tempo-landing .kit-sheet figcaption { font-size: 1.5rem; font-weight: 500; letter-spacing: -.03em; }
+.tempo-landing .kit-sheet dd { line-height: 1.55; text-wrap: pretty; }
+.tempo-landing .kit-sheet dl > div:first-child dd { font-weight: 550; }
 .tempo-landing .kit-sheet dl > div {
   display: grid;
   gap: 6px 16px;

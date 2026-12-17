@@ -67,7 +67,6 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(carousel.locator("video[controls], .paging, .player-bar")).toHaveCount(0);
     if (reduced) {
       await expect(carousel.locator("video")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Play walkthrough" })).toHaveCount(0);
     } else {
       const movie = carousel.locator("video");
       await expect(movie).toHaveAttribute("src", /\/landing-tempo\/media\/(velocity|form|wave|pulse|peak)\.mp4$/);
@@ -85,10 +84,26 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
 
     const sample = main.locator("#guest-preview");
     await expect(sample).toHaveCount(1);
+    await expect(sample.getByRole("button", { name: "Play walkthrough" })).toHaveCount(0);
     await walkthrough.press("Enter");
     await expect(sample.getByRole("heading", { name: "Step 1 of 4 · Brief" })).toBeVisible();
     const topic = sample.getByRole("textbox", { name: "Release topic", exact: true });
+    const pause = sample.getByRole("button", { name: "Pause walkthrough" });
+    const remove = sample.getByRole("button", { name: "Remove sample reference", exact: true });
+    if (reduced) {
+      await expect(pause).toHaveCount(0);
+      await expect(topic).toHaveValue(/Blue Hour/);
+    } else {
+      // Merely arriving starts the sample. No click in the workspace is needed.
+      await expect(remove).toBeVisible();
+      await expect(topic).toHaveValue(/^Blue/);
+      await pause.click();
+      await expect(sample.getByRole("button", { name: "Resume walkthrough" })).toBeVisible();
+      await remove.press("Enter");
+    }
     await topic.fill("A different song");
+    await expect(sample.getByRole("button", { name: /walkthrough/i })).toHaveCount(0);
+    await sample.getByRole("radio", { name: "Song", exact: true }).press("Space");
     await sample.getByLabel("Preview model").selectOption("Claude");
     await sample.getByRole("button", { name: "Add sample reference", exact: true }).press("Enter");
     await expect(sample.locator('button[data-added="true"] img')).toHaveAttribute("src", "/landing/proof/blue-hour.webp");
@@ -102,10 +117,12 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(title).toBeVisible();
     await expect(title).toHaveValue("The Last Ferry Home — Blue Hour");
     await title.fill("Blue Hour: a revised title");
+    await expect(sample.getByRole("figure")).toContainText("Blue Hour: a revised title");
     await sample.getByLabel("Release description").fill("A different ending.");
     await sample.getByLabel("Hashtag").fill("#DifferentEnding");
     await sample.getByLabel("YouTube tags").fill("ferry, port");
     await sample.getByRole("button", { name: "Review copy", exact: true }).press("Enter");
+    await expect(sample.getByRole("figure")).toContainText("A different song");
     await expect(sample.getByText("Blue Hour: a revised title", { exact: true })).toBeVisible();
     await expect(sample.getByText("A different ending.", { exact: true })).toBeVisible();
     await expect(sample.getByText("#DifferentEnding", { exact: true })).toBeVisible();
@@ -113,7 +130,9 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await sample.getByRole("button", { name: "Return to editing" }).click();
     await expect(title).toHaveValue("Blue Hour: a revised title");
     await sample.getByRole("button", { name: "Reset", exact: true }).click();
-    await expect(topic).toHaveValue(/Blue Hour/);
+    await expect(sample.getByRole("heading", { name: "Step 1 of 4 · Brief" })).toBeVisible();
+    if (reduced) await expect(topic).toHaveValue(/Blue Hour/);
+    else await expect(pause).toBeVisible();
     await expect(main.locator("#storyboard, #release-studies")).toHaveCount(0);
     await expect(main.getByRole("heading", { name: "What’s in your export?", level: 2 })).toBeVisible();
     const faq = main.locator("#faq");
@@ -123,7 +142,13 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await question.press("Enter");
     await expect(faq.locator("details").first()).toHaveAttribute("open", "");
     await expect(question).toBeFocused();
-    await question.press("Enter");
+    const second = faq.locator("summary").nth(1);
+    await second.press("Space");
+    await expect(faq.locator("details[open]")).toHaveCount(1);
+    await expect(faq.locator("details").nth(1)).toHaveAttribute("open", "");
+    await expect(faq.locator("details").first()).not.toHaveAttribute("open", "");
+    await expect(second).toBeFocused();
+    await second.press("Enter");
     await expect(faq.locator("details[open]")).toHaveCount(0);
 
     const footer = page.getByRole("contentinfo");
