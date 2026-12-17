@@ -35,4 +35,6 @@ Evidence plan: Revision transition table and two-tab conflict reproduction. Link
 - Review and acceptance: Pending. This does not accept AC-025 or release dependent tickets.
 - Handoff: Save edits, change private inputs or rename, then reload. Inspect last saved copy and ensure no approval/export controls for it. Cancel a replacement, then try a changed row/revision from a second tab. Confirm only an exact match stores the new unapproved kit and no private records or prior approval are copied.
 
+Guest-only follow-up: [exact-revision lock and replacement preparation](../docs/evidence/AC-025/GUEST-LOCKS.MD). This records source and static evidence, not ticket acceptance.
+
 [Ticket rules](TICKET-RULES.md)

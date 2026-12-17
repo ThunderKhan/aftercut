@@ -20,7 +20,7 @@
   font-size: 1rem;
   line-height: 1.45;
 }
-.guest-context-field .guest-context-error { color: #862218; }
+.guest-context-field .guest-context-error { color: var(--studio-error); }
 @media (min-width: 48rem) {
   .guest-context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guest-context-full { grid-column: 1 / -1; }

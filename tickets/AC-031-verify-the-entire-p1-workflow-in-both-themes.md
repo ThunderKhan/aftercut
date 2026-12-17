@@ -27,12 +27,14 @@ Evidence plan: Viewport matrix, accessibility report and interaction traces. Lin
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
+The independently usable workspace preference is staged in [appearance source evidence](../docs/evidence/AC-031/STUDIO-APPEARANCE.MD). The end-to-end P1 acceptance remains open.
+
+- Owner and branch: `ac/AC-031-studio-appearance` (isolated)
+- Base and tested revisions: `13f78243e2bbb40f9aa8c4541cbf60131922f706`; no tested revision
+- PR and artifacts: No PR; source and evidence only
 - Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
+- Limitations and outstanding blockers: AC-028/029/030 integrated acceptance and desktop/phone accessibility, theme, reload and reduced-motion checks remain pending.
 - Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Handoff: Verify merged source with the full P1 workflow in both themes before releasing dependents.
 
 [Ticket rules](TICKET-RULES.md)

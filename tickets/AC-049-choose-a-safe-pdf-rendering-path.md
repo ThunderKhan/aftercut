@@ -35,4 +35,9 @@ Evidence plan: Reproducible PDF fixture, visual inspection and resource measurem
 - Review and acceptance: Pending
 - Handoff: Verify the merged behavior before releasing dependents.
 
+### Source comparison
+
+- [Renderer and font comparison](../docs/evidence/AC-049/PDF-RENDER-BOUNDARIES.md) records official sources, a candidate for later evaluation, and why browser print is not a file artifact.
+- NOT RUN — no PDF rendered, font embedded, text extracted or browser/resource limit measured. The renderer gate remains open.
+
 [Ticket rules](TICKET-RULES.md)

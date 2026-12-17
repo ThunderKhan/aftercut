@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { useStudioScheme } from "@/browser/studio-appearance";
 import { InferenceProviderMark } from "@/components/inference-identity/ProviderModelPicker";
 import { credentialProvider } from "@/services/credentials/contract";
 import { providerCatalog, type ProviderId } from "@/services/generation/provider-catalog";
@@ -23,6 +24,7 @@ const actionMessages: Record<MutationResult, Feedback> = {
 };
 
 export function ProviderSettings() {
+  const scheme = useStudioScheme();
   const [vault, setVault] = useState<VaultStatus>({ kind: "loading" });
   const [readAttempt, setReadAttempt] = useState(0);
   const [selectedId, setSelectedId] = useState<ProviderId | undefined>(providerCatalog[0]?.id);
@@ -171,7 +173,7 @@ export function ProviderSettings() {
                   disabled={busy}
                   onClick={() => selectProvider(provider.id)}
                 >
-                  <InferenceProviderMark hostId={provider.id} label={provider.displayName} theme="light" />
+                  <InferenceProviderMark hostId={provider.id} label={provider.displayName} theme={scheme} />
                   <span>{provider.displayName}</span>
                   {saved && <small>{saved.status === "disabled" ? "Key disabled" : "Key saved"}</small>}
                 </button>

@@ -3,7 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
-  getGuestEditorial, GuestProjectError, guestStorageMessage, saveGuestEditorial, type GuestEditorialScope,
+  getGuestEditorial, getGuestEditorEdition, GuestProjectError, guestStorageMessage, saveGuestEditorial,
+  setGuestSectionLock, type GuestEditorialScope, type GuestEditorEdition,
 } from "@/browser/guest-project-store";
 import {
   approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits,
@@ -11,17 +12,19 @@ import {
   type EditorialDraft, type EditorialFields, type GeneratedKit,
 } from "@/services/editorial-kit";
 
-import { downloadApprovedRelease, downloadLabels, ReleaseDownloads } from "@/browser/release-downloads";
+import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleaseLens } from "@/browser/release-lens";
 import { ReleasePassport } from "@/browser/release-passport";
 import type { GuestProject } from "@/services/guest-project";
+import { releaseSectionLabels, type ReleaseSection } from "@/services/generation/section-change";
 import type { LengthMeasurement, ReadinessField, ReadinessFinding } from "@/services/release-readiness";
 import type { ReleaseDownloadFormat } from "@/services/release-export";
 import { publicCopyFieldNames as names, publicCopyText, type PublicCopyField as CopyField } from "@/services/public-release-copy";
 
 import styles from "./editorial-kit.module.css";
 
-type PendingReconciliation = ReturnType<typeof reconcileEditorialFields> & { latest: EditorialDraft };
+type PendingReconciliation = ReturnType<typeof reconcileEditorialFields> & { latest: GuestEditorEdition };
+const lockSections = Object.keys(releaseSectionLabels) as ReleaseSection[];
 
 const severityLabels = {
   blocking: "Fix before approval", advisory: "Worth reviewing", unknown: "Not verified",
@@ -74,6 +77,7 @@ export function GuestEditorialKit({ project, kit }: {
   }), [id, ownerId, revision]);
   const [draft, setDraft] = useState<EditorialDraft | null>(null);
   const [savedDraft, setSavedDraft] = useState<EditorialDraft | null>(null);
+  const [locks, setLocks] = useState<readonly ReleaseSection[]>([]);
   const [reconciliation, setReconciliation] = useState<PendingReconciliation | null>(null);
   const [busy, setBusy] = useState(false);
   const [hadApproval, setHadApproval] = useState(false);
@@ -88,12 +92,13 @@ export function GuestEditorialKit({ project, kit }: {
 
   useEffect(() => {
     let active = true;
-    getGuestEditorial(scope, kit.id).then(
-      value => {
+    getGuestEditorEdition(scope, kit.id).then(
+      ({ draft, locks }) => {
         if (!active) return;
-        setDraft(value);
-        setSavedDraft(value);
-        setHadApproval(approvedPublicKit(value, value.revision) !== null);
+        setDraft(draft);
+        setSavedDraft(draft);
+        setLocks(locks);
+        setHadApproval(approvedPublicKit(draft, draft.revision) !== null);
         setSupersededRevision(null);
       },
       error => { if (active) setProblem(guestStorageMessage(error)); },
@@ -161,9 +166,10 @@ export function GuestEditorialKit({ project, kit }: {
     return false;
   }
 
-  function adoptLatest(latest: EditorialDraft, edits?: EditorialFields) {
+  function adoptLatest({ draft: latest, locks }: GuestEditorEdition, edits?: EditorialFields) {
     setDraft(edits ? { ...latest, ...edits, revision: crypto.randomUUID(), approvedRevision: null } : latest);
     setSavedDraft(latest);
+    setLocks(locks);
     setSupersededRevision(null);
     setReconciliation(null);
     setHadApproval(previous => previous || approvedPublicKit(latest, latest.revision) !== null);
@@ -181,17 +187,41 @@ export function GuestEditorialKit({ project, kit }: {
     setNotice("");
     try {
       // The existing store checks this exact guest, project input revision and kit ID.
-      const latest = await getGuestEditorial(scope, kit.id);
+      const latest = await getGuestEditorEdition(scope, kit.id);
       if (!dirty) {
         adoptLatest(latest);
         return;
       }
-      const next = reconcileEditorialFields(base, current, latest);
+      const next = reconcileEditorialFields(base, current, latest.draft);
       if (next.conflicts.length > 0) setReconciliation({ ...next, latest });
       else adoptLatest(latest, next.fields);
     } catch (error) {
       setProblem(error instanceof GuestProjectError && (error.issue === "stale" || error.issue === "missing")
         ? "This release kit is no longer current. Any unsaved edits are still here and can’t be merged into a different kit."
+        : guestStorageMessage(error));
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function toggleSectionLock(section: ReleaseSection, locked: boolean) {
+    if (working.current || dirty || stale || locks.includes(section) === locked) return;
+    working.current = true;
+    setBusy(true);
+    setProblem("");
+    setNotice("");
+    setManual(null);
+    try {
+      const next = await setGuestSectionLock(scope, kit.id, savedRevision, section, locked);
+      setDraft(next.draft);
+      setSavedDraft(next.draft);
+      setLocks(next.locks);
+      setNotice((locked ? "Locked: " : "Unlocked: ") + releaseSectionLabels[section] +
+        (isApproved ? ". Approve this revision again before copying or downloading." : "."));
+    } catch (error) {
+      setProblem(markSavedRevisionChanged(error)
+        ? "The saved revision changed. Review it before changing locks."
         : guestStorageMessage(error));
     } finally {
       working.current = false;
@@ -277,12 +307,13 @@ export function GuestEditorialKit({ project, kit }: {
     try {
       const persisted = await getGuestEditorial(scope, kit.id);
       try {
-        if (!downloadApprovedRelease(persisted, current.revision, format)) {
+        const receipt = downloadApprovedRelease(persisted, current.revision, format);
+        if (!receipt) {
           setSupersededRevision(savedRevision);
           setProblem("The saved revision changed. Review it before downloading.");
           return;
         }
-        setNotice(downloadLabels[format] + " download requested.");
+        setNotice(describeReleaseDownload(receipt, "saved-browser"));
       } catch {
         setProblem("This browser could not start the download. You can still copy the approved kit.");
       }
@@ -351,7 +382,7 @@ export function GuestEditorialKit({ project, kit }: {
               <span>
                 <strong>{title.strategy}</strong>
                 <span>{current.titles[title.strategy] || "Untitled"}</span>
-                <small>{title.rationale}</small>
+                <small>{current.titles[title.strategy] === title.text ? title.rationale : "Edited title"}</small>
               </span>
             </label>
           ))}
@@ -392,6 +423,25 @@ export function GuestEditorialKit({ project, kit }: {
           {fieldFindings("tags")}
         </div>
       </div>
+
+      <fieldset className={styles.locks} aria-describedby={prefix + "-lock-help"}>
+        <legend>Keep when replacing this sample</legend>
+        <p id={prefix + "-lock-help"}>
+          Keep the last saved copy of each checked field when you build a new guest sample after changing inputs.
+          You can still edit these fields here. Changing a lock clears approval.
+          {dirty && " Save edits before changing locks."}
+          {stale && " Review the saved revision before changing locks."}
+        </p>
+        <div>
+          {lockSections.map(section => (
+            <label key={section}>
+              <input type="checkbox" checked={locks.includes(section)} aria-disabled={busy || dirty || stale}
+                onChange={event => void toggleSectionLock(section, event.currentTarget.checked)} />
+              {releaseSectionLabels[section]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <ReleaseLens
         key={[ownerId, id, revision, kit.id, project.artwork?.id, stale].join(":")}

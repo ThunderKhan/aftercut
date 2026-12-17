@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 
-import { downloadApprovedRelease, downloadLabels, ReleaseDownloads } from "@/browser/release-downloads";
+import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleasePassport } from "@/browser/release-passport";
 import {
   approvedPublicKit, editorialProjection, editorialStorageLimits, initialEditorialDraft,
@@ -190,7 +190,10 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
             <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
               clearActionFeedback();
               try {
-                setStatus(downloadApprovedRelease(draft, draft.revision, format) ? downloadLabels[format] + " download requested" : "Approve the current revision before downloading");
+                const receipt = downloadApprovedRelease(draft, draft.revision, format);
+                setStatus(receipt
+                  ? describeReleaseDownload(receipt, "current-tab")
+                  : "Approve the current revision before downloading");
               } catch {
                 setStatus("This browser could not start the download. You can still copy the approved kit.");
               }

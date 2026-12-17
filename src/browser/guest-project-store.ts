@@ -3,6 +3,7 @@ import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRet
 import { editorialDraft, editorialProjection, initialEditorialDraft, type EditorialDraft, type EditorialFields } from "@/services/editorial-kit";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
+import { changeSectionLock, type ReleaseSection } from "@/services/generation/section-change";
 import { privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
 import {
@@ -385,6 +386,7 @@ export type PreviousGuestKit = Readonly<{
   description: string;
   hashtags: string;
   tags: string;
+  locks: readonly ReleaseSection[];
 }>;
 
 type GuestSampleWorkspace = Readonly<{ kit: QuickKit | null; previous: PreviousGuestKit | null }>;
@@ -398,11 +400,26 @@ function storedSample(row: unknown, scope: GuestEditorialScope) {
   const revision = guestProjectId.safeParse(row.inputRevision);
   if (!revision.success) throw new GuestProjectError("unreadable");
   const kit = readQuickFixture(row.result, { id: scope.id, inputRevision: revision.data });
-  if (!kit) throw new GuestProjectError("unreadable");
+  if (!kit || new Set(kit.kit.locks).size !== kit.kit.locks.length) throw new GuestProjectError("unreadable");
   const rawEdits = "editorial" in row ? row.editorial : undefined;
   const editorial = rawEdits === undefined ? initialEditorialDraft(kit.kit) : editorialDraft.safeParse(rawEdits).data;
   if (!editorial) throw new GuestProjectError("unreadable");
   return { kit, editorial };
+}
+
+// Guest-only preservation of saved public copy. Leave the new template's
+// generated fields and provenance untouched; the editable overlay starts
+// unapproved. Selected strategy and the five title options travel together.
+function carryLockedSampleFields(kit: QuickKit["kit"], previous: EditorialDraft): EditorialDraft {
+  const next = initialEditorialDraft(kit);
+  const locks = new Set(kit.locks);
+  return editorialDraft.parse({
+    ...next,
+    ...(locks.has("titles") ? { titles: previous.titles, selectedTitle: previous.selectedTitle } : {}),
+    ...(locks.has("descriptionDoc") ? { description: previous.description } : {}),
+    ...(locks.has("hashtags") ? { hashtags: previous.hashtags } : {}),
+    ...(locks.has("tags") ? { tags: previous.tags } : {}),
+  });
 }
 
 function previousStamp(stored: NonNullable<ReturnType<typeof storedSample>>): PreviousGuestKit["stamp"] {
@@ -428,7 +445,9 @@ export function getGuestSampleWorkspace(project: GuestEditorialScope): Promise<G
           // Expose only saved editor text to the recovery view, not an approval,
           // public kit, source record, artwork, or generation receipt.
           const { selectedTitle, titles, description, hashtags, tags } = stored.editorial;
-          finish({ kit: null, previous: { stamp: previousStamp(stored), selectedTitle, titles, description, hashtags, tags } });
+          finish({ kit: null, previous: {
+            stamp: previousStamp(stored), selectedTitle, titles, description, hashtags, tags, locks: stored.kit.kit.locks,
+          } });
         }
       });
     });
@@ -458,7 +477,8 @@ export async function saveGuestQuickKit(
             const expected = previousStamp(stored);
             // Never replace a current kit. For an earlier kit, require the
             // exact old input/kit/editorial revision shown before generation.
-            if (expected.inputRevision === project.revision || !reviewed ||
+            if (expected.inputRevision === project.revision || expected.kitId === kit.kit.id ||
+                expected.editorialRevision === kit.kit.id || !reviewed ||
                 reviewed.inputRevision !== expected.inputRevision || reviewed.kitId !== expected.kitId ||
                 reviewed.editorialRevision !== expected.editorialRevision) {
               finish("stale");
@@ -468,8 +488,12 @@ export async function saveGuestQuickKit(
             finish("stale");
             return;
           }
+          const locks = stored?.kit.kit.locks ?? [];
+          const result = { ...kit, kit: { ...kit.kit, locks } };
+          const carried = stored && locks.length > 0 ? carryLockedSampleFields(result.kit, stored.editorial) : undefined;
           kits.put({
-            projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id, result: kit,
+            projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id, result,
+            ...(carried ? { editorial: carried } : {}),
           });
           finish("saved");
         });
@@ -484,7 +508,8 @@ function accessEditorial<T>(
   project: GuestEditorialScope,
   kitId: string,
   mode: IDBTransactionMode,
-  consume: (draft: EditorialDraft, save: (next: EditorialDraft) => void) => T,
+  consume: (draft: EditorialDraft, kit: QuickKit["kit"],
+    save: (next: EditorialDraft, locks?: ReleaseSection[]) => void) => T,
 ): Promise<T> {
   return transactForGuest<T>(["projects", "kits"], mode, (ownerId, tx, read, finish) => {
     if (ownerId !== project.owner.id) throw new GuestProjectError("stale");
@@ -496,17 +521,14 @@ function accessEditorial<T>(
             saved.ownerId !== project.owner.id || saved.inputRevision !== project.revision) {
           throw new GuestProjectError("stale");
         }
-        const kit = readQuickFixture(saved.result, { id: project.id, inputRevision: project.revision });
-        if (!kit) throw new GuestProjectError("unreadable");
+        const stored = storedSample(saved, project);
+        if (!stored) throw new GuestProjectError("unreadable");
+        const { kit, editorial } = stored;
         if (kit.kit.id !== kitId) throw new GuestProjectError("stale");
 
-        const raw = "editorial" in saved ? saved.editorial : undefined;
-        const decoded = raw === undefined ? null : editorialDraft.safeParse(raw);
-        if (decoded && !decoded.success) throw new GuestProjectError("unreadable");
-        const current = decoded?.data ?? initialEditorialDraft(kit.kit);
-        finish(consume(current, next => kits.put({
+        finish(consume(editorial, kit.kit, (next, locks = kit.kit.locks) => kits.put({
           projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id,
-          result: kit, editorial: next,
+          result: { ...kit, kit: { ...kit.kit, locks } }, editorial: next,
         })));
       });
     });
@@ -517,6 +539,29 @@ export function getGuestEditorial(project: GuestEditorialScope, kitId: string): 
   return accessEditorial(project, kitId, "readonly", draft => draft);
 }
 
+export type GuestEditorEdition = Readonly<{ draft: EditorialDraft; locks: readonly ReleaseSection[] }>;
+
+export function getGuestEditorEdition(project: GuestEditorialScope, kitId: string): Promise<GuestEditorEdition> {
+  return accessEditorial(project, kitId, "readonly", (draft, kit) => ({ draft, locks: kit.locks }));
+}
+
+export function setGuestSectionLock(
+  project: GuestEditorialScope, kitId: string, expectedRevision: string, section: ReleaseSection, locked: boolean,
+): Promise<GuestEditorEdition> {
+  return accessEditorial(project, kitId, "readwrite", (draft, kit, save) => {
+    const next = changeSectionLock({
+      session: project.owner, project, draft,
+      kit: { id: kit.id, projectId: kit.projectId, inputRevision: kit.inputRevision,
+        contextVersion: kit.contextVersion, locks: kit.locks },
+    }, { section, expectedRevision, locked }, crypto.randomUUID());
+    if (next.status === "stale") throw new GuestProjectError("stale");
+    if (next.status === "unchanged") return { draft, locks: kit.locks };
+    if (next.status !== "proposed") throw new GuestProjectError("write");
+    save(next.draft, next.locks);
+    return { draft: next.draft, locks: next.locks };
+  });
+}
+
 export function saveGuestEditorial(
   project: GuestEditorialScope,
   kitId: string,
@@ -524,7 +569,7 @@ export function saveGuestEditorial(
   fields: EditorialFields,
   approve: boolean,
 ): Promise<EditorialDraft> {
-  return accessEditorial(project, kitId, "readwrite", (current, save) => {
+  return accessEditorial(project, kitId, "readwrite", (current, _kit, save) => {
     if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
     const revision = crypto.randomUUID();
     const next = editorialDraft.parse({

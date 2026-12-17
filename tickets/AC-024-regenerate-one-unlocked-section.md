@@ -36,4 +36,6 @@ Evidence plan: Minimized property counterexample on failure, deterministic repla
 - Review and acceptance: Pending. This preparation does not release AC-025.
 - Handoff: Use fresh host-owned IDs and current locks, never a model-supplied state. Reject a locked target before dispatch. Reconcile only against a freshly read edition. Save the proposed unapproved draft and locks together with an atomic owner/project/input/kit/revision check. Do not mutate original generation evidence. Unchanged, stale or invalid results leave the current state untouched.
 
+Guest-only follow-up: [exact-revision lock and replacement preparation](../docs/evidence/AC-025/GUEST-LOCKS.MD). This records source and static evidence, not ticket acceptance.
+
 [Ticket rules](TICKET-RULES.md)

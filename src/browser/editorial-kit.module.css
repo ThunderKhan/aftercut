@@ -143,6 +143,19 @@
   .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+.locks {
+  display: grid;
+  gap: .375rem;
+  min-width: 0;
+}
+
+.locks legend { font-weight: 600; }
+.locks p { font-size: .875rem; line-height: 1.5; max-width: 65ch; }
+.locks > div { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.locks label { display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.locks input { accent-color: var(--studio-on-workspace-action, #ffac78); }
+.locks label:has([aria-disabled="true"]) { opacity: .7; cursor: default; }
+
 .readiness {
   display: grid;
   gap: .3rem;

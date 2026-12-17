@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 
 import { readKeyStatus, type VaultStatus } from "@/app/settings/key-status";
+import { useStudioScheme } from "@/browser/studio-appearance";
 import { InferenceIdentity } from "@/components/inference-identity/InferenceIdentity";
 import {
   ProviderModelPicker, type ProviderPickerGroup, type ProviderPickerSelection,
@@ -44,6 +45,7 @@ function pickerGroups(access: Access): ProviderPickerGroup[] {
 }
 
 export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }) {
+  const scheme = useStudioScheme();
   const prefix = useId();
   const [access, setAccess] = useState<Access>({ state: mayCheckAccess ? "unchecked" : "closed" });
   const [vault, setVault] = useState<VaultStatus | null>(null);
@@ -272,7 +274,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
               </Link>
             </div>
             <ProviderModelPicker providers={pickerGroups(access)} selection={choice} onChange={choose}
-              disabled={access.state !== "ready"} theme="light" />
+              disabled={access.state !== "ready"} theme={scheme} />
           </>}
           {selected && !pending && <>
             {saved && <label className={styles.consent}>
@@ -307,7 +309,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
 
       {result && <div className={styles.panel}>
         <h2 tabIndex={-1} ref={outcomeHeading}>Review the generated kit</h2>
-        <InferenceIdentity hostId={result.generation.provider} rawModelId={result.generation.model} theme="light" />
+        <InferenceIdentity hostId={result.generation.provider} rawModelId={result.generation.model} theme={scheme} />
         <p>Check every factual claim before approving.</p>
         <AccountQuickReview key={result.kit.id} kit={result.kit} />
       </div>}

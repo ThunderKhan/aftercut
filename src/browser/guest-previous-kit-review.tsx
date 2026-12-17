@@ -1,4 +1,5 @@
 import type { PreviousGuestKit } from "@/browser/guest-project-store";
+import { releaseSectionLabels } from "@/services/generation/section-change";
 
 import styles from "./guest-previous-kit-review.module.css";
 
@@ -29,7 +30,13 @@ export function GuestPreviousKitReview({ previous, hintId, confirmed, onConfirm,
           </dl>
         </details>
       </details>
-      <p id={hintId}>The inputs changed, so this kit can’t be approved or exported. Keep any text you need before replacing it. Only saved edits appear here.</p>
+      <p id={hintId}>
+        The inputs changed, so this kit can’t be approved or exported.{" "}
+        {previous.locks.length > 0
+          ? "A replacement keeps your saved locked fields: " + previous.locks.map(section => releaseSectionLabels[section]).join(", ") + "."
+          : "Keep any text you need before replacing it."}{" "}
+        Only saved edits appear here. Approve the replacement separately.
+      </p>
       <label>
         <input type="checkbox" checked={confirmed} disabled={busy} aria-describedby={hintId}
           onChange={event => onConfirm(event.currentTarget.checked)} />
