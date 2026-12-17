@@ -59,10 +59,11 @@ export const guides: readonly Guide[] = [
   {
     id: "exports", title: "Copy & export",
     summary: "See exactly what the current approved release contains.",
-    terms: ["passport", "clipboard", "markdown", "txt", "download", "public kit", "json", "csv", "pdf"],
+    terms: ["passport", "clipboard", "what to copy", "single field", "markdown", "txt", "download", "public kit", "json", "csv", "pdf"],
     entries: [
       { title: "Read the Release Passport", text: "After you approve a revision, the Passport shows the four public fields: selected title, description, hashtags and YouTube tags. Unselected title options stay in the editor." },
-      { title: "Use the current approved revision", text: "Copy the kit or download TXT, Markdown or JSON. Each action rechecks your saved approval. JSON keeps hashtags and YouTube tags in separate lists alongside the title, description and format version. It isn’t a project backup." },
+      { title: "Copy a field or the whole kit", text: "In Guest Studio, use the copy buttons beside the fields. In Account generation, use What to copy. Guest copy checks the browser’s saved approval; Account generation uses the current tab’s approved revision." },
+      { title: "Download the current approved revision", text: "Both editors offer TXT, Markdown and JSON. JSON keeps hashtags and YouTube tags in separate lists alongside the title, description and format version. It isn’t a project backup." },
       { title: "Know what is left out", text: "Private inputs, source files, internal evidence IDs and readiness notes aren’t included in these exports. Read the public copy before approval: wording you intentionally put into a public field will be shared. CSV and PDF aren’t available." },
     ],
   },
