@@ -8,7 +8,7 @@ import styles from "./release-passport.module.css";
 
 type Props = {
   kit: PublicKit | null;
-  state: "draft" | "changed" | "stale" | "approved";
+  state: "draft" | "changed" | "stale" | "blocked" | "approved";
   actions: ReactNode;
 };
 
@@ -16,6 +16,7 @@ const status = {
   draft: "Approval needed",
   changed: "Approval cleared",
   stale: "Saved approval changed",
+  blocked: "Approval needs review",
   approved: "Approved on this browser",
 } as const;
 
@@ -23,6 +24,7 @@ const guidance = {
   draft: "Approve a revision to see exactly what copy and download will use.",
   changed: "Your edits are not approved. Review them and approve again to restore export.",
   stale: "Reopen the project and review the saved revision before copying or downloading.",
+  blocked: "The saved approval no longer passes the current local checks. Correct the marked fields and approve again.",
   approved: "Copy and downloads use these same four approved fields. Each action checks the saved revision again.",
 } as const;
 
