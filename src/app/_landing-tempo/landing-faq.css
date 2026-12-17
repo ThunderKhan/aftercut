@@ -1,0 +1,111 @@
+/* FAQ is part of the public landing only; disclosures use their native state. */
+.tempo-landing .landing-faq {
+  display: grid;
+  align-items: start;
+  gap: 1.5rem;
+  margin-block-start: clamp(4rem, 9vw, var(--landing-section-space));
+  font-family: var(--landing-font);
+}
+
+.tempo-landing .landing-faq h2 {
+  max-inline-size: 15ch;
+  color: var(--landing-ink);
+  font-size: clamp(2rem, 4.5vw, var(--landing-section-size));
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.tempo-landing .landing-faq-list {
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--landing-border);
+}
+
+.tempo-landing .landing-faq-item {
+  border-block-end: 1px solid var(--landing-border);
+}
+
+.tempo-landing .landing-faq-item > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.tempo-landing .landing-faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tempo-landing .landing-faq-item > summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.tempo-landing .landing-faq-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: 48px;
+  padding: 0.875rem 0.375rem;
+  color: var(--landing-ink);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.tempo-landing .landing-faq-indicator {
+  position: relative;
+  flex: 0 0 1rem;
+  block-size: 1rem;
+  color: var(--landing-action-ink);
+}
+
+.tempo-landing .landing-faq-indicator::before,
+.tempo-landing .landing-faq-indicator::after {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: 0.75rem;
+  content: "";
+  border-block-start: 1.5px solid currentColor;
+  transform: translate(-50%, -50%);
+}
+
+.tempo-landing .landing-faq-indicator::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.tempo-landing .landing-faq-item[open] .landing-faq-indicator::after {
+  display: none;
+}
+
+.tempo-landing .landing-faq-answer {
+  max-inline-size: 61ch;
+  padding: 0 1.25rem 1.125rem 0.375rem;
+  color: var(--landing-ink-secondary);
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.tempo-landing .landing-faq-answer a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  color: var(--landing-action-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+@media (hover: hover) {
+  .tempo-landing .landing-faq-item > summary:hover .landing-faq-question {
+    color: var(--landing-action-ink);
+  }
+}
+
+@media (min-width: 52rem) {
+  .tempo-landing .landing-faq {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+    gap: clamp(2.5rem, 7vw, 7rem);
+  }
+}
