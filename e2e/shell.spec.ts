@@ -97,7 +97,23 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     }
     await expect(main.locator("#storyboard")).toBeVisible();
     await expect(main.locator("#release-studies").locator("article")).toHaveCount(3);
-    const wordmark = page.getByRole("contentinfo").locator(".landing-footer-display");
+    const footer = page.getByRole("contentinfo");
+    await expect(footer.getByRole("heading", { name: "Ready to release?", level: 2, exact: true })).toBeVisible();
+    const finish = footer.getByRole("link", { name: "Open Studio", exact: true });
+    await expect(finish).toHaveCount(1);
+    await expect(finish).toHaveAttribute("href", "/studio/new");
+    await expect(main.getByRole("link", { name: "Open Studio", exact: true })).toHaveCount(1);
+    const footerNav = footer.getByRole("navigation", { name: "Footer", exact: true });
+    await expect(footerNav.getByRole("link")).toHaveCount(4);
+    for (const [label, href] of [
+      ["Guest preview", "/#guest-preview"],
+      ["Docs", "/docs"],
+      ["Privacy", "/docs#privacy"],
+      ["Log in", "/login"],
+    ] as const) {
+      await expect(footerNav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
+    }
+    const wordmark = footer.locator(".landing-footer-display");
     await expect(wordmark).toHaveText("Aftercut.");
     await expect(wordmark).toHaveAttribute("aria-hidden", "true");
     await expect(page.locator('a[href="/demo"]')).toHaveCount(0);

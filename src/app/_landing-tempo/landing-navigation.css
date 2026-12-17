@@ -1,6 +1,6 @@
 /* DESIGN treatment for the existing landing header and footer composition. */
 .tempo-landing .top.landing-nav,
-.tempo-landing footer.wrap.landing-footer {
+.tempo-landing .landing-footer {
   color: var(--landing-ink-secondary);
   font-family: var(--landing-font, "Inter Variable", sans-serif);
 }
@@ -25,8 +25,7 @@
   font-weight: 500;
 }
 
-.tempo-landing .top.landing-nav .landing-nav-login:is(:hover, :focus-visible),
-.tempo-landing .landing-footer nav a:is(:hover, :focus-visible) {
+.tempo-landing .top.landing-nav .landing-nav-login:is(:hover, :focus-visible) {
   color: var(--landing-action-ink);
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -52,45 +51,96 @@
   background: var(--landing-surface-warm);
 }
 
-.tempo-landing footer.wrap.landing-footer {
-  container-type: inline-size;
-  border-block-start-color: var(--landing-border);
-  padding-block-end: clamp(2rem, 5vw, 4rem);
+.tempo-landing .landing-footer {
+  background: var(--landing-canvas);
+  padding-block-start: clamp(4.5rem, 9vw, 9rem);
 }
 
-.tempo-landing .landing-footer p {
-  color: var(--landing-ink-tertiary);
-  font-size: 0.875rem;
-  line-height: 1.6;
+.tempo-landing .landing-footer-content {
+  display: grid;
+  justify-items: center;
+  min-inline-size: 0;
+  text-align: center;
 }
 
-.tempo-landing .landing-footer nav a {
-  color: var(--landing-ink-secondary);
+.tempo-landing .landing-footer-content h2 {
+  color: var(--landing-ink);
+  font-size: clamp(2rem, 5.5vw, var(--landing-hero-size));
   font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1.07;
+  text-wrap: balance;
+}
+
+.tempo-landing .landing-footer-content > .btn {
+  margin-block-start: clamp(1.25rem, 2.7vw, 2.5rem);
+}
+
+.tempo-landing .landing-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem clamp(0.875rem, 4.5vw, 4.5rem);
+  max-inline-size: 100%;
+  margin-block-start: clamp(3rem, 8.5vw, 9rem);
+}
+
+.tempo-landing .landing-footer nav.landing-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 0.125rem;
+  color: var(--landing-ink-secondary);
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 0.075em;
+  text-underline-offset: 0.2em;
   overflow-wrap: anywhere;
+}
+
+.tempo-landing .landing-footer nav.landing-footer-links a:is(:hover, :focus-visible) {
+  color: var(--landing-action-ink);
+}
+
+.tempo-landing .landing-footer-display-frame {
+  display: block;
+  block-size: min(16.25vw, 22rem);
+  margin-block-start: clamp(3.25rem, 10vw, 10.5rem);
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 24%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 24%, transparent 100%);
 }
 
 .tempo-landing .landing-footer-display {
-  grid-column: 1 / -1;
   display: block;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  margin-block-start: clamp(2rem, 6vw, 6.25rem);
-  color: var(--landing-ink);
-  font-size: min(19vw, 17.5rem);
+  color: var(--landing-border);
+  color: color-mix(in srgb, var(--landing-ink) 11%, var(--landing-canvas));
+  font-size: min(19vw, 30rem);
   font-weight: 680;
   letter-spacing: -0.04em;
-  line-height: 0.9;
+  line-height: 0.92;
   text-align: center;
-  overflow-wrap: anywhere;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-@supports (font-size: 1cqi) {
-  .tempo-landing .landing-footer-display {
-    font-size: min(23cqi, 17.5rem);
+.tempo-landing[data-paused="true"] .landing-footer .btn:is(:hover, :active),
+.tempo-landing[data-paused="true"] .landing-footer .btn:hover svg:last-child {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tempo-landing .landing-footer .btn:is(:hover, :active),
+  .tempo-landing .landing-footer .btn:hover svg:last-child {
+    transform: none;
   }
 }
 
-.tempo-landing .landing-footer-display > span {
-  color: var(--landing-action);
+@media (forced-colors: active) {
+  .tempo-landing .landing-footer-display-frame {
+    visibility: hidden;
+  }
 }
