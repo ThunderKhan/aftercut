@@ -35,7 +35,7 @@
   min-width: 0;
   padding: clamp(24px, 4vw, 48px);
   background: var(--landing-surface);
-  box-shadow: 0 2px 6px rgb(50 35 25 / 5%), 0 20px 48px -24px rgb(50 35 25 / 22%);
+  border: 1px solid var(--landing-border-subtle);
   border-radius: 16px;
   overflow-wrap: anywhere;
 }

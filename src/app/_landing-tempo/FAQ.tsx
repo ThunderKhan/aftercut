@@ -19,7 +19,7 @@ const questions: readonly {
   },
   {
     question: "When do I need an AI provider key?",
-    answer: "Only for AI suggestions. In Account generation, choose an available provider and model. Use your own key once or manage saved keys in Studio Settings. Check your provider’s costs before you generate.",
+    answer: "Only for AI suggestions. Sign in to use an available provider and model. Enter a key for one request or manage saved keys in Studio Settings. Check your provider’s pricing before generating.",
     link: { label: "Provider setup", href: "/docs#providers" },
   },
   {
@@ -42,7 +42,7 @@ export function FAQ() {
             <details className="landing-faq-item" name="release-questions" key={question}>
               <summary>
                 <span className="landing-faq-question">
-                  {question}
+                  <span className="landing-faq-label">{question}</span>
                   <span className="landing-faq-indicator" aria-hidden="true" />
                 </span>
               </summary>

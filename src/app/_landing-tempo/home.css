@@ -171,7 +171,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .tempo-landing[data-paused=false] .platform-term[aria-expanded=true] { transform: translateY(-2px); }
   .tempo-landing[data-paused=false] .platform-explanation:not([hidden]) { animation: hint-in .16s var(--ease); }
   .tempo-landing[data-static=false] .hero h1 :is(span, em) { animation: sharpen .7s var(--ease) backwards; }
   .tempo-landing[data-static=false] .hero h1 span:nth-child(2) { animation-delay: 70ms; }

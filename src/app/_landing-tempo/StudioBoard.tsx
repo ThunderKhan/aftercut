@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, Clapperboard, Music, Pause, Play, Plus, RotateCcw, Still, X } from "./icons";
+import { ArrowRight, ChevronDown, Clapperboard, Music, Pause, Play, Plus, RotateCcw, Still, X } from "./icons";
 import { useMotion, useVisible } from "./MotionProvider";
 import { advance, cues, initialBoard, manualBoard, stages, takeOver, titles, type Board, type Preview, type Stage } from "./studio/walkthrough";
 import styles from "./studio/studio.module.css";
@@ -87,7 +87,7 @@ function Brief({ copy, change, next }: {
       </label>
     </div>
     <div className={styles.actions}>
-      <p className={styles.hint}>Try a prepared example. Your text is never saved or sent to AI.</p>
+      <p className={styles.hint}>These titles were prepared for Blue Hour. This preview doesn’t save your draft or send it to a model.</p>
       <button type="button" data-spot="next" className="btn" onClick={next}>See sample titles<ArrowRight size={16} /></button>
     </div>
   </>;
@@ -185,9 +185,6 @@ export function StudioBoard() {
           <span className={styles.project}>Blue Hour</span>
         </p>
         <h3 ref={heading} tabIndex={-1} className={styles.current} aria-current="step" aria-live="polite" aria-atomic="true">
-          <span className={styles.progress} aria-hidden="true">
-            {stages.map((name, index) => <span key={name} data-filled={index < step} />)}
-          </span>
           Step {step} of {stages.length} · {stage}
         </h3>
         <div className={styles.controls}>
@@ -257,13 +254,12 @@ export function StudioBoard() {
           </>}
           {stage === "Review" && <>
             <div className={styles.review}>
-              <p className={styles.ready}><Check size={18} />Ready for review</p>
               <h4 dir="auto">{title}</h4>
               <p dir="auto">{copy.description}</p>
               {copy.hashtag && <p dir="auto">{copy.hashtag}</p>}
               {copy.tags && <p className={styles.hint}>YouTube tags · <bdi>{copy.tags}</bdi></p>}
             </div>
-            <p className={styles.hint}>In Studio, approve this version before you copy or download it. Your preview stays here.</p>
+            <p className={styles.hint}>In Studio, approve your own draft before copying or downloading it. This sample won’t carry over.</p>
             <div className={styles.actions}>
               <button type="button" onClick={() => go("Edit")}>Return to editing</button>
               <a className="btn" href="#release-kit">See what’s in the export</a>

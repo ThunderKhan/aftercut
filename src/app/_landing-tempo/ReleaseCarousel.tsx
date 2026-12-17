@@ -132,7 +132,7 @@ export function ReleaseCarousel() {
           touch.current = null;
           if (!start || !end) return;
           const dx = end.clientX - start.x;
-          if (Math.abs(dx) > Math.max(40, Math.abs(end.clientY))) show(current.current + (dx > 0 ? -1 : 1));
+          if (Math.abs(dx) > Math.max(40, Math.abs(end.clientY - start.y))) show(current.current + (dx > 0 ? -1 : 1));
         }}>
         {films.map((film, index) => (
           <li className="slide" key={film.id} style={frame(index, 0)}>

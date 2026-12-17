@@ -148,7 +148,10 @@
 @media (prefers-reduced-motion: reduce) {
   .tempo-landing .landing-footer-letter:hover > span { transform: none; }
 }
+.tempo-landing #guest-preview { scroll-margin-block-start: 6rem; }
+
 @media (forced-colors: active) {
   .tempo-landing :is(.landing-faq, .landing-footer) { background: Canvas; }
-  .tempo-landing .landing-footer-display-frame { display: none; }
+  .tempo-landing .landing-footer { padding-block-end: 12px; }
+  .tempo-landing .landing-footer-display-frame { visibility: hidden; }
 }

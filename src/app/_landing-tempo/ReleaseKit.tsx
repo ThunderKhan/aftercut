@@ -7,12 +7,12 @@ export function ReleaseKit() {
       <div className="wrap kit-layout">
         <div>
           <h2 id="landing-kit-title">What’s in your export?</h2>
-          <p>Pick one title, edit the description and approve the current version in Studio. Copy the words or download a TXT, Markdown or JSON file.</p>
-          <p>Private notes, reference files and unused titles stay out of the export.</p>
+          <p>Approve your release copy in Studio, then copy it or download it as TXT, Markdown or JSON.</p>
+          <p>The export leaves out unused title options and private source material.</p>
           <Link href="/docs#exports" prefetch={false}>Read the export guide</Link>
         </div>
         <figure className="kit-sheet">
-          <figcaption>Example release kit</figcaption>
+          <figcaption>Fictional release kit</figcaption>
           <dl>
             <div><dt>Selected title</dt><dd>After the Take | Live Acoustic Session</dd></div>
             <div><dt>Description</dt><dd>One guitar, one microphone and the last song of the night. Listen to the live acoustic version of After the Take.</dd></div>

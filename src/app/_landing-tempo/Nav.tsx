@@ -31,6 +31,7 @@ export function Nav() {
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
       onKeyDown={event => {
         if (open && event.key === "Escape") {
+          event.preventDefault();
           setOpen(false);
           toggle.current?.focus();
         }
@@ -48,7 +49,11 @@ export function Nav() {
           )}
         </button>
         <nav id="landing-menu" data-open={open} aria-label="Main" onClick={() => setOpen(false)}>
-          <a href="#guest-preview">How it works</a>
+          <a href="#guest-preview" onClick={event => {
+            if (open && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+              document.getElementById("guest-preview")?.focus({ preventScroll: true });
+            }
+          }}>How it works</a>
           <Link href="/docs" prefetch={false}>Docs</Link>
           <Link href="/login" className="mobile-login" prefetch={false}>Log in</Link>
         </nav>
