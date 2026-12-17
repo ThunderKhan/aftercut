@@ -28,7 +28,7 @@ Evidence plan: One redacted live request trace, rendered kit and deterministic C
 ## Execution record
 
 - Owner and branch: JARVIS, `ac/AC-011-quick-fixture`
-- Base and checked revision: AC-010 `fd1eb7cb6500bec3e6088f1244955d67b63d38ab`, plus this branch’s local fixture patch.
+- Base and tested revisions: AC-010 `fd1eb7cb6500bec3e6088f1244955d67b63d38ab`, plus this branch’s local fixture patch.
 - PR and artifacts: No PR opened while test execution is deferred.
 - Checks: PASS for local static TypeScript (`tsc --noEmit --incremental false`) and `git diff --check`. Unit, browser, build and live checks NOT RUN per owner.
 - Limitations and outstanding blockers: This slice is a browser-only sample using Aftercut templates, not AI output. It links a versioned local fixture to the current IndexedDB guest project, keeps previous data on write failure, and does not contact a provider. Whole-app offline reload, live acceptance, provider telemetry, output quality and quota evidence remain unverified.

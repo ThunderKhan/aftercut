@@ -28,7 +28,7 @@ Evidence plan: Image fixtures, palette assertions and storage inspection. Link r
 ## Execution record
 
 - Owner and branch: JARVIS, `ac/AC-020-local-artwork`
-- Base and checked revision: AC-018 `1df53d3db31c051a382245f63af8a37957e0371b`, plus this branch’s artwork changes.
+- Base and tested revisions: AC-018 `1df53d3db31c051a382245f63af8a37957e0371b`, plus this branch’s artwork changes.
 - PR and artifacts: Not opened while tests are deferred.
 - Checks: PASS for local static TypeScript (`tsc --noEmit --incremental false`) and staged diff check. Runtime fixtures, browser, build and storage inspection NOT RUN per owner.
 - Limitations and outstanding blockers: Browser-only still PNG and RGB / grayscale JPEG; 5 MiB, 8192 px per edge and 12 MP decode maxima; normalized edge at most 640 px. Palette only by default; opt-in retains a canvas-encoded PNG, never an existing original file or provider object. No upload, provider calls or vision claims. Runtime behavior and acceptance must be verified in the final pass.

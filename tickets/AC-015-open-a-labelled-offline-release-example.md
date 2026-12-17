@@ -30,7 +30,7 @@ Evidence plan: Optimized media manifest, selection rationale, network trace and 
 - Owner and branch: Codex on `ac/AC-015-offline-demo`.
 - Base and tested revisions: `61943f059fb77b2be67fad18b14a538ffa2d2ab0` → NOT RUN on staging branch.
 - PR and artifacts: PR not opened; [fictional media manifest and verification plan](../evidence/ac-015/README.md).
-- Checks: NOT RUN; browser, build, lint, type, test and secret checks deferred to end-of-batch verification. No live provider or hosting calls.
+- Checks: NOT RUN — browser, build, lint, type, test and secret checks deferred to end-of-batch verification. No live provider or hosting calls.
 - Limitations and outstanding blockers: AC-012 remains a prerequisite for integrated acceptance. Local artwork failure, keyboard and responsive behavior are not yet verified.
 - Review and acceptance: Pending; no acceptance boxes checked.
 - Handoff: Run the combined checks in the evidence plan before opening the downstream AC-016 gate.

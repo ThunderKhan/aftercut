@@ -30,7 +30,7 @@ Evidence plan: Desktop, tablet and phone renders plus keyboard and animation tra
 - Owner and branch: Codex on `ac/AC-016-landing`.
 - Base and tested revisions: `a0f79083311aa12a8a80203c1462ce9f68dccaa7` (AC-015 staging) → NOT RUN.
 - PR and artifacts: PR not opened; [reference review, original artwork and deferred verification plan](../evidence/ac-016/README.md).
-- Checks: NOT RUN; combined lint, typecheck, build, browser, secret and visual verification deferred. Archived Tempo desktop and phone references reviewed only. No live provider calls or deployment.
+- Checks: NOT RUN — combined lint, typecheck, build, browser, secret and visual verification deferred. Archived Tempo desktop and phone references reviewed only. No live provider calls or deployment.
 - Limitations and outstanding blockers: AC-015 integrated acceptance remains pending. AC-001 placeholder smoke assertions must be aligned to the landing in combined verification. No claim of live studio generation.
 - Review and acceptance: Pending; no acceptance boxes checked.
 - Handoff: Verify the demo prerequisite, route CTAs and actual responsive renders before releasing downstream tickets.
