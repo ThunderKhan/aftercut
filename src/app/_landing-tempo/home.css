@@ -39,10 +39,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 5.2em;
+  inline-size: 5.6em;
   block-size: 1.45em;
   vertical-align: -.55em;
-  margin-inline: -.12em;
+  /* Compensate for the SVG artboard's horizontal clear space. */
+  margin-inline: -.5em;
   overflow: visible;
   border-radius: 4px;
 }
