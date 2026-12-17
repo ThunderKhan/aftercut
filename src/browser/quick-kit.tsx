@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { getGuestQuickKit, saveGuestQuickKit } from "@/browser/guest-project-store";
+import { useEffect, useId, useState } from "react";
+import { getGuestProject, getGuestQuickKit, saveGuestQuickKit } from "@/browser/guest-project-store";
+import { useLocalQuickRecovery } from "@/browser/quick-recovery";
 import type { GuestProject } from "@/services/guest-project";
-import { readQuickFixture, runQuickFixture, type QuickKit, type QuickProject, type QuickSave } from "@/services/generation/quick";
+import { readQuickFixture, type QuickKit, type QuickProject, type QuickSave } from "@/services/generation/quick";
 
 export function GuestQuickKit({ project }: { project: GuestProject }) {
   return <StoredQuickKit key={project.id + ":" + project.revision} project={project} />;
@@ -41,9 +42,11 @@ type Props = Readonly<{
   onSaveKit: (kit: QuickKit) => Promise<QuickSave>;
 }>;
 
-type Feedback = { phase: "generating" | "saving" | "saved" } |
-  { phase: "error"; message: string; requestId?: string } |
-  null;
+async function readRevision(projectId: string, guestId: string | undefined) {
+  const current = await getGuestProject(projectId);
+  if (!current || !guestId || current.owner.id !== guestId) return undefined;
+  return current.revision;
+}
 
 export function QuickKitPanel(props: Props) {
   // Isolate feedback on project/revision changes even when this panel remains mounted.
@@ -52,39 +55,22 @@ export function QuickKitPanel(props: Props) {
 
 function QuickKitDraft({ project, savedKit, onSaveKit, storage = "ready" }: Props) {
   const headingId = useId();
-  const isRunning = useRef(false);
-  const [feedback, setFeedback] = useState<Feedback>(null);
   const saved = readQuickFixture(savedKit, project);
-  const pending = feedback?.phase === "generating" || feedback?.phase === "saving";
+  const recovery = useLocalQuickRecovery(project, onSaveKit, readRevision);
+  const { state } = recovery;
+  const pending = state.phase === "generating" || state.phase === "retrying" ||
+    state.phase === "repairing" || state.phase === "persisting";
+  const showCancel = pending && state.phase !== "persisting";
+  const canGenerate = storage === "ready" && state.phase === "idle" && !saved;
+  const canRetry = storage === "ready" && state.phase === "failed" && state.error.retryable;
 
-  async function generate() {
-    if (isRunning.current || storage !== "ready") return;
-    isRunning.current = true;
-    setFeedback({ phase: "generating" });
-    try {
-      const result = await runQuickFixture(project);
-      if (!result.ok) {
-        setFeedback({ phase: "error", message: result.message, requestId: result.requestId });
-        return;
-      }
-      setFeedback({ phase: "saving" });
-      switch (await onSaveKit(result)) {
-        case "saved":
-          setFeedback({ phase: "saved" });
-          break;
-        case "stale":
-          setFeedback({ phase: "error", message: "The draft changed. Reopen the project before generating another sample.", requestId: result.requestId });
-          break;
-        case "unavailable":
-          setFeedback({ phase: "error", message: "Could not save this sample to your browser. Your saved draft was not replaced.", requestId: result.requestId });
-          break;
-      }
-    } catch {
-      setFeedback({ phase: "error", message: "Could not prepare or save a local sample." });
-    } finally {
-      isRunning.current = false;
-    }
-  }
+  const status =
+    storage === "loading" ? "Checking for a saved sample…" :
+    state.phase === "generating" ? "Preparing a local sample…" :
+    state.phase === "retrying" ? "Retrying the local sample…" :
+    state.phase === "repairing" ? "Repairing invalid sample structure…" :
+    state.phase === "persisting" ? "Saving to this browser…" :
+    state.phase === "succeeded" ? "Local sample saved to this browser." : "";
 
   return (
     <section aria-labelledby={headingId} className="min-w-0 rounded-2xl border border-current/20 p-4 text-left sm:p-6">
@@ -94,26 +80,33 @@ function QuickKitDraft({ project, savedKit, onSaveKit, storage = "ready" }: Prop
           <p className="mt-1 text-sm">Local sample · Aftercut templates v1</p>
           <p className="mt-2 max-w-prose text-sm">Preview the release kit layout using your topic. Nothing is sent to an AI provider.</p>
         </div>
-        <button
-          type="button"
-          aria-disabled={pending || storage !== "ready"}
-          onClick={generate}
-          className="min-h-11 rounded-full bg-[#ec4e02] px-4 text-sm font-semibold text-[#0e0e0f] aria-disabled:cursor-wait"
-        >
-          {saved ? "Generate new local sample" : "Generate local sample"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-disabled={!canGenerate}
+            onClick={() => { if (canGenerate) void recovery.start(); }}
+            className="min-h-11 rounded-full bg-[#ec4e02] px-4 text-sm font-semibold text-[#0e0e0f] aria-disabled:opacity-60"
+          >
+            Generate local sample
+          </button>
+          {showCancel && (
+            <button type="button" onClick={() => { recovery.cancel(); }} className="min-h-11 rounded-full border px-4 text-sm">
+              Cancel generation
+            </button>
+          )}
+          {canRetry && (
+            <button type="button" onClick={() => { void recovery.retry(); }} className="min-h-11 rounded-full border px-4 text-sm">
+              Retry locally
+            </button>
+          )}
+        </div>
       </div>
-      <p role="status" className={storage === "loading" || (feedback && feedback.phase !== "error") ? "mt-4 text-sm" : "sr-only"}>
-        {storage === "loading" && "Checking for a saved sample…"}
-        {feedback?.phase === "generating" && "Preparing a local sample…"}
-        {feedback?.phase === "saving" && "Saving to this browser…"}
-        {feedback?.phase === "saved" && "Local sample saved to this browser."}
-      </p>
+      <p role="status" className={status ? "mt-4 text-sm" : "sr-only"}>{status}</p>
       {storage === "blocked" && <p role="alert" className="mt-4 text-sm">Could not reopen the local sample. Check browser storage and reopen the project.</p>}
-      {feedback?.phase === "error" && (
+      {state.phase === "failed" && (
         <p role="alert" className="mt-4 rounded-lg border border-current/30 p-3 text-sm">
-          {feedback.message}
-          {feedback.requestId && <span className="mt-1 block [overflow-wrap:anywhere]">Request ID: {feedback.requestId}</span>}
+          {state.error.message}
+          <span className="mt-1 block [overflow-wrap:anywhere]">Request ID: {state.requestId}</span>
         </p>
       )}
       {saved && <KitPreview result={saved} />}
