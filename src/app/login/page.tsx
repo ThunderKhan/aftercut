@@ -50,7 +50,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <form className={styles.auth} method="post" action="/auth/google">
           <button className={styles.primary} type="submit" disabled={!googleEnabled}
             aria-describedby={googleEnabled ? undefined : "login-google-state"}>Continue with Google</button>
-          {!googleEnabled && <p id="login-google-state" className={styles.controlNote}>Google sign-in is off here.</p>}
+          {!googleEnabled && <p id="login-google-state" className={styles.controlNote}>Google sign-in is unavailable.</p>}
         </form>
         {emailEnabled ? (
           <form className={styles.email} method="post" action="/auth/email">
