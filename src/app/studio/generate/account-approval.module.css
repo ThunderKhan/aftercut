@@ -1,0 +1,36 @@
+.issues {
+  color: #862218;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.issues ul {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.issues li + li {
+  padding-block-start: 0.125rem;
+}
+
+.issues p {
+  padding-block-start: 0.25rem;
+}
+
+.decision {
+  display: grid;
+  gap: 0.75rem;
+  border-block-start: 1px solid var(--studio-rule);
+  padding-block-start: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--secondary);
+}
+
+.primary[aria-disabled="true"],
+.primary[aria-disabled="true"]:is(:hover, :active) {
+  cursor: default;
+  opacity: 0.62;
+  transform: none;
+}

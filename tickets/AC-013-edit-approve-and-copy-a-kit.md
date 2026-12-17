@@ -35,4 +35,10 @@ Evidence plan: Browser trace and exact clipboard assertions. Link redacted artif
 - Review and acceptance: Pending verification and human review. Do not mark DONE.
 - Handoff: AC-014 can consume the maintained public-only projection on an isolated stack. Verify keyboard editing, approval invalidation, reload and the denied clipboard flow before accepting AC-013.
 
+### Account preview approval guidance
+
+- Scope: The real account-generated review uses the existing public-field projection, directs keyboard focus to the first failed field and names the export consequence before approval. Clipboard outcome and manual fallback belong to the action and revision that requested them. The shared Passport remains the sole approval-state announcement.
+- Design reference: [affectUI Decision Inbox](https://www.affectui.com/components/decision-inbox), concept only. No upstream code, dependency or asset was copied. The approval decision has no animation, timer, step percentage or claimed publishing check.
+- NOT RUN — live provider, runtime, browser and automated tests deferred by owner. Before acceptance, check missing or oversized fields, reapproval after edits, keyboard focus, denied clipboard and a delayed clipboard response after edit. Account review remains tab-local; this slice does not establish P0 live acceptance.
+
 [Ticket rules](TICKET-RULES.md)
