@@ -21,7 +21,12 @@ export default function Home() {
       </main>
       <footer className="flex items-center justify-between">
         <span>Open source · MIT</span>
-        <a href="https://github.com/ThunderKhan/aftercut">View on GitHub <span aria-hidden="true">↗</span></a>
+        <a className="inline-flex items-center gap-1" href="https://github.com/ThunderKhan/aftercut">
+          View on GitHub
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
+            <path d="M3 13 13 3M4 3h9v9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        </a>
       </footer>
     </>
   );
