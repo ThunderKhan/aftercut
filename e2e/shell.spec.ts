@@ -212,11 +212,51 @@ test("the retired standalone sample route is not a draft-creation redirect", asy
   await expect(page.getByRole("textbox", { name: "Release topic" })).toHaveCount(0);
 });
 
-test("sign up tells visitors when registration is unavailable", async ({ page }) => {
-  expect((await page.goto("/signup"))?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Create an Aftercut account", level: 1 })).toBeVisible();
-  await expect(page.getByText(/New account registration isn’t available in this preview/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Start a guest draft", exact: true })).toHaveAttribute("href", "/studio/new");
-  await expect(page.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
-  await expect(page.locator("form")).toHaveCount(0);
+test("auth previews accept sample input without submitting it", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const posts: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST") posts.push(new URL(request.url()).pathname);
+  });
+
+  for (const [path, heading, previewName, submit, alternate, alternateHref, googlePost, unavailable] of [
+    ["/signup", "Create an Aftercut account", "Email signup preview", "Create account", "Log in", "/login", "/auth/signup", "Google sign-up is unavailable."],
+    ["/login", "Sign in to Aftercut", "Email sign-in preview", "Sign in", "Sign up", "/signup", "/auth/google", "Google sign-in is unavailable."],
+  ] as const) {
+    expect((await page.goto(path))?.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: heading, level: 1, exact: true })).toBeVisible();
+    const google = page.locator(`form[action="${googlePost}"][method="post"]`);
+    await expect(google.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
+    await expect(google.getByText(unavailable, { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: alternate, exact: true })).toHaveAttribute("href", alternateHref);
+    await expect(page.getByRole("link", { name: /Start a guest draft|Continue as a guest/i })).toHaveCount(0);
+
+    const preview = page.getByRole("region", { name: previewName, exact: true });
+    await expect(preview.getByText("Use sample details. Nothing is sent or saved.", { exact: true })).toBeVisible();
+    await expect(preview.locator("input[name], button[type=submit], form")).toHaveCount(0);
+    await expect(preview.getByRole("button", { name: submit, exact: true })).toBeDisabled();
+    if (path === "/signup") {
+      await preview.getByLabel("First name", { exact: true }).fill("Sample");
+      await preview.getByLabel("Last name", { exact: true }).fill("Creator");
+    } else {
+      await expect(preview.getByLabel("First name", { exact: true })).toHaveCount(0);
+      await expect(preview.getByLabel("Last name", { exact: true })).toHaveCount(0);
+    }
+
+    const email = preview.getByLabel("Email", { exact: true });
+    await email.fill("example@example.invalid");
+    const password = preview.getByLabel("Password", { exact: true });
+    await password.fill("sample-only");
+    await expect(password).toHaveAttribute("type", "password");
+    await preview.getByRole("button", { name: "Show password", exact: true }).press("Enter");
+    await expect(password).toHaveAttribute("type", "text");
+    await preview.getByRole("button", { name: "Hide password", exact: true }).press("Enter");
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(password).toHaveValue("sample-only");
+    await email.press("Enter");
+    await expect(page).toHaveURL(new RegExp(path + "$"));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  }
+
+  expect(posts).toEqual([]);
 });
