@@ -7,6 +7,7 @@ import { type LoginNotice, loginNotices } from "@/server/auth/http";
 import { getLocalMfaConfig } from "@/server/auth/mfa-local";
 
 import { AuthShell } from "../_auth/AuthShell";
+import { AuthFormPreview } from "../_auth/AuthFormPreview";
 import styles from "../_auth/auth-shell.module.css";
 
 export const dynamic = "force-dynamic";
@@ -51,16 +52,18 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             aria-describedby={googleEnabled ? undefined : "login-google-state"}>Continue with Google</button>
           {!googleEnabled && <p id="login-google-state" className={styles.controlNote}>Google sign-in is off here.</p>}
         </form>
-        <form className={styles.email} method="post" action="/auth/email">
-          <label htmlFor="preview-email">Email address</label>
-          <input id="preview-email" name="email" type="email" required maxLength={254}
-            autoComplete="email" disabled={!emailEnabled} aria-describedby="preview-email-help" />
-          <p id="preview-email-help" className={styles.controlNote}>{emailEnabled
-            ? "Open the sign-in link in this browser within 20 minutes."
-            : "Email sign-in is off here."}</p>
-          <button className={googleEnabled ? styles.secondary : styles.primary} type="submit"
-            disabled={!emailEnabled} aria-describedby="preview-email-help">Request sign-in link</button>
-        </form>
+        {emailEnabled ? (
+          <form className={styles.email} method="post" action="/auth/email">
+            <label htmlFor="preview-email">Email address</label>
+            <input id="preview-email" name="email" type="email" required maxLength={254}
+              autoComplete="email" aria-describedby="preview-email-help" />
+            <p id="preview-email-help" className={styles.controlNote}>
+              Open the sign-in link in this browser within 20 minutes.
+            </p>
+            <button className={googleEnabled ? styles.secondary : styles.primary} type="submit"
+              aria-describedby="preview-email-help">Request sign-in link</button>
+          </form>
+        ) : <AuthFormPreview intent="login" />}
         {config && (
           <div className={styles.utility}>
             {getLocalMfaConfig() && <Link href="/login/mfa" prefetch={false}>Verify with authenticator</Link>}
