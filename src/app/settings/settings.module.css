@@ -30,6 +30,20 @@
   gap: 0.5rem 1rem;
 }
 
+.accountState .signIn {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.accountState .signIn:is(:hover, :focus-visible) { text-decoration: underline; }
+
+@supports (corner-shape: squircle) {
+  .panel { corner-shape: squircle; }
+}
+
 .actions button[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.75;

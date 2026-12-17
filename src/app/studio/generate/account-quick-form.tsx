@@ -260,7 +260,10 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
                 Owner setup for Linux or WSL (opens in a new tab)
               </a>
             )}
-            {access.state === "sign-in" && <Link href="/login" prefetch={false} target="_blank" rel="noopener noreferrer">Sign in (opens in a new tab)</Link>}
+            {access.state === "sign-in" && <Link href="/login" className={styles.signIn}
+              prefetch={false} target="_blank" rel="noopener noreferrer">
+              Sign in<span className="sr-only"> (opens in a new tab)</span>
+            </Link>}
             <div className={styles.actions}>
               {mayCheckAccess && <button type="button" onClick={() => void checkAccess()}
                 disabled={access.state === "checking"}>{access.state === "ready" ? "Refresh account access" : "Check account access"}</button>}

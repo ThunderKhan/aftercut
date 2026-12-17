@@ -6,6 +6,7 @@
 
 .panel {
   display: grid;
+  min-inline-size: 0;
   gap: 1rem;
   max-inline-size: 48rem;
   padding: clamp(1rem, 3vw, 2rem);
@@ -81,9 +82,28 @@
 
 .consent input { flex: none; }
 
+.provider > fieldset {
+  inline-size: 100%;
+}
+
 .provider a {
   text-decoration: underline;
   text-underline-offset: .2em;
+}
+
+.provider .signIn {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  font-weight: 550;
+  color: var(--studio-link);
+  text-decoration: none;
+}
+
+.provider .signIn:is(:hover, :focus-visible) { text-decoration: underline; }
+
+@supports (corner-shape: squircle) {
+  .panel { corner-shape: squircle; }
 }
 
 .actions {

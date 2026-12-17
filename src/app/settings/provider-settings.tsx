@@ -133,7 +133,10 @@ export function ProviderSettings() {
       <div className={styles.accountState}>
         {vault.kind === "loading" && <p role="status">Checking key storage…</p>}
         {vault.kind === "signed-out" && (
-          <p><Link href="/login">Sign in to manage keys</Link>. Guest Studio doesn’t require an account or a saved key.</p>
+          <div className={styles.statusRow}>
+            <Link href="/login" className={styles.signIn} prefetch={false}>Sign in to manage keys</Link>
+            <p>Guest Studio doesn’t require an account or a saved key.</p>
+          </div>
         )}
         {vault.kind === "restricted" && <p>Saved keys aren’t available for this account.</p>}
         {vault.kind === "unavailable" && (
