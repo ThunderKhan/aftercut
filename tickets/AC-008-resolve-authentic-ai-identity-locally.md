@@ -1,8 +1,8 @@
 # AC-008 — Resolve authentic AI identity locally
 
-- Status: OPEN
+- Status: IN_REVIEW
 - Priority: P0
-- Owner: Unassigned
+- Owner: Codex
 - Blocked by: [AC-001](AC-001-boot-a-checked-next-js-workspace.md) (component and test runtime)
 - Shared write scope: Provider registry identity fields, SVG ingestion and component
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T01, [03.PRD.MD](../docs/03.PRD.MD) R12, R14, [04.TRD.MD](../docs/04.TRD.MD), [05.UI-UX.MD](../docs/05.UI-UX.MD), [06.QA.MD](../docs/06.QA.MD), [08.DESIGN.MD](../docs/08.DESIGN.MD), [11.AI-PIPELINE.MD](../docs/11.AI-PIPELINE.MD), [12.SECURITY.MD](../docs/12.SECURITY.MD)
@@ -27,12 +27,12 @@ Evidence plan: Asset manifest, sanitizer tests and two-theme render. Link redact
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: Codex on `ac/AC-008-identity`
+- Base and tested revisions: Stacked on `5af182ce2fdee213e6ac787686da68d12dd4aab6` (AC-001), not merged. The draft head is the execution revision.
+- PR and artifacts: Stacked draft; [provenance and reproduction](../docs/evidence/AC-008/README.md).
+- Checks: PASS — offline virtual TypeScript and ESLint (7 files), 5 in-memory fixture checks, React server-rendered markup and 8 local SVG elements. NOT RUN — the integrated Next.js production browser flow, full workspace checks and screenshots await CI or writable runner.
+- Limitations and outstanding blockers: Preview is offline, not a provider selector or activation. Unpermitted marks use neutral SVGs. Existing AC-001 acceptance and independent browser evidence still required.
+- Review and acceptance: Pending as part of the final batch; no merge.
+- Handoff: Verify the integrated behavior before releasing dependents.
 
 [Ticket rules](TICKET-RULES.md)
