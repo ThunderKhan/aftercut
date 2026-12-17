@@ -140,3 +140,16 @@
 .tempo-landing .film-poster[data-unavailable="true"] .film-title{color:white}
 .tempo-landing .gallery-caption{display:flex;gap:9px;align-items:center;padding:14px 3px;font-size:19px;letter-spacing:-.04em}
 .tempo-landing .gallery-caption span{font-size:14px;color:#5a5a5a;margin-left:auto}
+
+/* Platform context is an inline text disclosure, not a brand logo or a new hero row. */
+.tempo-landing .hero .hero-description{position:relative;z-index:4}
+.tempo-landing .platform-term{padding:0;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:.18em}
+.tempo-landing .platform-term:is(:hover,:focus-visible){color:var(--blue)}
+.tempo-landing .platform-term:focus-visible{outline-offset:2px}
+.tempo-landing .platform-term:active{transform:none}
+.tempo-landing .platform-explanation{
+  position:absolute;inset-block-start:100%;inset-inline-start:50%;transform:translateX(-50%);
+  inline-size:min(18.5rem,100%);padding:8px 12px;border-radius:10px;background:var(--ink);color:white;
+  font-size:.8125rem;letter-spacing:normal;line-height:1.45;text-align:start;
+}
+.tempo-landing .platform-explanation[hidden]{display:none}
