@@ -24,7 +24,9 @@ test("shows exact AI identity on phone and in both themes with same-origin SVGs 
   const fallback = page.getByRole("region", { name: "Neutral fallback" });
   await expect(fallback.getByText("GPT-OSS 20B", { exact: true })).toBeVisible();
   await expect(fallback.getByText("Unknown model", { exact: true })).toBeVisible();
-  await expect(fallback.getByText("catalog/example-preview", { exact: true })).toBeVisible();
+  const rawId = fallback.getByText("catalog/example-preview", { exact: true });
+  await expect(rawId).toBeVisible();
+  await expect(rawId).toHaveCSS("display", "block");
 
   await expect.poll(async () => await page.locator("main img").evaluateAll((nodes) => ({
     count: nodes.length,
