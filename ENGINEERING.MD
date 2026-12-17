@@ -75,6 +75,12 @@ Concise file-referenced report covering 2.1–2.5, observed gaps, proposed evide
 - Verification: lint, typecheck, unit/integration/E2E, build, secret scan; 30+ representative offline evaluation cases and bounded live probes. Record actual results; never invent scores. Verify provider quotas, platform limits and deployment eligibility before enabling.
 - Keep public docs, README, contracts and owning specs synchronized with behavior. Update decisions when architecture changes; do not duplicate detailed specifications here.
 
+### Studio output: production vs. guest examples
+
+Guest mode MAY offer clearly labeled, opt-in examples, separate from live generation. To generate user output, production Studio MUST use a configured real provider; it MUST NOT serve sample, example, fictional, or prototype fixture output, even as a fallback. Show real provider settings. If the provider is unconfigured or unavailable, keep drafts editable and explain what blocks generation. Internal test fixtures are not user-facing.
+
+The project owner connects their provider through approved settings and runs live and manual tests. Never put provider credentials in the repository, chat, or logs. Provider qualification, privacy controls, and release gates still apply.
+
 ## 5. Definition of done
 
 Acceptance criteria met; direct evidence captured; regression checks pass; security/privacy and accessibility reviewed where affected; no unrelated changes or unexplained suppressions; docs updated; limitations and unverified behavior disclosed. Commit only authorized work in focused slices. A failed or unavailable check is not a pass.
