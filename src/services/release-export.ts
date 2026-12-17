@@ -1,6 +1,7 @@
 import { approvedPublicKit, type PublicKit } from "@/services/editorial-kit";
 
 export type ReleaseDownloadFormat = "txt" | "markdown" | "json";
+export const releaseJsonSchemaVersion = 1 as const;
 
 export type ReleaseDownload = Readonly<{
   filename: string;
@@ -84,7 +85,7 @@ export function buildReleaseDownload(
     return {
       filename: releaseFilename(title, "json"),
       mimeType: "application/json",
-      content: JSON.stringify({ schemaVersion: 1, title, description, hashtags, tags }, null, 2) + "\n",
+      content: JSON.stringify({ schemaVersion: releaseJsonSchemaVersion, title, description, hashtags, tags }, null, 2) + "\n",
     };
   }
 

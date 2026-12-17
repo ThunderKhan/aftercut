@@ -11,7 +11,7 @@ import {
   type EditorialDraft, type EditorialFields, type GeneratedKit,
 } from "@/services/editorial-kit";
 
-import { downloadApprovedRelease, downloadLabels, ReleaseDownloads } from "@/browser/release-downloads";
+import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleaseLens } from "@/browser/release-lens";
 import { ReleasePassport } from "@/browser/release-passport";
 import type { GuestProject } from "@/services/guest-project";
@@ -277,12 +277,13 @@ export function GuestEditorialKit({ project, kit }: {
     try {
       const persisted = await getGuestEditorial(scope, kit.id);
       try {
-        if (!downloadApprovedRelease(persisted, current.revision, format)) {
+        const receipt = downloadApprovedRelease(persisted, current.revision, format);
+        if (!receipt) {
           setSupersededRevision(savedRevision);
           setProblem("The saved revision changed. Review it before downloading.");
           return;
         }
-        setNotice(downloadLabels[format] + " download requested.");
+        setNotice(describeReleaseDownload(receipt, "saved-browser"));
       } catch {
         setProblem("This browser could not start the download. You can still copy the approved kit.");
       }

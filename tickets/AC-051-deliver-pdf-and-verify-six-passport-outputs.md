@@ -41,4 +41,10 @@ Evidence plan: Format matrix, parsed files, PDF page renders and failure trace. 
 - A revision edit makes clipboard actions unavailable until reapproved. An empty field does not replace the clipboard, and denied clipboard access offers read-only text for the selected field. A late response from an older account copy action doesn’t replace current feedback.
 - NOT RUN — browser, end-to-end and download evidence deferred. AC‑049 and AC‑050 prerequisites remain open; no CSV, PDF, cloud history, platform publishing or six-output acceptance claimed.
 
+### Requested-file receipts
+
+- Guest and account TXT, Markdown and JSON show the actual requested filename, Blob byte length and approval scope; structured JSON also shows its document schema version. No project IDs, revision IDs, private context or extra fields are added to the public files.
+- The receipt is presented after a browser download request, not as proof that a file was saved. Guest still verifies the current saved revision before building the file; the account preview still uses an explicitly approved revision in the current tab.
+- NOT RUN — browser delivery, full format round trips, CSV and PDF remain unverified. This does not complete AC-051.
+
 [Ticket rules](TICKET-RULES.md)
