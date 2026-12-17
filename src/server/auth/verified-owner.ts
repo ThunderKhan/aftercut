@@ -8,6 +8,7 @@ import { createPreviewSession } from "./session";
 
 const accountBrand = Symbol("verified-permanent-owner");
 const accountId = z.uuid();
+const dataSessions = new WeakMap<VerifiedVaultOwner, { bearer: string; expiry: number }>();
 
 export type VerifiedVaultOwner = Readonly<{
   [accountBrand]: true;
@@ -19,6 +20,12 @@ export type VerifiedVaultOwner = Readonly<{
 
 export function isVerifiedVaultOwner(value: unknown): value is VerifiedVaultOwner {
   return typeof value === "object" && value !== null && accountBrand in value && value[accountBrand] === true;
+}
+
+/** Request-local AAL2 only; use the bearer solely for the fixed, prequalified owned Data API. */
+export function requestOwnerDataBearer(owner: VerifiedVaultOwner) {
+  const session = isVerifiedVaultOwner(owner) ? dataSessions.get(owner) : undefined;
+  return session && session.expiry > Date.now() ? session.bearer : null;
 }
 
 export function sameOwnerOrigin(request: NextRequest, auth: PreviewAuth) {
@@ -53,7 +60,7 @@ export async function verifyPermanentOwner(
         (claims.aal !== "aal2" && (claims.aal !== "aal1" || user.factors?.some(factor => factor.status === "verified")))) return null;
     const authSessionId = accountId.safeParse(claims.session_id);
     if (!authSessionId.success) return null;
-    return {
+    const access: VerifiedVaultOwner = {
       [accountBrand]: true,
       authSessionId: authSessionId.data,
       ownerId: user.id,
@@ -64,6 +71,13 @@ export async function verifyPermanentOwner(
         return withCookies;
       },
     };
+    // Project Data API preview requires AAL2, matching its reviewed direct
+    // database policy. Do not change the existing Studio and vault verifier.
+    if (claims.aal === "aal2" && claims.iss === auth.supabaseUrl + "/auth/v1" && claims.role === "authenticated" &&
+        typeof claims.exp === "number" && Number.isSafeInteger(claims.exp) && claims.exp * 1_000 > Date.now()) {
+      dataSessions.set(access, { bearer: token, expiry: Math.min(claims.exp * 1_000, Date.now() + 15_000) });
+    }
+    return access;
   } catch {
     return null;
   }
