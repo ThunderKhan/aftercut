@@ -1,8 +1,8 @@
 # AC-015 — Open a labelled offline release example
 
-- Status: OPEN
+- Status: IN_PROGRESS
 - Priority: P0
-- Owner: Unassigned
+- Owner: Codex
 - Blocked by: [AC-012](AC-012-recover-a-failed-generation-without-duplicating-work.md) (guest release workflow)
 - Shared write scope: Demo route and fictional media set
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T03, [03.PRD.MD](../docs/03.PRD.MD) R01, R14, [05.UI-UX.MD](../docs/05.UI-UX.MD), [06.QA.MD](../docs/06.QA.MD), [08.DESIGN.MD](../docs/08.DESIGN.MD), [12.SECURITY.MD](../docs/12.SECURITY.MD)
@@ -27,12 +27,12 @@ Evidence plan: Optimized media manifest, selection rationale, network trace and 
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: Codex on `ac/AC-015-offline-demo`.
+- Base and tested revisions: `61943f059fb77b2be67fad18b14a538ffa2d2ab0` → NOT RUN on staging branch.
+- PR and artifacts: PR not opened; [fictional media manifest and verification plan](../evidence/ac-015/README.md).
+- Checks: NOT RUN; browser, build, lint, type, test and secret checks deferred to end-of-batch verification. No live provider or hosting calls.
+- Limitations and outstanding blockers: AC-012 remains a prerequisite for integrated acceptance. Local artwork failure, keyboard and responsive behavior are not yet verified.
+- Review and acceptance: Pending; no acceptance boxes checked.
+- Handoff: Run the combined checks in the evidence plan before opening the downstream AC-016 gate.
 
 [Ticket rules](TICKET-RULES.md)

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <defs>
+    <linearGradient id="desk" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#25251f"/>
+      <stop offset="1" stop-color="#141613"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#f18e49"/>
+      <stop offset=".56" stop-color="#d45325"/>
+      <stop offset="1" stop-color="#8e2f1a"/>
+    </linearGradient>
+    <pattern id="scans" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 1h6" stroke="#f5d6a0" stroke-width="1" opacity=".11"/>
+    </pattern>
+  </defs>
+  <path fill="url(#desk)" d="M0 0h1200v720H0z"/>
+  <g fill="none" stroke="#f6dfb2" stroke-width="2" opacity=".4">
+    <path d="M66 127V69h61m946 0h61v58M66 593v58h61m946 0h61v-58"/>
+    <path d="M71 365h44m970 0h44M600 89v28m0 486v28"/>
+  </g>
+  <circle cx="600" cy="352" r="254" fill="none" stroke="#dad0a7" opacity=".18"/>
+  <circle cx="600" cy="352" r="279" fill="none" stroke="#dad0a7" stroke-dasharray="2 13" opacity=".34"/>
+  <g transform="rotate(-10 602 363)">
+    <path fill="#0d100b" opacity=".65" d="M-145 248h1490v307H-145z"/>
+    <path fill="#f0e1bf" d="M-145 199h1490v315H-145z"/>
+    <path fill="#362e23" d="M-145 244h1490v224H-145z"/>
+    <g fill="#1e2019">
+      <rect x="-117" y="214" width="24" height="14" rx="3"/><rect x="-64" y="214" width="24" height="14" rx="3"/><rect x="-11" y="214" width="24" height="14" rx="3"/><rect x="42" y="214" width="24" height="14" rx="3"/><rect x="95" y="214" width="24" height="14" rx="3"/><rect x="148" y="214" width="24" height="14" rx="3"/><rect x="201" y="214" width="24" height="14" rx="3"/><rect x="254" y="214" width="24" height="14" rx="3"/><rect x="307" y="214" width="24" height="14" rx="3"/><rect x="360" y="214" width="24" height="14" rx="3"/><rect x="413" y="214" width="24" height="14" rx="3"/><rect x="466" y="214" width="24" height="14" rx="3"/><rect x="519" y="214" width="24" height="14" rx="3"/><rect x="572" y="214" width="24" height="14" rx="3"/><rect x="625" y="214" width="24" height="14" rx="3"/><rect x="678" y="214" width="24" height="14" rx="3"/><rect x="731" y="214" width="24" height="14" rx="3"/><rect x="784" y="214" width="24" height="14" rx="3"/><rect x="837" y="214" width="24" height="14" rx="3"/><rect x="890" y="214" width="24" height="14" rx="3"/><rect x="943" y="214" width="24" height="14" rx="3"/><rect x="996" y="214" width="24" height="14" rx="3"/><rect x="1049" y="214" width="24" height="14" rx="3"/><rect x="1102" y="214" width="24" height="14" rx="3"/><rect x="1155" y="214" width="24" height="14" rx="3"/><rect x="1208" y="214" width="24" height="14" rx="3"/><rect x="1261" y="214" width="24" height="14" rx="3"/><rect x="1314" y="214" width="24" height="14" rx="3"/>
+      <rect x="-117" y="486" width="24" height="14" rx="3"/><rect x="-64" y="486" width="24" height="14" rx="3"/><rect x="-11" y="486" width="24" height="14" rx="3"/><rect x="42" y="486" width="24" height="14" rx="3"/><rect x="95" y="486" width="24" height="14" rx="3"/><rect x="148" y="486" width="24" height="14" rx="3"/><rect x="201" y="486" width="24" height="14" rx="3"/><rect x="254" y="486" width="24" height="14" rx="3"/><rect x="307" y="486" width="24" height="14" rx="3"/><rect x="360" y="486" width="24" height="14" rx="3"/><rect x="413" y="486" width="24" height="14" rx="3"/><rect x="466" y="486" width="24" height="14" rx="3"/><rect x="519" y="486" width="24" height="14" rx="3"/><rect x="572" y="486" width="24" height="14" rx="3"/><rect x="625" y="486" width="24" height="14" rx="3"/><rect x="678" y="486" width="24" height="14" rx="3"/><rect x="731" y="486" width="24" height="14" rx="3"/><rect x="784" y="486" width="24" height="14" rx="3"/><rect x="837" y="486" width="24" height="14" rx="3"/><rect x="890" y="486" width="24" height="14" rx="3"/><rect x="943" y="486" width="24" height="14" rx="3"/><rect x="996" y="486" width="24" height="14" rx="3"/><rect x="1049" y="486" width="24" height="14" rx="3"/><rect x="1102" y="486" width="24" height="14" rx="3"/><rect x="1155" y="486" width="24" height="14" rx="3"/><rect x="1208" y="486" width="24" height="14" rx="3"/><rect x="1261" y="486" width="24" height="14" rx="3"/><rect x="1314" y="486" width="24" height="14" rx="3"/>
+    </g>
+    <path fill="url(#panel)" d="M189 244h298v224H189zm514 0h298v224H703z"/>
+    <path fill="#e98143" d="M497 244h196v224H497z"/>
+    <g fill="#3f2e23">
+      <path d="m194 431 85-86 112 48 96-64v139H194z"/>
+      <path d="m497 440 27-62 54 33 43-78 72 97v39H497z"/>
+      <path d="m703 430 76-53 72 36 90-79 60 31v103H703z"/>
+    </g>
+    <g fill="none" stroke="#ffdbac" stroke-width="2" opacity=".64">
+      <circle cx="373" cy="314" r="40"/>
+      <path d="M570 299h49m-24-24v48M787 307h142m-142 18h94"/>
+    </g>
+    <path fill="url(#scans)" d="M189 244h812v224H189z"/>
+  </g>
+  <g transform="translate(830 483)">
+    <rect width="180" height="87" rx="11" fill="#ede1c7"/>
+    <path fill="#e86d38" d="M15 16h10v54H15z"/>
+    <path d="M42 26h119m-119 17h83m-83 17h102" fill="none" stroke="#4e4b3a" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>
