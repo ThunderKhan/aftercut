@@ -75,8 +75,9 @@ for (const [start, info] of graph) {
       console.error("Forbidden server or nonliteral import:", local(start), "→", local(file));
       process.exitCode = 1;
     }
-    if (provider && (node.opaque || guestExamples.has(local(file)))) {
-      console.error("Forbidden guest example or nonliteral import in generation:", local(start), "→", local(file));
+    const filePath = local(file);
+    if (provider && (node.opaque || guestExamples.has(filePath) || filePath.startsWith("src/app/_landing-tempo/"))) {
+      console.error("Forbidden guest example or nonliteral import in generation:", local(start), "→", filePath);
       process.exitCode = 1;
     }
     pending.push(...node.edges);

@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]] as const) {
-  test(`${name}: the public landing and single guest preview are keyboard-accessible`, async ({ page, baseURL }, testInfo) => {
+  test(name + ": aftercut keeps the Tempo landing controls local and accessible", async ({ page, baseURL }, testInfo) => {
     await page.setViewportSize({ width, height });
-    await page.emulateMedia({ reducedMotion: name === "phone" ? "reduce" : "no-preference" });
+    const reduced = name === "phone";
+    await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
     const errors: string[] = [];
     const external: string[] = [];
     const apiRequests: string[] = [];
@@ -16,39 +17,86 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     page.on("pageerror", error => errors.push(error.message));
     expect((await page.goto("/"))?.status()).toBe(200);
     await expect(page).toHaveTitle(/Aftercut/);
+    const icon = page.locator('head link[rel="icon"][type="image/svg+xml"]');
+    await expect(icon).toHaveAttribute("href", "/landing-tempo/aftercut-icon.svg");
+    expect((await page.request.get("/landing-tempo/aftercut-icon.svg")).ok()).toBe(true);
 
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 1 })).toHaveText(/The edit is done\.\s*Get it ready to release\./);
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Cut to release.");
     const skip = page.getByRole("link", { name: "Skip to content" });
     await page.keyboard.press("Tab");
     await expect(skip).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(main).toBeFocused();
+    await expect(page.locator("#content")).toBeFocused();
 
     const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
-    await expect(header.getByRole("link", { name: "How it works" })).toHaveAttribute("href", "#workflow");
-    await expect(page.locator('a[href="/demo"]')).toHaveCount(0);
+    const resources = header.getByRole("button", { name: "Resources", exact: true });
+    await resources.press("ArrowDown");
+    const nav = header.getByRole("navigation", { name: "Main", exact: true });
+    const guide = nav.getByRole("link", { name: "Studio guide", exact: true });
+    await expect(guide).toBeFocused();
+    await expect(nav.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
+    await guide.press("Escape");
+    await expect(resources).toBeFocused();
+    await expect(resources).toHaveAttribute("aria-expanded", "false");
 
-    const preview = main.locator("#guest-preview");
-    await expect(preview).toHaveCount(1);
-    const open = preview.getByText("Try the guest sample", { exact: true });
-    await open.press("Enter");
-    const title = preview.getByLabel("Title", { exact: true });
-    await expect(title).toBeVisible();
-    await title.fill("Synthetic preview title");
-    await preview.getByLabel("Description", { exact: true }).fill("Synthetic description for a public preview.");
-    await preview.getByRole("button", { name: "Review sample copy" }).press("Enter");
-    const review = preview.getByRole("region", { name: "Sample review" });
-    await expect(review.getByText("Synthetic preview title", { exact: true })).toBeVisible();
-    await expect(preview.getByText("Sample copy ready to review below. Nothing was saved.", { exact: true })).toBeVisible();
+    const hero = main.locator(".hero");
+    const platform = hero.getByRole("button", { name: "YouTube", exact: true });
+    await page.locator("#content").focus();
+    await page.keyboard.press("Tab");
+    await expect(platform).toBeFocused();
+    const detail = hero.getByRole("tooltip");
+    await expect(detail).toHaveText("AI generation requires a configured provider. Guest drafts never call AI. Aftercut prepares the copy, not the upload.");
+    await page.keyboard.press("Escape");
+    await expect(platform).toBeFocused();
+    await expect(detail).toBeHidden();
+
+    const carousel = hero.getByRole("region", { name: "Release studies" });
+    const slot = carousel.locator('[data-slot="0"]');
+    const center = slot.locator("video");
+    await expect(center).toHaveAttribute("src", "/landing-tempo/media/velocity.mp4");
+    const choice = hero.getByRole("button", { name: /^Select /, pressed: true });
+    await expect(choice).toHaveCount(1);
+    await hero.getByRole("button", { name: "Next study", exact: true }).press("Enter");
+    await expect(center).toHaveAttribute("src", "/landing-tempo/media/wave.mp4");
+    await hero.getByRole("button", { name: "Previous study", exact: true }).press("Enter");
+    await expect(center).toHaveAttribute("src", "/landing-tempo/media/velocity.mp4");
+    if (reduced) await expect(page.getByRole("button", { name: "Resume page motion" })).toBeVisible();
+
+    const openReel = hero.getByRole("button", { name: "Watch release reel", exact: true });
+    await openReel.press("Enter");
+    const reel = page.getByRole("dialog", { name: "Release reel", exact: true });
+    await expect(reel).toBeVisible();
+    await expect(reel.locator("video")).toHaveAttribute("src", "/landing-tempo/media/reel.mp4");
+    await expect(reel.getByRole("button", { name: "Close reel", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(reel).toHaveCount(0);
+    await expect(openReel).toBeFocused();
+
+    await expect(main.locator("#guest-preview")).toHaveCount(1);
+    const board = main.locator("#canvas");
+    await expect(board.getByText("01 / Guest Studio preview", { exact: true })).toBeVisible();
+    const sample = board.getByRole("region", { name: "Guest Studio preview, fictional release, no draft is saved", exact: true });
+    await expect(sample).toHaveCount(1);
+    const prepared = sample.getByRole("textbox", { name: "Prepared fictional release brief", exact: true });
+    await expect(prepared).toHaveAttribute("readonly", "");
+    await expect(prepared).toHaveValue(/Blue Hour/);
+    if (reduced) {
+      await sample.getByRole("button", { name: "See title options", exact: true }).press("Enter");
+      await expect(sample.getByRole("button", { name: /^Select prepared title option:/ })).toHaveCount(3);
+      await sample.getByRole("button", { name: "Reset preview", exact: true }).press("Enter");
+      await expect(prepared).toHaveValue(/Blue Hour/);
+    }
+    await expect(main.locator("#storyboard")).toBeVisible();
+    await expect(main.locator("#release-studies").locator("article")).toHaveCount(3);
+    await expect(page.locator('a[href="/demo"]')).toHaveCount(0);
     expect(apiRequests).toEqual([]);
     expect(external).toEqual([]);
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: testInfo.outputPath(name + ".png"), fullPage: true, animations: "disabled" });
 
-    await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true, animations: "disabled" });
-    const studio = main.getByRole("link", { name: "Open Studio" }).first();
+    const studio = hero.getByRole("link", { name: "Open Studio", exact: true });
     await expect(studio).toHaveAttribute("href", "/studio/new");
     await studio.press("Enter");
     await expect(page).toHaveURL(/\/studio\/new$/);
