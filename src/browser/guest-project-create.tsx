@@ -99,7 +99,7 @@ export function GuestProjectCreate() {
             <button className="studio-primary" type="submit" disabled={pending}>{pending ? "Saving draft…" : "Create local draft"}</button>
             <Link className="guest-text-link" href="/studio">All projects</Link>
           </div>
-          <p className="guest-setup-note">Drafts stay in this browser. No account or provider key needed.</p>
+          <p className="guest-setup-note">This is a guest draft. It stays in this browser, and its template doesn’t use a provider.</p>
         </form>
       </section>
 

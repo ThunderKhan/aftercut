@@ -384,3 +384,20 @@
 @media (min-width: 22rem) and (max-width: 63.999rem) {
   .guest-workflow-nav ol { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+
+.guest-account-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-block: 1.25rem;
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--studio-rule);
+  color: var(--secondary);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.guest-account-entry > div { min-inline-size: 0; flex: 1 1 18rem; }
+.guest-account-entry .guest-account-entry-title { color: var(--ink); font-weight: 650; }

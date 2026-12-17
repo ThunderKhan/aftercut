@@ -131,10 +131,10 @@ function QuickKitDraft({ project, savedKit, onSaveKit, onRetryOpen, editor, stor
     <section id="release-kit" tabIndex={-1} aria-labelledby={headingId} className="guest-kit-workbench guest-workflow-target">
       <div className="guest-kit-top">
         <div className="min-w-0">
-          <h2 id={headingId} ref={heading} tabIndex={-1}>{saved ? "Review your sample kit" : "Make a release kit"}</h2>
+          <h2 id={headingId} ref={heading} tabIndex={-1}>{saved ? "Review your sample kit" : "Build a guest sample kit"}</h2>
           <p className="guest-kit-explainer">{saved ? "Edit the words and approve the revision before you copy or download." : releaseLanguage(project.type).angle}</p>
           <p className="guest-kit-source">
-            Template sample{language.success && " · " + sampleLanguageName[language.data]} · No AI request
+            Guest template{language.success && " · " + sampleLanguageName[language.data]} · No provider call
           </p>
           {!language.success && !saved && (
             <p role="alert" className="guest-error">This language has no local template. Start a new draft in English or Hindi.</p>
