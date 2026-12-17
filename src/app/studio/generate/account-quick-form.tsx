@@ -61,6 +61,8 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
   const keyInput = useRef<HTMLInputElement>(null);
   const operation = useRef<AbortController | null>(null);
   const outcomeHeading = useRef<HTMLHeadingElement>(null);
+  const checkAccessButton = useRef<HTMLButtonElement>(null);
+  const restoreAccessFocus = useRef(false);
 
   const selected = choice && access.state === "ready" ? access.selections.find(row =>
     row.provider === choice.providerId && row.model === choice.modelId) : undefined;
@@ -94,6 +96,11 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
     };
   }, [mayCheckAccess]);
   useEffect(() => { if (result) outcomeHeading.current?.focus(); }, [result]);
+  useEffect(() => {
+    if (pending || !restoreAccessFocus.current) return;
+    restoreAccessFocus.current = false;
+    checkAccessButton.current?.focus();
+  }, [pending]);
 
   function choose(next: ProviderPickerSelection | null) {
     if (keyInput.current) keyInput.current.value = "";
@@ -209,6 +216,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
   }
 
   function stopWaiting() {
+    restoreAccessFocus.current = true;
     operation.current?.abort();
     operation.current = null;
     setPending(false);
@@ -267,7 +275,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
               Sign in<span className="sr-only"> (opens in a new tab)</span>
             </Link>}
             <div className={styles.actions}>
-              {mayCheckAccess && <button type="button" onClick={() => void checkAccess()}
+              {mayCheckAccess && <button type="button" ref={checkAccessButton} onClick={() => void checkAccess()}
                 disabled={access.state === "checking"}>{access.state === "ready" ? "Refresh account access" : "Check account access"}</button>}
               <Link href="/settings" prefetch={false} target="_blank" rel="noopener noreferrer">
                 Manage saved keys<span className="sr-only"> (opens in a new tab)</span>
