@@ -1,10 +1,11 @@
-import type { ReactNode, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import Link from "next/link";
 
 import styles from "./studio-workspace.module.css";
 
 type Surface = "projects" | "new" | "project" | "account" | "generate" | "settings";
 type Destination = "projects" | "account" | "generate" | "settings" | "help" | "login";
+type ProjectExit = ComponentProps<typeof Link>["onNavigate"];
 
 const destinations = {
   projects: { label: "Projects", href: "/studio", icon: "M3 5.5h4.5l1.7 2H17v8H3z" },
@@ -33,7 +34,11 @@ export function StudioGuideLink({ children }: { children: ReactNode }) {
   );
 }
 
-function WorkspaceNavigation({ surface, hideSettings }: { surface: Surface; hideSettings: boolean }) {
+function WorkspaceNavigation({ surface, hideSettings, onProjectExit }: {
+  surface: Surface;
+  hideSettings: boolean;
+  onProjectExit?: ProjectExit;
+}) {
   function entry(key: Destination) {
     if (hideSettings && surface !== "settings" && key === "settings") return null;
     const target = destinations[key];
@@ -47,6 +52,7 @@ function WorkspaceNavigation({ surface, hideSettings }: { surface: Surface; hide
           className={key === "login" ? styles.signIn : styles.navigationLink}
           aria-current={current}
           prefetch={false}
+          {...(key === "projects" && onProjectExit ? { onNavigate: onProjectExit } : {})}
           target={separate ? "_blank" : undefined}
           rel={separate ? "noopener noreferrer" : undefined}
         >
@@ -73,7 +79,7 @@ function WorkspaceNavigation({ surface, hideSettings }: { surface: Surface; hide
 }
 
 export function StudioFrame({
-  title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef, surface = "project",
+  title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef, surface = "project", onProjectExit,
 }: {
   title: string;
   lead: string;
@@ -84,12 +90,14 @@ export function StudioFrame({
   hideSettings?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   surface?: Surface;
+  onProjectExit?: ProjectExit;
 }) {
   return (
     <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined} data-studio-surface={surface}>
       <a className="studio-skip" href="#studio-main">Skip to content</a>
       <header className={styles.appBar} aria-label="Studio toolbar">
-        <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio projects" prefetch={false}>
+        <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio projects" prefetch={false}
+          {...(onProjectExit ? { onNavigate: onProjectExit } : {})}>
           <span>Aftercut<span aria-hidden="true" className={styles.brandDot}>.</span></span>
         </Link>
         <div className={styles.toolbar}>
@@ -100,7 +108,8 @@ export function StudioFrame({
             </ol>
           </div>
           <Link className={surface === "projects" ? "studio-primary" : `guest-quiet ${styles.secondaryAction}`}
-            href={actionHref} prefetch={false}>{actionLabel}</Link>
+            href={actionHref} prefetch={false}
+            {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: onProjectExit } : {})}>{actionLabel}</Link>
         </div>
         <details className={styles.mobileNavigation}>
           <summary>
@@ -110,11 +119,11 @@ export function StudioFrame({
             <svg className={styles.disclosureChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
               fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg>
           </summary>
-          <WorkspaceNavigation surface={surface} hideSettings={hideSettings} />
+          <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />
         </details>
       </header>
       <aside className={styles.rail}>
-        <WorkspaceNavigation surface={surface} hideSettings={hideSettings} />
+        <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />
       </aside>
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         <div className={`studio-intro ${styles.intro}`}>
