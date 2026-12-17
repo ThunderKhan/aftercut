@@ -25,7 +25,7 @@ These are proposed probe ceilings only. Production limits belong to AC-009.
 
 ## Reproduction
 
-Run in Node 24.2+ with no dependencies. The first command uses [synthetic responses only](probe.test.mjs). The next two commands must exit 1 without sending a request.
+Run in Node 24.4+ with no dependencies. The first command uses [synthetic responses only](probe.test.mjs). The next two commands must exit 1 without sending a request.
 
 ```sh
 node --test docs/evidence/AC-003/probe.test.mjs
