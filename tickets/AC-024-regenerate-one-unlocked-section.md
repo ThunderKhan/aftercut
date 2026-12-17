@@ -27,12 +27,13 @@ Evidence plan: Minimized property counterexample on failure, deterministic repla
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: Local section guard · `ac/AC-024-local-section-guard`
+- Base and tested revisions: `6dbad77a29273cffe64caf3c292aa1a773cf7b75` plus the source overlay; no runtime checks.
+- PR and artifacts: [Section-change service](../src/services/generation/section-change.ts). No PR. Local proposals only; no generation, route, provider, UI or persistence.
+- PASS — Scoped `tsc --noEmit` over the new source and imports, `eslint --max-warnings=0` on the new source and `git diff --cached --check`.
+- NOT RUN — Randomized lock sequences, browser, live inference, full build and project checks are deferred.
+- Limitations and outstanding blockers: AC-022 Deep and AC-013 acceptance remain open. This covers one selected title (all strategies share the titles lock), plain description text, hashtags or newline-delimited tags. No rich-text rewriting or section instructions yet.
+- Review and acceptance: Pending. This preparation does not release AC-025.
+- Handoff: Use fresh host-owned IDs and current locks, never a model-supplied state. Reject a locked target before dispatch. Reconcile only against a freshly read edition. Save the proposed unapproved draft and locks together with an atomic owner/project/input/kit/revision check. Do not mutate original generation evidence. Unchanged, stale or invalid results leave the current state untouched.
 
 [Ticket rules](TICKET-RULES.md)
