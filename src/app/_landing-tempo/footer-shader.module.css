@@ -2,7 +2,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 55% 40%, rgb(172 108 76 / 9%), transparent 68%);
+  background: radial-gradient(ellipse at 62% 60%, rgb(236 78 2 / 6%), transparent 68%);
+  mask-image: linear-gradient(transparent, black 40%, black 70%, transparent);
 }
 
 .canvas {

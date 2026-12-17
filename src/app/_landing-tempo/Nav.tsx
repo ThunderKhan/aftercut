@@ -1,23 +1,61 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight } from "./icons";
+import { useEffect, useRef, useState } from "react";
+import { X } from "./icons";
 import "./landing-navigation.css";
 
-export function Logo(){return <Link href="/" className="wordmark" aria-label="Aftercut home"><Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} />Aftercut</Link>}
-
 export function Nav() {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !header.current?.contains(event.target)) setOpen(false);
+    }
+    const desktop = matchMedia("(min-width: 48rem)");
+    const close = () => setOpen(false);
+    desktop.addEventListener("change", close);
+    document.addEventListener("pointerdown", dismiss);
+    return () => {
+      desktop.removeEventListener("change", close);
+      document.removeEventListener("pointerdown", dismiss);
+    };
+  }, [open]);
+
   return (
-    <header className="top landing-nav">
-      <Logo />
-      <nav aria-label="Main">
-        <Link href="/#guest-preview" prefetch={false}>How it works</Link>
-        <Link href="/docs" prefetch={false}>Docs</Link>
-      </nav>
-      <div className="top-actions">
-        <Link className="landing-nav-login" href="/login" prefetch={false}>Log in</Link>
-        <Link className="btn landing-nav-cta" href="/studio/new" prefetch={false}>
-          Open Studio <ArrowUpRight size={17} />
+    <header className="landing-nav" ref={header}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+      onKeyDown={event => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}>
+      <div className="nav-inner">
+        <Link href="/" className="wordmark" aria-label="Aftercut home" onClick={() => setOpen(false)}>
+          <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={36} height={36} />Aftercut
         </Link>
+        <button className="nav-toggle" ref={toggle} type="button" aria-controls="landing-menu" aria-expanded={open}
+          aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen(!open)}>
+          {open ? <X size={22} /> : (
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+              <path d="M2 7h18M2 15h18" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+            </svg>
+          )}
+        </button>
+        <nav id="landing-menu" data-open={open} aria-label="Main" onClick={() => setOpen(false)}>
+          <a href="#guest-preview">How it works</a>
+          <Link href="/docs" prefetch={false}>Docs</Link>
+          <Link href="/login" className="mobile-login" prefetch={false}>Log in</Link>
+        </nav>
+        <div className="top-actions">
+          <Link className="landing-nav-login" href="/login" prefetch={false}>Log in</Link>
+          <Link className="btn" href="/studio/new" prefetch={false}>Open Studio</Link>
+        </div>
       </div>
     </header>
   );

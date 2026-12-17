@@ -1,40 +1,61 @@
 .tempo-landing .landing-kit {
+  margin-top: var(--landing-section-space);
+  padding-block: clamp(4rem, 7vw, 6rem);
+  background: var(--landing-surface-warm);
+  scroll-margin-top: 5rem;
+}
+.tempo-landing .kit-layout {
   display: grid;
-  gap: 1.5rem;
-  margin-block-start: clamp(4rem, 9vw, var(--landing-section-space));
-  color: var(--landing-ink);
+  align-items: center;
+  gap: 32px;
 }
 .tempo-landing .landing-kit h2 {
-  max-inline-size: 15ch;
-  margin-block-end: .75rem;
-  font-size: clamp(2rem, 4.5vw, var(--landing-section-size));
-  font-weight: 400;
-  letter-spacing: -.04em;
-  line-height: 1.08;
+  max-width: 12ch;
+  margin-bottom: 24px;
+  font-size: var(--landing-section-size);
+  line-height: 1.06;
+  letter-spacing: -.05em;
   text-wrap: balance;
 }
-.tempo-landing .landing-kit :is(p, dd) {
-  max-inline-size: 54ch;
+.tempo-landing .landing-kit p {
+  max-width: 44ch;
   color: var(--landing-ink-secondary);
-  line-height: 1.6;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  margin-block-end: 12px;
 }
-.tempo-landing .landing-kit-fields > div {
-  padding: .9rem 0;
-  border-block-start: 1px solid var(--landing-border);
-}
-.tempo-landing .landing-kit-fields dt { font-weight: 500; }
-.tempo-landing .landing-kit-fields dd { margin: .25rem 0 0; }
 .tempo-landing .landing-kit a {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-height: 44px;
+  font-weight: 500;
   color: var(--landing-action-ink);
   text-decoration: underline;
-  text-underline-offset: .18em;
+  text-underline-offset: .2em;
 }
+.tempo-landing .kit-sheet {
+  min-width: 0;
+  padding: clamp(24px, 4vw, 48px);
+  background: white;
+  box-shadow: 0 2px 6px rgb(50 35 25 / 5%), 0 20px 48px -24px rgb(50 35 25 / 22%);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.tempo-landing .kit-sheet figcaption { font-size: 1.25rem; font-weight: 500; letter-spacing: -.02em; }
+.tempo-landing .kit-sheet dl > div {
+  display: grid;
+  gap: 6px 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--landing-border-subtle);
+  margin-top: 16px;
+}
+.tempo-landing .kit-sheet dt { color: var(--landing-ink-tertiary); font-size: .875rem; line-height: 1.7; }
 @media (min-width: 52rem) {
-  .tempo-landing .landing-kit {
+  .tempo-landing .kit-layout {
     grid-template-columns: minmax(0, .7fr) minmax(0, 1fr);
-    gap: clamp(2.5rem, 7vw, 7rem);
+    gap: clamp(40px, 7vw, 112px);
   }
+}
+@media (min-width: 62rem) {
+  .tempo-landing .kit-sheet dl > div { grid-template-columns: 7rem minmax(0, 1fr); }
 }

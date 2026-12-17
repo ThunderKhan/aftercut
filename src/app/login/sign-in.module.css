@@ -52,20 +52,10 @@
 .mark {
   display: inline-grid;
   place-items: center;
-  min-block-size: 3rem;
-  min-inline-size: 3rem;
-  border-radius: 50%;
-  background: #423731;
-  color: var(--sign-paper);
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -.04em;
-  text-decoration: none;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  border-radius: 10px;
 }
-
-.mark:hover { background: #50423b; }
-
-.markDot { color: #ff9a70; }
 
 .card h1 {
   margin-block: 1.25rem .45rem;

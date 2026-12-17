@@ -10,9 +10,8 @@ import "./_landing-tempo/tempo-globals.css";
 import "./_landing-tempo/home.css";
 
 export const metadata: Metadata = {
-  title: "Aftercut Studio",
+  title: "Aftercut — YouTube release copy for songs and films",
   description: "Write, review and export a film or music release kit: title, description, hashtags and YouTube tags.",
-  icons: { icon: [{ url: "/landing-tempo/aftercut-icon.svg", sizes: "any", type: "image/svg+xml" }] },
 };
 
 export default function Home() {
@@ -23,13 +22,9 @@ export default function Home() {
       <div id="content" tabIndex={-1}>
         <main aria-label="Aftercut Studio">
           <Hero />
-          <section className="wrap block-gap" id="canvas" tabIndex={-1}>
-            <div className="section-intro">
-              <div id="guest-preview" tabIndex={-1}>
-                <h2 className="display">Shape the <em>release.</em></h2>
-              </div>
-            </div>
-            <StudioBoard referenceArt={{ src: "/landing/proof/paper-edit.webp", alt: "Three contact prints of a city at dusk on an editor’s worktable" }} />
+          <section className="wrap block-gap" id="guest-preview" tabIndex={-1} aria-labelledby="preview-title">
+            <h2 id="preview-title" className="display">Shape the release.</h2>
+            <StudioBoard />
           </section>
           <ReleaseKit />
           <FAQ />

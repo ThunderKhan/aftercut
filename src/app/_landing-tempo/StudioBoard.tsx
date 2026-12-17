@@ -1,132 +1,210 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { usePaused } from "./MotionProvider";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Check, Pause, Play, RotateCcw } from "./icons";
+import { useMotion, useVisible } from "./MotionProvider";
+import { advance, cues, example, initialBoard, stages, takeOver, titles, type Preview, type Stage } from "./studio/walkthrough";
 import styles from "./studio/studio.module.css";
 
-type Step = "Brief" | "Edit" | "Review";
-const guidedTopic = "Blue Hour, a short film set at dusk";
-const next: Record<Step, Step | null> = { Brief: "Edit", Edit: "Review", Review: null };
-const sampleTitle = "Blue Hour";
-const alternatives = [sampleTitle, "Blue Hour: A short film", "The City at Last Light"] as const;
-const sampleDescription = "A short film about a city winding down, seen through the last light of the day.";
-const motionQuery = "(prefers-reduced-motion: reduce)";
-const getMotion = () => window.matchMedia(motionQuery).matches;
-const hasObserver = () => typeof IntersectionObserver !== "undefined";
-const subscribeStatic = () => () => undefined;
-function subscribe(listener: () => void) {
-  const query = window.matchMedia(motionQuery);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
-}
-
-export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; alt: string } }) {
+export function StudioBoard() {
+  const [board, setBoard] = useState(initialBoard);
   const root = useRef<HTMLElement>(null);
-  const paused = usePaused();
-  const canObserve = useSyncExternalStore(subscribeStatic, hasObserver, () => false);
-  const reduced = useSyncExternalStore(subscribe, getMotion, () => true);
-  const [referenceAdded, setReferenceAdded] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [tour, setTour] = useState(false);
-  const [frame, setFrame] = useState(0);
-  const [step, setStep] = useState<Step>("Brief");
+  const workspace = useRef<HTMLDivElement>(null);
+  const pointer = useRef<HTMLSpanElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const focusStep = useRef(false);
-  const stepHeading = useRef<HTMLHeadingElement>(null);
-  const [topic, setTopic] = useState(sampleTitle);
-  const [format, setFormat] = useState("Short film");
-  const [hashtag, setHashtag] = useState("#BlueHour");
-  const [title, setTitle] = useState(sampleTitle);
-  const [description, setDescription] = useState(sampleDescription);
-  const [model, setModel] = useState("gpt-oss");
-  const active = tour && visible && !paused && !reduced;
+  const { paused, reduced } = useMotion();
+  const visible = useVisible(root, 0.2);
+  const { copy, cue, dirty } = board;
+  const { stage, title } = copy;
+  const playing = cue !== null;
+  const active = playing && visible && !paused;
+  const action = cue === null ? null : cues[cue];
+  const spot = action?.spot;
 
   useEffect(() => {
-    const node = root.current;
-    if (!node || typeof IntersectionObserver === "undefined") return;
-    let inView = false;
-    const sync = () => setVisible(inView && !document.hidden);
-    const observer = new IntersectionObserver(([entry]) => {
-      inView = Boolean(entry?.isIntersecting);
-      sync();
-    });
-    observer.observe(node);
-    document.addEventListener("visibilitychange", sync);
-    return () => { observer.disconnect(); document.removeEventListener("visibilitychange", sync); };
-  }, []);
-
-  useEffect(() => {
-    if (!active) return;
-    const timer = window.setTimeout(() => {
-      if (frame < 14) { setFrame(frame + 1); return; }
-      const following = next[step];
-      if (following) { setStep(following); setFrame(0); }
-      else setTour(false);
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [active, frame, step]);
+    if (!active || !action) return;
+    const timer = setTimeout(() => setBoard(current => current.cue === cue ? advance(current) : current), action.delay);
+    return () => clearTimeout(timer);
+  }, [active, action, cue]);
 
   useLayoutEffect(() => {
     if (!focusStep.current) return;
     focusStep.current = false;
-    stepHeading.current?.focus();
-  }, [step]);
+    heading.current?.focus();
+  }, [stage]);
 
-  function choose(value: Step) {
-    setTour(false);
-    if (step !== value) focusStep.current = true;
-    setStep(value);
+  useLayoutEffect(() => {
+    const area = workspace.current;
+    const cursor = pointer.current;
+    const target = area?.querySelector<HTMLElement>('[data-spot="' + spot + '"]');
+    if (!active || !area || !target || !cursor) return;
+    function position() {
+      if (!area || !target || !cursor) return;
+      const box = area.getBoundingClientRect();
+      const item = target.getBoundingClientRect();
+      const x = item.left - box.left + item.width * (spot === "topic" ? .22 : .55);
+      const y = item.top - box.top + item.height * .52;
+      cursor.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+    }
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(area);
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [active, spot, stage]);
+
+  function stop() {
+    setBoard(current => takeOver(current));
   }
 
+  function change(patch: Partial<Preview>) {
+    setBoard(current => takeOver(current, patch));
+  }
+
+  function go(stage: Stage) {
+    focusStep.current = true;
+    change({ stage });
+  }
+
+  function reset() {
+    focusStep.current = true;
+    setBoard(initialBoard);
+    if (stage === "Brief") {
+      focusStep.current = false;
+      heading.current?.focus();
+    }
+  }
+
+  function play() {
+    if (playing) return stop();
+    setBoard({ copy: { ...example, topic: "" }, dirty: false, cue: 0 });
+  }
+
+  const art = (
+    <Image src="/landing/proof/blue-hour.webp" alt="A woman on the pier watches the last ferry leave at dusk"
+      width={960} height={540} unoptimized draggable={false} />
+  );
+
   return (
-    <section ref={root} aria-label="Guest Studio preview, fictional release, no draft is saved" className={styles.studio}>
-      <div className={styles.header}>
-        <p className={styles.status}>Fictional example. Studio preview · No model calls</p>
-        {canObserve && !reduced && <button type="button" disabled={paused} onClick={() => {
-          if (tour) setTour(false);
-          else { setStep("Brief"); setFrame(0); setTour(true); }
-        }}>{tour ? "Stop walkthrough" : "Play walkthrough"}</button>}
-      </div>
-      <div onFocusCapture={() => setTour(false)} onPointerDownCapture={() => setTour(false)}>
-        <h3 ref={stepHeading} tabIndex={-1} className={styles.current} aria-current="step">Step {step === "Brief" ? 1 : step === "Edit" ? 2 : 3} of 3 · {step}</h3>
-        <div className={styles.workspace}>
-          {step === "Brief" && <div className={styles.brief}>
-            <div className={styles.fields}>
-              <label>Release topic<input value={tour ? guidedTopic.slice(0, Math.max(0, frame - 5) * 4) : topic} maxLength={120} onChange={(event) => setTopic(event.currentTarget.value)} /></label>
-              <label>Release type<select value={format} onChange={(event) => setFormat(event.currentTarget.value)}><option>Short film</option><option>Song</option></select></label>
-              <label>Preview model
-                <select value={model} onChange={(event) => setModel(event.currentTarget.value)}>
-                  <option value="gpt-oss">GPT-OSS</option>
-                  <option value="gemini">Gemini</option>
-                  <option value="claude">Claude</option>
-                  <option value="astra">GPT-6.3 Astra</option>
+    <section ref={root} aria-label="Guest Studio preview" className={styles.studio}>
+      <header className={styles.header}>
+        <p className={styles.identity}>
+          <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={24} height={24} />Studio preview
+        </p>
+        <h3 ref={heading} tabIndex={-1} className={styles.current} aria-current="step" aria-live="polite">
+          Step {stages.indexOf(stage) + 1} of {stages.length} · {stage}
+        </h3>
+        <div className={styles.controls}>
+          {(!reduced || playing) && !dirty && (
+            <button type="button" onClick={play} disabled={paused && !playing}>
+              {playing ? <Pause size={15} /> : <Play size={15} />}
+              {playing ? "Stop walkthrough" : "Play walkthrough"}
+            </button>
+          )}
+          <button type="button" onClick={reset}><RotateCcw size={15} />Reset</button>
+        </div>
+      </header>
+      <div ref={workspace} className={styles.workspace}
+        onFocusCapture={stop} onPointerDownCapture={stop} onKeyDownCapture={stop}>
+        <div className={styles.reference}>
+          {stage === "Brief" ? (
+            <button type="button" className={styles.drop} data-spot="drop"
+              data-added={copy.reference} data-dragging={active && spot === "drop" && !copy.reference}
+              onClick={() => change({ reference: !copy.reference })}>
+              <span className={styles.print} aria-hidden="true">{art}</span>
+              <span className={styles.pickup} data-spot="pickup" />
+              <span className={styles.artAction}>
+                {copy.reference ? "Remove sample reference" : "Add sample reference"}
+              </span>
+            </button>
+          ) : copy.reference ? (
+            <figure className={styles.attached}>{art}<figcaption>Blue Hour · Reference still</figcaption></figure>
+          ) : null}
+          {stage === "Brief" ? <p>Optional still from the sample film, Blue Hour</p> : (
+            <div className={styles.context}>
+              <p>{copy.format} brief</p>
+              <blockquote>{copy.topic || "No topic entered"}</blockquote>
+            </div>
+          )}
+        </div>
+        <div className={styles.editor}>
+          {stage === "Brief" && <>
+            <label>Release topic
+              <textarea data-spot="topic" autoComplete="off" maxLength={240} rows={3} value={copy.topic}
+                placeholder="What’s your song or film about?" onChange={e => change({ topic: e.target.value })} />
+            </label>
+            <div className={styles.options}>
+              <label>Release type
+                <select value={copy.format} onChange={e => change({ format: e.target.value })}>
+                  <option>Short film</option><option>Song</option>
                 </select>
               </label>
-              <p className={styles.status}>Example names only. The next step opens the same fictional Blue Hour copy. It is not based on your topic or model choice.</p>
-              <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Edit prepared copy</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
+              <label>Preview model
+                <select value={copy.model} onChange={e => change({ model: e.target.value })}>
+                  {["GPT-OSS", "Gemini", "Claude", "GPT-6.3 Astra"].map(name => <option key={name}>{name}</option>)}
+                </select>
+              </label>
             </div>
-            {referenceArt && <div className={styles.reference}>
-              <button type="button" className={styles.referenceButton} onClick={() => setReferenceAdded((added) => !added)}>{referenceAdded ? "Remove sample reference" : "Add sample reference"}</button>
-              {active && frame < 5 && <span className={styles.referenceCursor} aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 2v14l4-4 3 6 3-1-3-6h6z" fill="currentColor" stroke="#fff" strokeWidth="1.5" /></svg></span>}
-              {(referenceAdded || (tour && frame >= 4)) && <figure className={styles.art}><Image src={referenceArt.src} alt={referenceArt.alt} width={768} height={432} unoptimized /><figcaption className={styles.status}>Prepared reference image</figcaption></figure>}
-            </div>}
-          </div>}
-          {step === "Edit" && <div className={styles.fields}>
-            <label>Prepared title choices<select value={alternatives.find((option) => option === title) ?? ""} onChange={(event) => { if (event.currentTarget.value) setTitle(event.currentTarget.value); }}><option value="">Custom title</option>{alternatives.map((option) => <option key={option}>{option}</option>)}</select></label>
-            <label>Release title<input value={title} maxLength={120} onChange={(event) => setTitle(event.currentTarget.value)} /></label>
-            <label>Release description<textarea value={description} maxLength={1000} onChange={(event) => setDescription(event.currentTarget.value)} /></label>
-            <label>Hashtag<input value={hashtag} maxLength={80} onChange={(event) => setHashtag(event.currentTarget.value)} /></label>
-            <p className={styles.status}>Review shows your edits to the prepared example. It does not run a model.</p>
-            <div className={styles.actions}><button type="button" onClick={() => choose("Brief")}>Back to brief</button><button type="button" onClick={() => choose("Review")}>Review copy</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
-          </div>}
-          {step === "Review" && <div className={styles.review}>
-            <p className={styles.status}>Review your wording before approving and exporting it in Studio.</p>
-            <p><strong>{title || "No title entered"}</strong></p>
-            <p>{description || "No description entered"}</p>
-            {hashtag && <p>{hashtag}</p>}
-            <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Return to editing</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
-          </div>}
+            <p className={styles.hint}>Try the prepared Blue Hour titles. This preview doesn’t call AI or save your edits.</p>
+            <div className={styles.actions}>
+              <button type="button" data-spot="next" className="btn" onClick={() => go("Titles")}>See sample titles</button>
+            </div>
+          </>}
+          {stage === "Titles" && <>
+            <fieldset className={styles.choices}>
+              <legend>Choose a title for Blue Hour</legend>
+              {titles.map((option, index) => (
+                <label key={option} data-spot={index === 1 ? "choice" : undefined}>
+                  <input type="radio" name="sample-title" checked={option === title}
+                    onChange={() => change({ title: option })} />
+                  {option}
+                </label>
+              ))}
+            </fieldset>
+            {!titles.some(option => option === title) && <p className={styles.hint}>Your edited title stays selected until you choose another.</p>}
+            <div className={styles.actions}>
+              <button type="button" onClick={() => go("Brief")}>Back to brief</button>
+              <button type="button" data-spot="next" className="btn" onClick={() => go("Edit")}>Edit copy</button>
+            </div>
+          </>}
+          {stage === "Edit" && <>
+            <label>Release title
+              <input data-spot="title" autoComplete="off" maxLength={100} value={title} onChange={e => change({ title: e.target.value })} />
+            </label>
+            <label>Release description
+              <textarea maxLength={1000} rows={4} value={copy.description} onChange={e => change({ description: e.target.value })} />
+            </label>
+            <label>Hashtag
+              <input autoComplete="off" maxLength={80} value={copy.hashtag} onChange={e => change({ hashtag: e.target.value })} />
+            </label>
+            <div className={styles.actions}>
+              <button type="button" onClick={() => go("Titles")}>Back to titles</button>
+              <button type="button" data-spot="next" className="btn" onClick={() => go("Review")}
+                disabled={!title.trim() || !copy.description.trim()}>Review copy</button>
+            </div>
+            {(!title.trim() || !copy.description.trim()) && <p role="status">Add a title and description to review your copy.</p>}
+          </>}
+          {stage === "Review" && <>
+            <div className={styles.review}>
+              <p className={styles.ready}><Check size={18} />Ready for review</p>
+              <h4>{title}</h4>
+              <p>{copy.description}</p>
+              {copy.hashtag && <p>{copy.hashtag}</p>}
+            </div>
+            <p className={styles.hint}>In Studio, approve this version before you copy or download it. Your preview stays here.</p>
+            <div className={styles.actions}>
+              <button type="button" onClick={() => go("Edit")}>Return to editing</button>
+              <a className="btn light" href="#release-kit">See what’s in the export</a>
+            </div>
+          </>}
         </div>
+        {active && <span ref={pointer} className={styles.cursor} data-click={action?.click} aria-hidden="true">
+          <svg width="28" height="32" viewBox="0 0 28 32">
+            <path d="M2 2v25l6.8-6 4.4 9.3 5.5-2.7-4.4-9.2H24Z" fill="currentColor" stroke="white" strokeWidth="2" strokeLinejoin="round" />
+          </svg>
+        </span>}
       </div>
     </section>
   );

@@ -3,16 +3,16 @@
   display: grid;
   align-items: start;
   gap: 1.5rem;
-  margin-block-start: clamp(4rem, 9vw, var(--landing-section-space));
+  margin-block-start: var(--landing-section-space);
   font-family: var(--landing-font);
 }
 
 .tempo-landing .landing-faq h2 {
   max-inline-size: 15ch;
   color: var(--landing-ink);
-  font-size: clamp(2rem, 4.5vw, var(--landing-section-size));
-  font-weight: 400;
-  letter-spacing: -0.04em;
+  font-size: var(--landing-section-size);
+  font-weight: 440;
+  letter-spacing: -.05em;
   line-height: 1.08;
   text-wrap: balance;
 }
@@ -45,9 +45,9 @@
   justify-content: space-between;
   gap: 0.75rem;
   min-block-size: 48px;
-  padding: 0.875rem 0.375rem;
+  padding: 1.25rem .25rem;
   color: var(--landing-ink);
-  font-size: 1rem;
+  font-size: clamp(1rem, 1.5vw, 1.125rem);
   font-weight: 500;
   line-height: 1.45;
   overflow-wrap: anywhere;

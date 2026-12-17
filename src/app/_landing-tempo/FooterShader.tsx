@@ -12,11 +12,13 @@ uniform vec2 uSize;
 uniform float uPhase;
 void main() {
   vec2 p = gl_FragCoord.xy / uSize;
-  float edge = 0.45 + 0.12 * cos(5.2 * p.x - uPhase);
-  float ribbon = 1.0 - smoothstep(0.02, 0.49, abs(p.y - edge));
-  float horizon = sin(3.14159 * p.x);
-  float amount = 0.16 * ribbon * horizon * horizon;
-  vec3 warmth = mix(vec3(0.62, 0.34, 0.22), vec3(0.82, 0.65, 0.50), p.y);
+  // Two soft bands use the action and warm paper colors at low opacity.
+  float line = 0.37 + 0.13 * cos(6.2 * p.x - uPhase);
+  float bend = 0.11 * sin(9.0 * p.x + uPhase);
+  float ribbon = 1.0 - smoothstep(0.01, 0.40, abs(p.y - line - bend));
+  float veil = 1.0 - smoothstep(0.0, 0.35, abs(p.y - line + bend - 0.16));
+  float amount = (0.105 * ribbon + 0.08 * veil) * (1.0 - smoothstep(0.35, 1.0, p.y));
+  vec3 warmth = mix(vec3(236., 78., 2.), vec3(250., 245., 240.), 0.35 + veil * 0.55) / 255.;
   gl_FragColor = vec4(warmth, amount);
 }`;
 

@@ -1,141 +1,95 @@
-/* Tempo provides the composition and timing. docs/08.DESIGN.MD owns the landing skin. */
-.tempo-landing{
-  --landing-canvas:#f6f5f4;
-  --landing-surface:#fff;
-  --landing-surface-warm:#faf5f0;
-  --landing-ink:#0e0e0f;
-  --landing-ink-secondary:#322f2f;
-  --landing-ink-tertiary:#61646b;
-  --landing-muted:#949494;
-  --landing-border:#dbd9d3;
-  --landing-border-subtle:#e7e7e8;
-  --landing-action:#ec4e02;
-  --landing-action-hover:#eb5809;
-  /* White labels on the vivid brand colors are below 4.5:1; use the darker action fills. */
-  --landing-action-fill:#b43c00;
-  --landing-action-fill-hover:#be3e00;
-  --landing-action-solid:var(--landing-action-fill);
-  --landing-action-solid-hover:var(--landing-action-fill-hover);
-  --landing-on-action:#fff;
-  --landing-action-ink:#be3d00;
-  --landing-focus:var(--landing-ink);
-  --landing-font:"Inter Variable",Arial,sans-serif;
-  --landing-pill:9999px;
-  --landing-hero-size:4.5rem;
-  --landing-section-size:3.75rem;
-  --landing-headline-size:2.5rem;
-  --landing-lead-size:1.25rem;
-  --landing-button-size:.875rem;
-  --landing-label-size:.75rem;
-  --landing-section-space:7.5rem;
-  /* Keep the old names as bridges for copied modules until they are migrated. */
-  --paper:var(--landing-canvas);
-  --ink:var(--landing-ink);
-  --blue:var(--landing-action-ink);
-  --mono:var(--landing-font);
-  --serif:var(--landing-font);
-  --line:var(--landing-border);
-  --ease:cubic-bezier(.2,.75,.15,1);
+/* Tempo's composition, scoped to the light marketing surface. */
+.tempo-landing {
+  --landing-canvas: #f6f5f4;
+  --landing-surface: #fff;
+  --landing-surface-warm: #faf5f0;
+  --landing-ink: #0e0e0f;
+  --landing-ink-secondary: #322f2f;
+  --landing-ink-tertiary: #61646b;
+  --landing-border: #dbd9d3;
+  --landing-border-subtle: #e7e7e8;
+  --landing-action: #ec4e02;
+  --landing-action-hover: #eb5809;
+  --landing-action-fill: #b43c00;
+  --landing-action-fill-hover: #be3e00;
+  --landing-action-ink: #b43c00;
+  --landing-focus: var(--landing-ink);
+  --landing-font: "Inter Variable", Arial, sans-serif;
+  --landing-section-space: clamp(5rem, 9vw, 7.5rem);
+  --landing-section-size: clamp(2.25rem, 5vw, 3.75rem);
+  --ease: cubic-bezier(.2, .75, .15, 1);
 
-  background:var(--landing-canvas);
-  color:var(--landing-ink);
-  font:400 1rem/1.5 var(--landing-font);
-  -webkit-font-smoothing:antialiased;
+  background: var(--landing-canvas);
+  color: var(--landing-ink);
+  color-scheme: light;
+  font: 400 1rem/1.5 var(--landing-font);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100svh;
 }
-.tempo-landing button, .tempo-landing a, .tempo-landing input, .tempo-landing select, .tempo-landing textarea{touch-action:manipulation}
-.tempo-landing button, .tempo-landing a, .tempo-landing select, .tempo-landing input[type=range]{cursor:pointer}
-.tempo-landing button:disabled{cursor:default}
-.tempo-landing :focus-visible{outline:3px solid var(--landing-focus);outline-offset:4px}
-.tempo-landing #content:focus{outline:none}
-.tempo-landing ::selection{color:var(--landing-ink);background:#f9dbcc}
-.tempo-landing button, .tempo-landing a{transition:color .2s,background .2s,transform .28s var(--ease),box-shadow .2s}
-.tempo-landing button:active, .tempo-landing .btn:active{transform:scale(.97)}
-.tempo-landing .wrap{width:min(90%,1240px);margin-inline:auto}
-.tempo-landing .skip{position:fixed;inset:12px auto auto 12px;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;z-index:100}
-.tempo-landing .skip:focus{width:auto;height:auto;overflow:visible;clip-path:none;padding:10px 14px;background:var(--landing-surface);color:var(--landing-ink)}
-.tempo-landing .btn, .tempo-landing .iconbtn, .tempo-landing .motion-switch, .tempo-landing .close{display:inline-flex;justify-content:center;align-items:center;gap:8px;border-radius:var(--landing-pill);font-size:var(--landing-button-size);font-weight:500;line-height:1;white-space:nowrap}
-.tempo-landing .btn, .tempo-landing .btn.blue{min-height:44px;padding:10px 20px;border:1px solid transparent;background:var(--landing-action-fill);color:var(--landing-on-action);letter-spacing:-.02em}
-.tempo-landing .btn:hover, .tempo-landing .btn.blue:hover{background:var(--landing-action-fill-hover)}
-.tempo-landing .btn svg{transition:transform .32s var(--ease)}
-.tempo-landing .btn:hover{transform:translateY(-2px);box-shadow:0 5px 14px #322f2f24}
-.tempo-landing .btn:hover svg:last-child{transform:translate(2px,-2px)}
-.tempo-landing .btn.light{background:transparent;color:var(--landing-action-ink);border-color:var(--landing-action-ink)}
-.tempo-landing .btn.light:hover{background:var(--landing-surface-warm)}
-.tempo-landing .motion-switch, .tempo-landing .iconbtn{background:var(--landing-surface);color:var(--landing-ink);border:1px solid var(--landing-border)}
-.tempo-landing .iconbtn:hover, .tempo-landing .motion-switch:hover{background:var(--landing-surface-warm)}
-.tempo-landing .eyebrow{font:500 var(--landing-label-size)/1.5 var(--landing-font);letter-spacing:normal;color:var(--landing-ink-tertiary)}
-.tempo-landing .top, .tempo-landing .top nav, .tempo-landing .top-actions, .tempo-landing .nav-select>button, .tempo-landing .wordmark, .tempo-landing .panel a{display:flex;align-items:center}
-.tempo-landing .top{position:relative;width:min(91%,1520px);margin:auto;height:90px;justify-content:space-between;font-size:14px;font-weight:650;letter-spacing:-.02em;z-index:10}
-.tempo-landing .top-actions{gap:28px}
-.tempo-landing .wordmark{display:inline-flex;font-size:31px;letter-spacing:-.076em;font-weight:800;gap:7px;line-height:1.1}
-.tempo-landing .wordmark svg{color:var(--blue)}
-.tempo-landing .top nav{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(20px,2.4vw,44px);white-space:nowrap}
-.tempo-landing .nav-select{position:relative}
-.tempo-landing .nav-select>button{gap:6px;padding:10px 0}
-.tempo-landing .nav-select>button svg{transition:transform .24s}
-.tempo-landing .nav-select>button[aria-expanded=true] svg{transform:rotate(180deg)}
-.tempo-landing .top-actions>a:not(.btn):hover, .tempo-landing .top nav>a:hover, .tempo-landing .nav-select>button:hover, .tempo-landing .nav-select>button[aria-expanded=true], .tempo-landing footer nav a:hover{color:var(--blue)}
-.tempo-landing .top .btn{height:42px;padding:0 19px;font-size:14px}
-.tempo-landing .panel{position:absolute;width:252px;padding:8px;left:-14px;top:calc(100% + 6px);background:white;border-radius:19px;border:1px solid var(--line);box-shadow:0 12px 36px #15152119;transform-origin:top}
-.tempo-landing .panel a{gap:12px;padding:8px;border-radius:12px}
-.tempo-landing .panel a span{width:43px;height:36px;border-radius:7px;background:center/cover;transition:transform .3s}
-.tempo-landing .panel a svg{opacity:0;margin-left:auto;transform:translate(-5px,4px);transition:.2s}
-.tempo-landing .panel a:hover, .tempo-landing .panel a:focus-visible{background:#f2f2ef}
-.tempo-landing .panel a:hover svg, .tempo-landing .panel a:focus-visible svg{transform:none;opacity:1}
-.tempo-landing .panel a:hover span{transform:rotate(-5deg)}
-.tempo-landing .motion-switch, .tempo-landing .iconbtn, .tempo-landing .close{width:42px;height:42px;padding:0;flex-shrink:0}
-.tempo-landing .motion-switch{position:fixed;right:18px;bottom:18px;z-index:8;background:white;box-shadow:0 2px 10px #16161610}
-.tempo-landing .motion-switch span{position:absolute;opacity:0;right:calc(100% + 8px);padding:7px 12px;border-radius:8px;color:white;background:#151515;transition:opacity .2s,transform .24s;transform:translateX(6px);pointer-events:none;font-size:12px}
-.tempo-landing .motion-switch:is(:hover,:focus-visible) span{opacity:1;transform:none}
-.tempo-landing footer.wrap{display:grid;grid-template-columns:2fr repeat(3,1fr);padding:60px 0 100px;gap:20px;border-top:1px solid var(--line);margin-top:120px}
-.tempo-landing footer p{font-size:14px;color:#616161;margin-top:24px}
-.tempo-landing footer nav a{display:block;width:fit-content;font-size:14px;font-weight:600;padding:6px 0}
-.tempo-landing .player{position:relative;aspect-ratio:16/9;width:100%;border-radius:inherit;background:var(--landing-ink);overflow:hidden;color:var(--landing-surface)}
-.tempo-landing .player :focus-visible{outline-color:var(--landing-surface);outline-offset:2px;box-shadow:0 0 0 5px var(--landing-ink)}
-.tempo-landing .player video{width:100%;height:100%;object-fit:cover;cursor:pointer}
-.tempo-landing .player-bar{display:flex;position:absolute;inset:auto 0 0;align-items:center;gap:12px;background:linear-gradient(transparent,#0009);padding:32px 14px 9px;pointer-events:none}
-.tempo-landing .player-bar>*{pointer-events:auto}
-.tempo-landing .player-bar button{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;flex-shrink:0}
-.tempo-landing .player-bar button:hover{background:#ffffff3b}
-.tempo-landing .player-bar svg{width:16px;height:16px}
-.tempo-landing .player-bar span{font:400 var(--landing-label-size)/1.5 var(--landing-font);font-variant-numeric:tabular-nums}
-.tempo-landing .player-bar input{appearance:none;flex:1;min-width:0;height:3px;border-radius:4px;outline-offset:6px}
-.tempo-landing .player-bar input::-webkit-slider-thumb{appearance:none;background:white;width:9px;height:9px;border-radius:50%}
-.tempo-landing .player-error{position:absolute;inset:auto 15px 15px;background:black;padding:8px;border-radius:12px}
-.tempo-landing .cinema{margin:auto;max-width:none;width:min(90vw,145vh);border:none;overflow:visible;border-radius:22px}
-.tempo-landing .cinema::backdrop{background:#000d;backdrop-filter:blur(12px)}
-.tempo-landing .cinema[open]{animation:tempo-comparison-open .35s var(--ease)}
-.tempo-landing .cinema .close{position:absolute;right:-10px;top:-18px;background:white;color:black;z-index:3}
-html:has(.tempo-landing .cinema[open]){overflow:hidden}
-@keyframes tempo-comparison-open{from{opacity:0;transform:translateY(25px) scale(.94)}}
-@media(max-width:960px){
- .tempo-landing .top-actions>a:first-child{display:none}
- .tempo-landing .top nav{gap:17px}
- .tempo-landing .wordmark{font-size:27px}
- .tempo-landing .wordmark svg{width:34px}
- .tempo-landing footer.wrap{grid-template-columns:repeat(3,1fr)}
- .tempo-landing footer>div{grid-column:1/-1;margin-bottom:20px}
- .tempo-landing .panel{left:0}
- .tempo-landing .nav-select:last-child .panel{left:auto;right:0}
+.tempo-landing :is(button, a, select, input[type=radio], summary) {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color .18s, background-color .18s, border-color .18s, transform .24s var(--ease), box-shadow .24s;
 }
-@media(max-width:760px){
- .tempo-landing .top{height:115px;padding-bottom:41px}
- .tempo-landing .top nav{width:100%;top:67px;justify-content:space-between;gap:4px;font-size:13px}
- .tempo-landing .top .btn{height:38px;padding:0 14px;font-size:13px}
- .tempo-landing .nav-select>button{gap:2px}
- .tempo-landing .player-bar{padding:24px 7px 4px;gap:6px}
- .tempo-landing .motion-switch{width:37px;height:37px;right:10px;bottom:10px}
- .tempo-landing footer.wrap{margin-top:70px;gap:12px}
- .tempo-landing footer nav a{font-size:12px}
+.tempo-landing :is(button, select, input):disabled { cursor: default; }
+.tempo-landing :focus-visible { outline: 3px solid var(--landing-focus); outline-offset: 4px; }
+.tempo-landing :is(#content, .studies):focus-visible { outline-offset: -4px; }
+.tempo-landing :is(#guest-preview, #faq, #content) { scroll-margin-top: 6rem; }
+.tempo-landing ::selection { color: var(--landing-ink); background: #f9dbcc; }
+.tempo-landing .wrap { width: min(90%, 72rem); margin-inline: auto; }
+.tempo-landing .skip {
+  position: fixed;
+  inset: 12px auto auto 12px;
+  z-index: 100;
+  clip-path: inset(50%);
+  overflow: hidden;
+  padding: 12px 16px;
+  background: var(--landing-surface);
 }
-.tempo-landing[data-paused=true] *, .tempo-landing[data-paused=true] *::before, .tempo-landing[data-paused=true] *::after{animation-duration:.001ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
-@media(prefers-reduced-motion:reduce){
- .tempo-landing *, .tempo-landing *::before, .tempo-landing *::after{animation-duration:.001ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+.tempo-landing .skip:focus { clip-path: none; overflow: visible; }
+.tempo-landing .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 12px 22px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  color: white;
+  background: var(--landing-action-fill);
+  font-size: .875rem;
+  line-height: 1.15;
+  font-weight: 500;
+  white-space: nowrap;
 }
-.tempo-landing.site-shell{min-height:100svh}
-.tempo-landing .player-unavailable .player-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.tempo-landing .player-unavailable .player-status{position:absolute;inset:auto 12px 12px;text-align:left;color:white}
-.tempo-landing .player-unavailable .player-status strong{display:block;font-size:clamp(1rem,3vw,2rem);line-height:1.1}
-.tempo-landing .player-unavailable .player-status span{display:block;margin-top:4px;font-size:.8125rem;color:#eee}
-.tempo-landing .player-unavailable:has(.player-still) .player-status{inset:auto 0 0;padding:18px 12px 12px;background:linear-gradient(transparent,#000c)}
-.tempo-landing #content:focus-visible{outline:3px solid var(--landing-focus);outline-offset:-3px}
+.tempo-landing .btn:hover { background: var(--landing-action-fill-hover); }
+.tempo-landing .btn.light {
+  color: var(--landing-action-ink);
+  border-color: currentColor;
+  background: transparent;
+}
+.tempo-landing .btn.light:hover { background: var(--landing-surface-warm); }
+.tempo-landing .btn:disabled { color: var(--landing-ink-tertiary); background: var(--landing-canvas); }
+@media (prefers-reduced-motion: no-preference) {
+  .tempo-landing[data-paused=false] .btn:enabled:hover,
+  .tempo-landing[data-paused=false] a.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px -8px #322f2f42;
+  }
+  .tempo-landing[data-paused=false] .btn:active { transform: scale(.98); }
+}
+.tempo-landing[data-paused=true] *, .tempo-landing[data-paused=true] *::before, .tempo-landing[data-paused=true] *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tempo-landing *, .tempo-landing *::before, .tempo-landing *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (forced-colors: active) {
+  .tempo-landing { --landing-focus: Highlight; }
+  .tempo-landing .btn { border-color: ButtonText; }
+}

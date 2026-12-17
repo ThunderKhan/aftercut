@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
 import { getPreviewAuth } from "@/server/auth/config";
@@ -28,7 +29,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     <main className={styles.stage} id="main" aria-labelledby="sign-in-title">
       <div className={styles.card}>
         <Link href="/" className={styles.mark} aria-label="Aftercut home" prefetch={false}>
-          <span aria-hidden="true">A<span className={styles.markDot}>.</span></span>
+          <Image src="/landing-tempo/aftercut-icon.svg" width={44} height={44} alt="" />
         </Link>
         <h1 id="sign-in-title">Sign in to Aftercut</h1>
         <p className={styles.intro}>Your local drafts stay in this browser. Signing in doesn’t move them to an account.</p>
