@@ -35,7 +35,7 @@ default remains closed and current runtime gates are not accepted.
 - Owner and branch: `ac/AC-039-reviewed-guest-copy` (isolated source slice)
 - Base and tested revisions: `a4be4dd663d4a1fae3ed8470837a3b444e160331`; no tested revision
 - PR and artifacts: No PR; source and evidence only
-- Checks: NOT RUN. No import, auth, SQL, provider calls or deployment performed.
+- Checks: NOT RUN — no import, auth, SQL, provider calls or deployment performed.
 - Limitations and outstanding blockers: AC-037 owner/RLS proof and the duplicate, concurrent, lost receipt, source revision, and owner-change checks above.
 - Review and acceptance: Pending
 - Handoff: Verify the merged behavior and explicitly configured local gate before releasing dependents.
