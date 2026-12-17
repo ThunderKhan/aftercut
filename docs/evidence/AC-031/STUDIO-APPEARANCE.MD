@@ -14,3 +14,18 @@ Base: `13f78243e2bbb40f9aa8c4541cbf60131922f706`. This is the theme implementati
 No tests, browser runs, hosting, auth or live calls were performed for this source slice.
 
 References: [React external-store hydration](https://react.dev/reference/react/useSyncExternalStore#adding-support-for-server-rendering), [W3C color-scheme preference](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme), [WHATWG Web Storage events](https://html.spec.whatwg.org/multipage/webstorage.html#the-storage-event).
+
+## Guest project list focus follow-up
+
+Source base: `87fd6d45e28ebb7ea983f0d63b83ac7e28987f42`. Activating **Refresh list** or **Try again**
+previously removed the focused button while loading. The handler now moves
+focus to the existing **Your projects** heading before removing the action.
+The live region stays outside any busy state and reports loading and successful
+refresh without moving focus again. The existing error alert, dialog focus,
+project ordering and storage operations are unchanged.
+
+Deferred browser check: Tab to Refresh list, activate by keyboard, and verify
+visible focus at Your projects. Tab away while storage is pending; the result
+must not pull focus back. Repeat for Try again, a refreshed empty list, and a
+storage failure with a screen reader. This source change was not run and does
+not close AC-031 or certify WCAG.

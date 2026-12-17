@@ -164,13 +164,20 @@ export function GuestProjectList() {
   useEffect(() => {
     let current = true;
     listGuestProjects().then(
-      (projects) => { if (current) setOutcome({ kind: "loaded", projects }); },
+      (projects) => {
+        if (!current) return;
+        setOutcome({ kind: "loaded", projects });
+        if (attempt > 0) setNotice(projects.length === 0 ? "No local drafts found." : "Project list refreshed.");
+      },
       (error: unknown) => { if (current) setOutcome({ kind: "error", message: guestStorageMessage(error) }); },
     );
     return () => { current = false; };
   }, [attempt]);
 
   function refresh() {
+    // Refresh and Retry both leave the DOM while loading. Move focus to the
+    // stable list heading now, not after the person may have moved elsewhere.
+    listHeading.current?.focus();
     setNotice("");
     setOutcome({ kind: "loading" });
     setAttempt((value) => value + 1);
@@ -191,13 +198,14 @@ export function GuestProjectList() {
   }
 
   return (
-    <section className="guest-shelf" aria-labelledby="guest-list-title" aria-busy={outcome.kind === "loading"}>
+    <section className="guest-shelf" aria-labelledby="guest-list-title">
       <div className="guest-shelf-header">
         <h2 id="guest-list-title" ref={listHeading} tabIndex={-1}>Your projects</h2>
         {outcome.kind === "loaded" && outcome.projects.length > 0 &&
           <button className="guest-quiet" type="button" onClick={refresh}>Refresh list</button>}
       </div>
-      <p className="guest-message" role="status">{notice || (outcome.kind === "loading" ? "Opening browser storage…" : "")}</p>
+      <p className="guest-message" role="status">{notice || (outcome.kind === "loading"
+        ? (attempt > 0 ? "Refreshing projects…" : "Opening browser storage…") : "")}</p>
       {outcome.kind === "error" && (
         <div className="guest-feedback">
           <p className="guest-error" role="alert">{outcome.message}</p>
