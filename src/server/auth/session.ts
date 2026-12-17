@@ -32,6 +32,24 @@ export function createPreviewSession(request: NextRequest, config: PreviewAuth) 
   const known = new Map(request.cookies.getAll()
     .filter(({ name }) => cookieFamily(name) !== null)
     .map(({ name, value }) => [name, value]));
+  return sessionAdapter(config, known);
+}
+
+// Signup never sees a browser's login cookies, flow index or fallback verifier.
+// The pinned SSR client writes a separate slot for each PKCE flow.
+export function isolatedSignupSession(config: PreviewAuth, slot?: { flowId: string; verifier: string }) {
+  const name = (flowId: string) => cookieName + "-flow-" + flowId + "-code-verifier";
+  const known = new Map<string, string>();
+  if (slot) known.set(name(slot.flowId), slot.verifier);
+  const session = sessionAdapter(config, known);
+  return {
+    client: session.client,
+    verifier: (flowId: string) => known.get(name(flowId)),
+    applySession: (response: NextResponse) => session.apply(response, true),
+  };
+}
+
+function sessionAdapter(config: PreviewAuth, known: Map<string, string>) {
   const changes = new Map<string, { value: string; options: CookieOptions }>();
   const protectedHeaders = new Headers();
 
@@ -66,10 +84,10 @@ export function createPreviewSession(request: NextRequest, config: PreviewAuth) 
     },
   });
 
-  function apply(response: NextResponse) {
+  function apply(response: NextResponse, sessionOnly = false) {
     protectedHeaders.forEach((value, name) => response.headers.set(name, value));
     for (const [name, { value, options }] of changes) {
-      writeCookie(response, name, value, options);
+      if (!sessionOnly || cookieFamily(name) === "session") writeCookie(response, name, value, options);
     }
     return response;
   }

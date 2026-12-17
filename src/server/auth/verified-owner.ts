@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { User } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -40,6 +41,7 @@ export async function verifyPermanentOwner(
   request: NextRequest,
   auth: PreviewAuth,
   expectedOwnerId?: string,
+  acceptIdentity?: (user: User) => boolean,
 ): Promise<VerifiedVaultOwner | null> {
   if (!sameOwnerOrigin(request, auth) ||
       !request.cookies.getAll().some(({ name }) => /^aftercut-preview-auth(?:\.[0-9]+)?$/u.test(name))) return null;
@@ -53,6 +55,7 @@ export async function verifyPermanentOwner(
     const { error, data: { user } } = await session.client.auth.getUser(token);
     if (error || !user || user.is_anonymous !== false || !user.confirmed_at ||
         !accountId.safeParse(user.id).success || (expectedOwnerId !== undefined && user.id !== expectedOwnerId)) return null;
+    if (acceptIdentity && !acceptIdentity(user)) return null;
     const signed = await session.client.auth.getClaims(token);
     const claims = signed.data?.claims;
     if (signed.error || claims?.sub !== user.id || claims.is_anonymous !== false ||

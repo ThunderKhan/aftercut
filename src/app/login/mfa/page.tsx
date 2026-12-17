@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { getSignupConfig } from "@/server/auth/google-signup";
 import { getLocalMfaConfig } from "@/server/auth/mfa-local";
 
 import { MfaForm } from "./mfa-form";
@@ -19,6 +20,7 @@ export default function MfaPage() {
       <h1>Verify your account</h1>
       <p>Use your authenticator app before opening account projects. Guest drafts stay in this browser.</p>
       <MfaForm maybeEnabled={getLocalMfaConfig() !== null} />
+      {getSignupConfig() && <p><Link href="/profile" prefetch={false}>Return to your profile</Link></p>}
       <p><Link href="/login" prefetch={false}>Back to sign-in</Link></p>
     </main>
   );
