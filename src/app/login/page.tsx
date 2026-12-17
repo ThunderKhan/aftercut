@@ -7,6 +7,7 @@ import { type LoginNotice, loginNotices } from "@/server/auth/http";
 import { getLocalMfaConfig } from "@/server/auth/mfa-local";
 
 import { AuthShell } from "../_auth/AuthShell";
+import { GoogleMark } from "../_auth/GoogleMark";
 import { AuthFormPreview } from "../_auth/AuthFormPreview";
 import styles from "../_auth/auth-shell.module.css";
 
@@ -48,14 +49,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
       <section className={styles.auth} aria-label="Account options">
         <form className={styles.auth} method="post" action="/auth/google">
-          <button className={styles.primary} type="submit" disabled={!googleEnabled}
-            aria-describedby={googleEnabled ? undefined : "login-google-state"}>Continue with Google</button>
-          {!googleEnabled && <p id="login-google-state" className={styles.controlNote}>Google sign-in is unavailable.</p>}
+          <button type="submit" className={`${styles.secondary} ${styles.googleButton}`} disabled={!googleEnabled}
+            aria-describedby={googleEnabled ? undefined : "login-google-state"}><GoogleMark />Continue with Google</button>
+          {!googleEnabled && <p id="login-google-state" className={styles.srOnly}>Google sign-in is unavailable.</p>}
         </form>
         {emailEnabled ? (
           <form className={styles.email} method="post" action="/auth/email">
             <label htmlFor="preview-email">Email address</label>
-            <input id="preview-email" name="email" type="email" required maxLength={254}
+            <input id="preview-email" name="email" type="email" placeholder="john.doe@example.com" required maxLength={254}
               autoComplete="email" aria-describedby="preview-email-help" />
             <p id="preview-email-help" className={styles.controlNote}>
               Open the sign-in link in this browser within 20 minutes.
