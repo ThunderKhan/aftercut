@@ -10,6 +10,7 @@ type Props = {
   kit: PublicKit | null;
   state: "draft" | "changed" | "stale" | "blocked" | "approved";
   actions: ReactNode;
+  transient?: boolean;
 };
 
 const status = {
@@ -28,15 +29,15 @@ const guidance = {
   approved: "Copy and downloads use these same four approved fields. Each action checks the saved revision again.",
 } as const;
 
-export function ReleasePassport({ kit, state, actions }: Props) {
+export function ReleasePassport({ kit, state, actions, transient = false }: Props) {
   const name = useId();
   return (
     <section className={styles.passport} aria-labelledby={name}>
       <header className={styles.heading}>
         <h4 id={name}>Release Passport</h4>
-        <p role="status">{status[state]}</p>
+        <p role="status">{transient && state === "approved" ? "Approved in this tab" : status[state]}</p>
       </header>
-      <p className={styles.note}>{guidance[state]}</p>
+      <p className={styles.note}>{transient && state === "approved" ? "Copy and downloads use these same four fields from this tab’s approved revision." : guidance[state]}</p>
       {kit && (
         <>
           <dl className={styles.fields}>

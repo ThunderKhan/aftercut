@@ -1,0 +1,122 @@
+.layout,
+.review {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.panel {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 48rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 1rem;
+}
+
+.panel h2,
+.panel h3 {
+  margin: 0;
+  font-weight: 630;
+  line-height: 1.15;
+}
+
+.panel h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); }
+.panel h3 { font-size: 1.125rem; }
+
+.panel p {
+  margin: 0;
+  max-inline-size: 65ch;
+}
+
+.provider,
+.field {
+  display: grid;
+  gap: .5rem;
+  min-inline-size: 0;
+}
+
+.provider {
+  align-content: start;
+  justify-items: start;
+  gap: 1rem;
+  margin-block-start: .5rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+}
+
+.field small {
+  max-inline-size: 60ch;
+}
+
+.field :is(input, textarea, select) {
+  min-block-size: 2.75rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: .5rem;
+  padding: .6rem .75rem;
+  font: inherit;
+}
+
+.field textarea { resize: vertical; }
+
+.options {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 42rem) {
+  .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.consent {
+  display: flex;
+  align-items: baseline;
+  gap: .65rem;
+  max-inline-size: 53ch;
+  cursor: pointer;
+}
+
+.consent input { flex: none; }
+
+.provider a {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+
+.panel button:not([class]) {
+  min-block-size: 2.75rem;
+  padding-inline: .85rem;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 36%, transparent);
+  border-radius: 999px;
+}
+
+.panel :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: .2rem;
+}
+
+.panel button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.status:not(:empty), .problem {
+  overflow-wrap: anywhere;
+}
+
+.problem {
+  padding: .6rem .8rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+}
