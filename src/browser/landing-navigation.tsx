@@ -38,7 +38,10 @@ export function LandingNavigation() {
             }}
           >
             <summary>
-              Menu <span aria-hidden="true">+</span>
+              Menu
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+                <path d="M3 8h10M8 3v10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
             </summary>
             <nav aria-label="Mobile navigation">
               {navigation.map(({ href, label }) => (
