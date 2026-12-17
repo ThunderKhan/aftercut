@@ -11,7 +11,7 @@ import { ReleaseLens } from "@/browser/release-lens";
 import { ReleasePassport } from "@/browser/release-passport";
 import {
   applyManualCopyRebase, approvedPublicKit, assessManualReadiness, editorialStorageLimits, manualCopyFieldOrder,
-  planManualCopyRebase, type ManualCopyChoices, type ManualCopyFields, type ManualCopyRebase,
+  planManualCopyRebase, type ManualCopyChoices, type ManualCopyField, type ManualCopyFields, type ManualCopyRebase,
 } from "@/services/editorial-kit";
 import type { GuestProject } from "@/services/guest-project";
 import { publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
@@ -20,6 +20,7 @@ import type { ReleaseDownloadFormat } from "@/services/release-export";
 import styles from "./guest-project-workflow.module.css";
 
 const labels = { title: "Title", description: "Description", hashtags: "Hashtags", tags: "YouTube tags" } as const;
+const findingOrder = { blocking: 0, advisory: 1, unknown: 2 } as const;
 const fields = manualCopyFieldOrder;
 const empty = { title: "", description: "", hashtags: "", tags: "" };
 const copyOptions = [["kit", "Whole kit"], ...fields.map(field => [field, labels[field]] as const)] as const;
@@ -47,6 +48,8 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
+  const [approvalAttempted, setApprovalAttempted] = useState(false);
+  const [invalidFocus, setInvalidFocus] = useState<{ field: ManualCopyField } | null>(null);
   const [needsLatest, setNeedsLatest] = useState(false);
   const [needsReopen, setNeedsReopen] = useState(false);
   const [copyField, setCopyField] = useState<PublicCopyField>("kit");
@@ -62,6 +65,8 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   const dirty = fields.some(field => draft[field] !== currentFields[field]);
   const earlier = Boolean(base && base.inputRevision !== project.revision);
   const readiness = useMemo(() => assessManualReadiness(draft), [draft]);
+  const invalidFields = fields.filter(field =>
+    readiness.findings.some(finding => finding.field === field && finding.severity === "blocking"));
   const approved = base && !dirty && !earlier && !needsLatest && !comparing && !requiresFreshApproval
     ? approvedPublicKit(base.draft, base.draft.revision) : null;
   const blockedApproval = Boolean(base && !earlier && !dirty && base.draft.approvedRevision && !approved &&
@@ -85,6 +90,13 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   useEffect(() => {
     if (comparing) comparisonHeading.current?.focus();
   }, [comparing]);
+  useEffect(() => {
+    if (!invalidFocus) return;
+    // The inline explanation and aria-invalid must be committed before focus
+    // moves; a finding that was fixed in the meantime must not steal focus.
+    const field = document.getElementById(id + "-" + invalidFocus.field);
+    if (field?.getAttribute("aria-invalid") === "true") field.focus();
+  }, [id, invalidFocus]);
   useEffect(() => {
     if (clipboard !== null) {
       feedback.current?.focus();
@@ -140,10 +152,12 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   function save(approve: boolean) {
     if (earlier || needsLatest || comparison || (!approve && !dirty) || (approve && approved)) return;
     if (approve) {
-      const blocking = readiness.findings.find(item => item.severity === "blocking");
-      if (blocking) {
-        setProblem(blocking.message);
-        document.getElementById(id + "-" + blocking.field)?.focus();
+      setApprovalAttempted(true);
+      const firstInvalid = invalidFields[0];
+      if (firstInvalid) {
+        setProblem("");
+        setNotice("");
+        setInvalidFocus({ field: firstInvalid });
         return;
       }
     }
@@ -305,8 +319,9 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
       <form onSubmit={event => { event.preventDefault(); save(false); }}>
         <div className={styles.editorFields}>
           {fields.map(field => {
-            const findings = readiness.findings.filter(item => item.field === field);
-            const visible = draft[field].trim() || Boolean(problem) ? findings : [];
+            const findings = readiness.findings.filter(item => item.field === field)
+              .sort((a, b) => findingOrder[a.severity] - findingOrder[b.severity]);
+            const visible = approvalAttempted || draft[field].trim() ? findings : [];
             const input = {
               id: id + "-" + field, name: field, value: draft[field], maxLength: editorialStorageLimits[field], readOnly,
               autoComplete: "off",
@@ -342,6 +357,12 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
         <section className={styles.readiness} id="review-release-kit" tabIndex={-1} aria-labelledby={id + "-checks"}>
           <h4 id={id + "-checks"}>Review and approve</h4>
           <p className={styles.note}>Check spoilers, claims and private details yourself. Approval unlocks local export, not publication.</p>
+          <p role="status" className={approvalAttempted && invalidFields.length > 0 ? styles.note : "sr-only"}>
+            {approvalAttempted && invalidFields.length > 0
+              ? invalidFields.length === 1 ? "Fix the marked field before approving." :
+                "Fix the " + invalidFields.length + " marked fields before approving."
+              : ""}
+          </p>
           <div className={styles.actions}>
             <button type="submit" className="guest-quiet" disabled={!dirty || readOnly || needsLatest}>Save draft</button>
             <button type="button" className="studio-primary" disabled={Boolean(approved) || readOnly || needsLatest}

@@ -65,9 +65,10 @@ function editable(draft: EditorialDraft): EditorialFields {
   return { selectedTitle, titles, description, hashtags, tags };
 }
 
-export function GuestEditorialKit({ project, kit }: {
+export function GuestEditorialKit({ project, kit, onDirtyChange }: {
   project: GuestEditorialScope & Pick<GuestProject, "artwork">;
   kit: GeneratedKit;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const prefix = useId();
   const { id, owner: { id: ownerId }, revision } = project;
@@ -115,13 +116,18 @@ export function GuestEditorialKit({ project, kit }: {
     manualInput.current?.select();
   }, [manual]);
 
+  const dirty = Boolean(draft && savedDraft && draft.revision !== savedDraft.revision);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+
   const readiness = useMemo(() => draft ? assessEditorialReadiness(draft) : null, [draft]);
   if (!draft || !readiness || !savedDraft) return problem ? <p role="alert">{problem}</p> : <p role="status">Opening the editor…</p>;
 
   const current = draft;
   const base = savedDraft;
   const savedRevision = base.revision;
-  const dirty = current.revision !== savedRevision;
   const stale = supersededRevision === savedRevision;
   const approvedKit = dirty || stale ? null : approvedPublicKit(current, current.revision);
   const isApproved = approvedKit !== null;
