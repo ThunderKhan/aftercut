@@ -13,17 +13,27 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Sign in | Aftercut",
-  description: "Continue to Aftercut Studio as a guest or sign in on a configured preview.",
+  description: "Sign in to your Aftercut account.",
   robots: { index: false, follow: false },
+};
+
+const formNotices = {
+  ...loginNotices,
+  unavailable: "Account sign-in is off here.",
+  "email-failed": "Couldn’t request a sign-in link. Try again.",
+  "sign-in-failed": "Sign-in didn’t finish. Try again.",
+  "signed-out": "Signed out of this browser.",
 };
 
 type LoginPageProps = { searchParams: Promise<{ result?: string | string[] }> };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const config = getPreviewAuth();
+  const googleEnabled = Boolean(config?.google);
+  const emailEnabled = Boolean(config?.emailRecipient);
   const result = (await searchParams).result;
-  const notice = typeof result === "string" && Object.hasOwn(loginNotices, result)
-    ? loginNotices[result as LoginNotice]
+  const notice = typeof result === "string" && Object.hasOwn(formNotices, result)
+    ? formNotices[result as LoginNotice]
     : null;
 
   return (
@@ -32,40 +42,35 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <Image src="/landing-tempo/aftercut-icon.svg" width={32} height={32} alt="" />Aftercut
       </Link>
       <h1 id="sign-in-title">Sign in to Aftercut</h1>
-      <p className={styles.intro}>Your local drafts stay in this browser. Signing in doesn’t move them to an account.</p>
 
       {notice && <p className={styles.notice} role="status">{notice}</p>}
 
-      {config ? (
-        <section className={styles.auth} aria-label="Account options">
-          {config.google && (
-            <form method="post" action="/auth/google">
-              <button className={styles.primary} type="submit">Continue with Google</button>
-            </form>
-          )}
-          {config.emailRecipient && (
-            <form className={styles.email} method="post" action="/auth/email">
-              <label htmlFor="preview-email">Preview email address</label>
-              <input id="preview-email" name="email" type="email" required maxLength={254}
-                autoComplete="email" aria-describedby="preview-email-help" />
-              <p id="preview-email-help">Open the sign-in link in this browser within 20 minutes.</p>
-              <button className={config.google ? styles.secondary : styles.primary} type="submit">Request sign-in link</button>
-            </form>
-          )}
-          <Link className={styles.guestLink} href="/studio" prefetch={false}>Continue as a guest</Link>
+      <section className={styles.auth} aria-label="Account options">
+        <form className={styles.auth} method="post" action="/auth/google">
+          <button className={styles.primary} type="submit" disabled={!googleEnabled}
+            aria-describedby={googleEnabled ? undefined : "login-google-state"}>Continue with Google</button>
+          {!googleEnabled && <p id="login-google-state" className={styles.controlNote}>Google sign-in is off here.</p>}
+        </form>
+        <form className={styles.email} method="post" action="/auth/email">
+          <label htmlFor="preview-email">Email address</label>
+          <input id="preview-email" name="email" type="email" required maxLength={254}
+            autoComplete="email" disabled={!emailEnabled} aria-describedby="preview-email-help" />
+          <p id="preview-email-help" className={styles.controlNote}>{emailEnabled
+            ? "Open the sign-in link in this browser within 20 minutes."
+            : "Email sign-in is off here."}</p>
+          <button className={googleEnabled ? styles.secondary : styles.primary} type="submit"
+            disabled={!emailEnabled} aria-describedby="preview-email-help">Request sign-in link</button>
+        </form>
+        {config && (
           <div className={styles.utility}>
             {getLocalMfaConfig() && <Link href="/login/mfa" prefetch={false}>Verify with authenticator</Link>}
             <form method="post" action="/auth/signout">
               <button type="submit">Sign out of this browser</button>
             </form>
           </div>
-        </section>
-      ) : (
-        <div className={styles.auth}>
-          <p className={styles.unavailable}>Account sign-in is turned off in this preview.</p>
-          <Link className={styles.primary} href="/studio" prefetch={false}>Continue as a guest</Link>
-        </div>
-      )}
+        )}
+      </section>
+      <p className={styles.existing}>New to Aftercut? <Link href="/signup" prefetch={false}>Sign up</Link></p>
     </AuthShell>
   );
 }
