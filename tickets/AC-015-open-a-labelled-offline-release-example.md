@@ -9,6 +9,8 @@
 
 ## Outcome
 
+The standalone sample route described below is historical. The current [public UX](../docs/05.UI-UX.MD) allows one labeled preview on the landing page, not a separate sample route. This scope update does not claim acceptance.
+
 Create coordinated original film and music artwork with a reusable visual direction, descriptive alternatives and documented generation, license, dimensions and responsive crops. Bind fictional examples to /demo. Generate film and music concepts, inspect alternatives, refine weak crops and verify their optimized versions in the actual layout.
 
 ## Scope

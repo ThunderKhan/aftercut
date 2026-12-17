@@ -77,7 +77,7 @@ Concise file-referenced report covering 2.1–2.5, observed gaps, proposed evide
 
 ### Studio output: production vs. guest examples
 
-Guest mode MAY offer clearly labeled, opt-in examples, separate from live generation. To generate user output, production Studio MUST use a configured real provider; it MUST NOT serve sample, example, fictional, or prototype fixture output, even as a fallback. Show real provider settings. If the provider is unconfigured or unavailable, keep drafts editable and explain what blocks generation. Internal test fixtures are not user-facing.
+The landing page MAY offer one clearly labeled, opt-in Guest Studio preview. It MUST remain separate from project storage and inference. Do not serve new offline samples from other routes or workflows; existing saved guest work stays intact. Users may write their own release copy without inference. To generate user output, production Studio MUST use a configured real provider and MUST NOT serve sample, example, fictional, or prototype fixture output, even as a fallback. Show real provider settings. If the provider is unconfigured or unavailable, keep drafts editable and explain what blocks generation. Internal test fixtures are not user-facing.
 
 The project owner connects their provider through approved settings and runs live and manual tests. Never put provider credentials in the repository, chat, or logs. Provider qualification, privacy controls, and release gates still apply.
 

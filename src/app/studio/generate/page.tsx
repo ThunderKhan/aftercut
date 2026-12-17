@@ -17,9 +17,9 @@ export const metadata: Metadata = {
 export default async function AccountGenerationPage() {
   const mayCheckAccess = Boolean(getPreviewAuth() && await getByokProfile());
   return (
-    <StudioFrame compact title="Account generation"
-      lead="Prepare a release draft, then use your own provider key for a real Quick kit."
-      actionHref="/studio" actionLabel="Guest Studio">
+    <StudioFrame compact surface="generate" title="Generate a release kit"
+      lead="Prepare the release details, then choose a configured provider for this request."
+      actionHref="/studio" actionLabel="Projects">
       <AccountQuickForm mayCheckAccess={mayCheckAccess} />
     </StudioFrame>
   );

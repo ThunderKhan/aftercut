@@ -1,8 +1,7 @@
 # Aftercut: owner-run local acceptance
 
-Source baseline: [`87fd6d4`](https://github.com/ThunderKhan/aftercut/commit/87fd6d45e28ebb7ea983f0d63b83ac7e28987f42).
-Record the actual revision with `git rev-parse --short HEAD`. These are
-expected observations, not test results. Run only the part you intend to
+Record the revision you actually opened with `git rev-parse --short HEAD`.
+These are expected observations, not test results. Run only the part you intend to
 review. Use synthetic project details and keep all account checks and
 notes private. This checklist does not authorize infrastructure changes.
 
@@ -15,13 +14,13 @@ has the longer steps; if you use port 3002 there, stop it before starting WSL.
 
 | Check | Expected observation | [PRD](03.PRD.MD) |
 |---|---|---|
-| Open `/demo`, then `/studio/new`. Create a disposable song or film draft and choose **Build local sample**. Reopen it from `/studio` after reload. | Demo and draft clearly show their offline/sample labels. The draft returns in the same browser with five title choices, one description, hashtags and separate video tags. No sign-in, provider key or provider request. | R01–03, R10, R14 |
-| Select a title, edit the description, and check Release Lens in both desktop and phone layouts. Switch light/dark in Settings if checking Studio appearance. | The Lens is a local preview, not an engagement forecast. Keyboard controls have visible focus, narrow layouts remain usable, and reduced-motion preferences are respected. | R05–07, R11, R14 |
-| Try copy/download before approval. Choose **Approve revision**, then copy and open the actual TXT, Markdown and JSON files in your downloads. Change a field and save. | Before approval and after an edit, actions are disabled until the current revision is approved. Files and clipboard contain the selected title, description, hashtags and video tags only (plus the JSON version marker). A “download requested” message alone is not proof. | R05, R08 |
-| Add a synthetic private context note that cannot be mistaken for an approved field; save it and reopen the draft. Confirm the stale state, then explicitly review and rebuild a sample, approve it and open one new export. Visit `/docs` while signed out. | Changed inputs flag the earlier kit as stale; the earlier approval cannot export as current. No private note, source text or artwork appears in approved downloads. The guide is accessible without login. | R01, R05, R08, R13–14 |
+| Open the labeled preview at `/#guest-preview`, then open `/studio/new`. Create a disposable song or film draft, write your own copy and reopen it from `/studio`. | The preview does not create a draft. The new project starts without example copy and your saved writing reopens in the same browser. No sign-in, provider key or provider request. | R01–03, R10, R14 |
+| Write a title, edit the description, and check Release Lens in both desktop and phone layouts. Switch light/dark in Settings if checking Studio appearance. | The Lens is a local preview, not an engagement forecast. Keyboard controls have visible focus, narrow layouts remain usable, and reduced-motion preferences are respected. | R05–07, R11, R14 |
+| Try copy/download before approval. Choose **Approve for export**, then copy and open the actual TXT, Markdown and JSON files in your downloads. Change a field and save. | Before approval and after an edit, actions are disabled until the current revision is approved. Files and clipboard contain the selected title, description, hashtags and video tags only (plus the JSON version marker). A “download requested” message alone is not proof. | R05, R08 |
+| Add a synthetic private context note that cannot be mistaken for a public field. Check the draft and approved exports, then visit `/docs` while signed out. If a previously saved guest sample is already present, check that it can still be opened and that an out-of-date sample does not export as current. | No private note, source text or artwork appears in approved downloads. Saved work is not removed. The guide is accessible without login and does not link to a standalone sample page. | R01, R05, R08, R13–14 |
 
-Stop this lane if a sample is presented as real AI, export works without
-current approval, or a private field appears in an export. A guest pass
+Stop this lane if a new draft receives example copy, a preview is presented as real AI,
+export works without current approval, or a private field appears in an export. A guest pass
 supports local workflow only; it does not satisfy live P0.
 
 ## 2. WSL/Linux account preview — only where already authorized

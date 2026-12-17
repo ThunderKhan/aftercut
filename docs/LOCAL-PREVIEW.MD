@@ -2,7 +2,7 @@
 
 Use a clean checkout of `main` or the specific preview commit you want to review. Record the exact revision if you capture a walkthrough.
 
-The public walkthrough and guest demo use fictional content. Guest Studio combines your own topic with a local template and saves it in your browser. No account, provider call, API key, publication or deployment is needed for this path. It is not a substitute for account generation.
+Try the single fictional Guest Studio preview on the landing page. In Guest Studio, write and save your own release copy in this browser; no account, provider call or deployment is needed. Previously saved guest samples are still readable in the same browser. Neither path replaces account generation.
 
 ## Start from a clean checkout
 
@@ -23,13 +23,13 @@ Open [localhost:3002](http://localhost:3002), or the port printed by Next.js. In
 
 ## What to show
 
-1. Open **Offline sample** from the landing page (direct path: [/demo](http://localhost:3002/demo)). Show the **Offline sample** label, then switch from **Night Ferry** (film) to **Low Signal** (music). These are read-only fictional examples.
-2. Open **Studio** (direct path: [/studio/new](http://localhost:3002/studio/new)). Enter `Night Ferry, a short film about a courier on a late crossing`, optionally select Film, and create a local draft. Build the local sample and inspect the candidate titles, description, hashtags and distinct YouTube tags.
-3. Select a title and edit the description, using fictional multiline text. Approve the current revision, then use **Copy public kit**, **Download TXT**, **Download Markdown** and **Download JSON**. If automatic clipboard access is unavailable, use the manual-copy text. Check for the actual files in your browser downloads; a button click is not proof the files were saved.
-4. Open **Private release inputs** to add fictional context, attach a UTF-8 TXT/SRT file or extract colors from a licensed PNG/JPEG. These inputs stay in the browser and are not used by the template sample. A saved input change makes an earlier kit and its approval stale; copy or download any approved kit you want to keep before editing inputs. The original artwork is never retained. If you opt in, only a resized PNG is kept. No text analysis is performed.
-5. Reopen the same draft from [/studio](http://localhost:3002/studio). Edit and save a previously approved field: copy and download should stay unavailable until the new revision is approved. Keep unpublished or private materials out of any walkthrough.
+1. Open the [Guest Studio preview](http://localhost:3002/#guest-preview) on the landing page. Review the labeled fictional copy. It does not create a project or save changes.
+2. Choose **Open Studio** (direct path: [/studio/new](http://localhost:3002/studio/new)). Enter a fictional topic, optionally choose a format, and create a local draft. Write a title, description, hashtags and separate YouTube tags yourself. No template fills the draft.
+3. Approve the current revision, then copy or request **TXT**, **Markdown** and **JSON** downloads. If the clipboard is unavailable, copy the provided text manually. Check the actual files in your downloads; a button click is not proof that the browser saved them.
+4. Open **Private release inputs** to add fictional context, attach UTF-8 TXT/SRT or extract colors from licensed PNG/JPEG. These inputs stay in this browser. Copy or download approved work you want to keep before changing context. The original artwork is never retained; if you opt in, only a resized PNG is kept. No AI analysis is performed.
+5. Reopen the same draft from [/studio](http://localhost:3002/studio). Edit and save a previously approved field: copy and downloads remain unavailable until the current revision is approved. Keep unpublished material out of the recording.
 
-For a short recording, spend about 15 seconds on the offline example and its label, 45 seconds on the local draft and edit, and 30 seconds on approval, the actual downloads and reopened state. Show the tested revision and label the recording **local sample workflow**, not live AI or a deployed product. Use a repository link plus recording only if the submission form permits that route.
+Show the exact revision during a recording. Label it **local writing and review**, not live AI or a deployed product. Use a repository link plus recording only if the submission form permits it.
 
 ## Deferred verification
 

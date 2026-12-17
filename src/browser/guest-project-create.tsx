@@ -1,13 +1,20 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
-import { releaseLanguage } from "@/browser/guest-release-language";
 import { sampleLanguage, sampleLanguageName } from "@/services/generation/sample-language";
 import { guestProjectDraft, guestProjectFormats, guestTopicLimit, type GuestProject } from "@/services/guest-project";
+
+import styles from "@/app/studio/studio-workspace.module.css";
+
+const topicHints = {
+  song: "Song title or short premise",
+  film: "Film title or short synopsis",
+  "music-video": "Video title or concept",
+  trailer: "Trailer title or release angle",
+} as const;
 
 const formatOptions = [...guestProjectFormats, ["", "Still deciding"] as const];
 
@@ -20,7 +27,6 @@ export function GuestProjectCreate() {
   const [error, setError] = useState<{ message: string; input: boolean } | null>(null);
   const topicInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
-  const formatCopy = releaseLanguage(format || undefined);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,9 +51,9 @@ export function GuestProjectCreate() {
   }
 
   return (
-    <div className="guest-setup">
-      <section className="guest-setup-form" aria-labelledby="studio-brief-title">
-        <h2 id="studio-brief-title">Name the project.</h2>
+    <div className={styles.createLayout}>
+      <section className={styles.createCard} aria-labelledby="studio-brief-title">
+        <h2 id="studio-brief-title">Release brief</h2>
         <form onSubmit={submit} aria-busy={pending} noValidate>
           <div className="studio-field">
             <label htmlFor="release-topic">Release topic</label>
@@ -62,7 +68,7 @@ export function GuestProjectCreate() {
               readOnly={pending}
               aria-invalid={error?.input || undefined}
               aria-describedby={error?.input ? "studio-topic-help guest-create-error" : "studio-topic-help"}
-              placeholder={format ? "e.g. " + formatCopy.example : "A working title or a short description"}
+              placeholder={format ? topicHints[format] : "A working title or a short description"}
               autoComplete="off"
             />
             <div className="guest-field-meta">
@@ -83,7 +89,7 @@ export function GuestProjectCreate() {
             </div>
           </fieldset>
           <fieldset className="guest-format" disabled={pending} aria-describedby="guest-language-help">
-            <legend>Sample language</legend>
+            <legend>Release language</legend>
             <div className="guest-format-options">
               {sampleLanguage.options.map((code) => (
                 <label className="guest-format-option" key={code}>
@@ -92,30 +98,25 @@ export function GuestProjectCreate() {
                 </label>
               ))}
             </div>
-            <p id="guest-language-help" className="guest-setup-note">This sets the template language for this draft. Your topic isn’t translated.</p>
+            <p id="guest-language-help" className="guest-setup-note">This preference is saved with the draft. It doesn’t translate your topic or copy.</p>
           </fieldset>
           {error && <p id="guest-create-error" className="guest-error" role="alert">{error.message}</p>}
           <div className="guest-actions">
             <button className="studio-primary" type="submit" disabled={pending}>{pending ? "Saving draft…" : "Create local draft"}</button>
-            <Link className="guest-text-link" href="/studio">All projects</Link>
           </div>
-          <p className="guest-setup-note">This is a guest draft. It stays in this browser, and its template doesn’t use a provider.</p>
+          <p className="guest-setup-note">This draft stays in this browser. Saving it doesn’t call a provider or publish anything.</p>
         </form>
       </section>
 
-      <section className="guest-setup-sheet" aria-labelledby="studio-preview-title">
-        <div className="guest-sheet-top">
-          <p>Workspace preview</p>
-          <span>Sample</span>
-        </div>
-        <h2 id="studio-preview-title">The release desk.</h2>
-        <p className="guest-sheet-context">{formatCopy.desk}</p>
-        <ol className="guest-sheet-deliverables">
-          <li><span aria-hidden="true">01</span><div><strong>Five title angles</strong><p>{formatCopy.angle}</p></div></li>
-          <li><span aria-hidden="true">02</span><div><strong>Editable release copy</strong><p>One description, with hashtags and video tags kept separate.</p></div></li>
-          <li><span aria-hidden="true">03</span><div><strong>Copy or download</strong><p>Review and approve before taking the words out of the studio.</p></div></li>
-        </ol>
-      </section>
+      <aside className={styles.createSummary} aria-labelledby="studio-draft-summary">
+        <h2 id="studio-draft-summary">Draft details</h2>
+        <dl>
+          <div><dt>Format</dt><dd>{formatOptions.find(([id]) => id === format)?.[1] ?? "Still deciding"}</dd></div>
+          <div><dt>Language</dt><dd>{sampleLanguageName[language]}</dd></div>
+          <div><dt>Storage</dt><dd>This browser</dd></div>
+        </dl>
+        <p>Saved drafts appear under Projects.</p>
+      </aside>
     </div>
   );
 }

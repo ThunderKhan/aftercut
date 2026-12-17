@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InferenceIdentity } from "@/components/inference-identity/InferenceIdentity";
 import { GuideSearch } from "./guide-search";
 import { guideIndex, guides } from "./guidebook";
 import styles from "./guide.module.css";
@@ -25,7 +24,7 @@ export default function DocsPage() {
           <p className={styles.caption}><span className={styles.dot} aria-hidden="true" /> Help / Guest Studio</p>
           <h1 id="docs-title">The Aftercut <em>field guide.</em></h1>
           <p>From a first draft to copy you’re ready to share. Here’s what you can do in Guest Studio, with no account or AI provider needed.</p>
-          <Link href="/demo" className={styles.sample} prefetch={false}>See a fictional release <span aria-hidden="true">↗</span></Link>
+          <Link href="/#guest-preview" className={styles.sample} prefetch={false}>See the Guest Studio preview <span aria-hidden="true">↗</span></Link>
         </section>
         <div className={styles.layout}>
           <GuideSearch index={guideIndex} />
@@ -40,12 +39,6 @@ export default function DocsPage() {
                     <div key={title}><dt>{title}</dt><dd>{text}</dd></div>
                   ))}
                 </dl>
-                {id === "providers" && (
-                  <aside className={styles.identity} aria-label="Offline model identity example">
-                    <p className={styles.caption}>Identity example / Not a connection status</p>
-                    <InferenceIdentity hostId="groq" rawModelId="openai/gpt-oss-20b" theme="light" />
-                  </aside>
-                )}
                 {link && <Link className={styles.chapterLink} href={link.href} prefetch={false}>{link.label} <span aria-hidden="true">↗</span></Link>}
               </section>
             ))}

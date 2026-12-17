@@ -5,7 +5,7 @@ import { getPreviewAuth } from "@/server/auth/config";
 import { type LoginNotice, loginNotices } from "@/server/auth/http";
 import { getLocalMfaConfig } from "@/server/auth/mfa-local";
 
-import "./login.css";
+import styles from "./sign-in.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -25,34 +25,47 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     : null;
 
   return (
-    <main className="account-entry" id="main">
-      <p className="account-entry__eyebrow">Aftercut Studio</p>
-      <h1>Studio access</h1>
-      <p>Your local drafts stay in this browser. Signing in doesn’t copy them to an account.</p>
-      {notice && <p className="account-entry__notice" role="status">{notice}</p>}
-      <Link className="account-entry__primary" href="/studio">Continue as a guest</Link>
-      {!config && <p>Account sign-in is turned off in this preview.</p>}
-      {config && (
-        <section aria-label="Account preview">
-          {config.google && (
-            <form method="post" action="/auth/google">
-              <button type="submit">Continue with Google</button>
-            </form>
-          )}
-          {config.emailRecipient && (
-            <form method="post" action="/auth/email">
-              <p>Open the link in this same browser within 20 minutes.</p>
-              <label htmlFor="preview-email">Preview email address</label>
-              <input id="preview-email" name="email" type="email" required maxLength={254} autoComplete="email" />
-              <button type="submit">Request sign-in link</button>
-            </form>
-          )}
-          {getLocalMfaConfig() && <p><Link href="/login/mfa" prefetch={false}>Verify with authenticator</Link></p>}
-          <form method="post" action="/auth/signout">
-            <button type="submit">Sign out of this browser</button>
-          </form>
-        </section>
-      )}
+    <main className={styles.stage} id="main" aria-labelledby="sign-in-title">
+      <div className={styles.card}>
+        <Link href="/" className={styles.mark} aria-label="Aftercut home" prefetch={false}>
+          <span aria-hidden="true">A<span className={styles.markDot}>.</span></span>
+        </Link>
+        <h1 id="sign-in-title">Sign in to Aftercut</h1>
+        <p className={styles.intro}>Your local drafts stay in this browser. Signing in doesn’t move them to an account.</p>
+
+        {notice && <p className={styles.notice} role="status">{notice}</p>}
+
+        {config ? (
+          <section className={styles.auth} aria-label="Account options">
+            {config.google && (
+              <form method="post" action="/auth/google">
+                <button className={styles.primary} type="submit">Continue with Google</button>
+              </form>
+            )}
+            {config.emailRecipient && (
+              <form className={styles.email} method="post" action="/auth/email">
+                <label htmlFor="preview-email">Preview email address</label>
+                <input id="preview-email" name="email" type="email" required maxLength={254}
+                  autoComplete="email" aria-describedby="preview-email-help" />
+                <p id="preview-email-help">Open the sign-in link in this browser within 20 minutes.</p>
+                <button className={config.google ? styles.secondary : styles.primary} type="submit">Request sign-in link</button>
+              </form>
+            )}
+            <Link className={styles.guestLink} href="/studio" prefetch={false}>Continue as a guest</Link>
+            <div className={styles.utility}>
+              {getLocalMfaConfig() && <Link href="/login/mfa" prefetch={false}>Verify with authenticator</Link>}
+              <form method="post" action="/auth/signout">
+                <button type="submit">Sign out of this browser</button>
+              </form>
+            </div>
+          </section>
+        ) : (
+          <div className={styles.auth}>
+            <p className={styles.unavailable}>Account sign-in is turned off in this preview.</p>
+            <Link className={styles.primary} href="/studio" prefetch={false}>Continue as a guest</Link>
+          </div>
+        )}
+      </div>
     </main>
   );
 }

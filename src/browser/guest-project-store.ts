@@ -1,8 +1,11 @@
 import { prepareArtwork } from "@/browser/prepare-artwork";
 import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
-import { editorialDraft, editorialProjection, initialEditorialDraft, type EditorialDraft, type EditorialFields } from "@/services/editorial-kit";
+import {
+  editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFields, manualCopyProjection,
+  type EditorialDraft, type EditorialFields, type ManualCopyDraft, type ManualCopyFields,
+} from "@/services/editorial-kit";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
-import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
+import { readQuickFixture, type QuickKit } from "@/services/generation/quick";
 import { changeSectionLock, type ReleaseSection } from "@/services/generation/section-change";
 import { privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
@@ -291,16 +294,15 @@ export function removeGuestTextSource(project: GuestProject, sourceId: string): 
 
 export type RenameReview = {
   topic: string;
-  kitId: string;
-  editorialRevision: string;
-  approved: boolean;
+  sample: { kitId: string; editorialRevision: string; approved: boolean } | null;
+  manual: ManualCopyStamp | null;
 };
 
 type RenameResult =
   | { state: "saved"; project: GuestProject }
   | { state: "review"; review: RenameReview };
 
-function renameImpact(row: unknown, project: GuestProject, topic: string): RenameReview | null {
+function renameSampleImpact(row: unknown, project: GuestProject): RenameReview["sample"] {
   if (row === undefined) return null;
   if (!row || typeof row !== "object" || !("ownerId" in row) || row.ownerId !== project.owner.id ||
       !("inputRevision" in row) || !guestProjectId.safeParse(row.inputRevision).success) {
@@ -315,7 +317,6 @@ function renameImpact(row: unknown, project: GuestProject, topic: string): Renam
   const edits = "editorial" in row && row.editorial !== undefined ? editorialDraft.safeParse(row.editorial) : null;
   if (edits && !edits.success) throw new GuestProjectError("unreadable");
   return {
-    topic,
     kitId: kit.kit.id,
     editorialRevision: edits ? edits.data.revision : kit.kit.id,
     approved: edits !== null && edits.data.approvedRevision !== null,
@@ -339,24 +340,26 @@ export async function renameGuestProject(
         finish({ state: "saved", project: current });
         return;
       }
-      read(tx.objectStore("kits").get(project.id), (saved: unknown) => {
-        const impact = renameImpact(saved, current, name);
-        if (impact && !reviewed) {
-          finish({ state: "review", review: impact });
-          return;
-        }
-        if (reviewed && (!impact || reviewed.topic !== name || reviewed.kitId !== impact.kitId ||
-            reviewed.editorialRevision !== impact.editorialRevision || reviewed.approved !== impact.approved)) {
-          throw new GuestProjectError("stale");
-        }
-        const updated = guestProject.parse({
-          ...current,
-          topic: name,
-          revision: crypto.randomUUID(),
-          updatedAt: new Date().toISOString(),
+      const kits = tx.objectStore("kits");
+      read(kits.get(project.id), (saved: unknown) => {
+        const sample = renameSampleImpact(saved, current);
+        read(kits.get(manualCopyKey(project.id)), (row: unknown) => {
+          const copy = storedManualCopy(row, current);
+          const manual = copy?.inputRevision === current.revision ? manualCopyStamp(copy) : null;
+          const impact = sample || manual ? { topic: name, sample, manual } : null;
+          if (impact && !reviewed) {
+            finish({ state: "review", review: impact });
+            return;
+          }
+          if (reviewed && (!impact || JSON.stringify(reviewed) !== JSON.stringify(impact))) {
+            throw new GuestProjectError("stale");
+          }
+          const updated = guestProject.parse({
+            ...current, topic: name, revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+          });
+          projects.put(updated);
+          finish({ state: "saved", project: updated });
         });
-        projects.put(updated);
-        finish({ state: "saved", project: updated });
       });
     });
   });
@@ -371,6 +374,96 @@ function currentEdition(row: unknown, project: GuestEditorialScope): boolean {
     current.owner.id === project.owner.id && current.revision === project.revision;
 }
 
+export type StoredManualCopy = Readonly<{ inputRevision: string; draft: ManualCopyDraft }>;
+export type ManualCopyStamp = Readonly<{ inputRevision: string; revision: string; approvedRevision: string | null }>;
+
+// Distinct keys keep legacy generated/template bytes intact. Existing IndexedDB
+// v3 uses a string keyPath; no schema upgrade or record conversion is needed.
+function manualCopyKey(projectId: string) {
+  return "manual:" + projectId;
+}
+
+function storedManualCopy(raw: unknown, project: GuestEditorialScope): StoredManualCopy | null {
+  if (raw === undefined) return null;
+  if (!raw || typeof raw !== "object" || !("kind" in raw) || raw.kind !== "manual-copy-v1" ||
+      !("projectId" in raw) || raw.projectId !== manualCopyKey(project.id) ||
+      !("ownerProjectId" in raw) || raw.ownerProjectId !== project.id ||
+      !("ownerId" in raw) || raw.ownerId !== project.owner.id ||
+      !("inputRevision" in raw) || !("draft" in raw)) throw new GuestProjectError("unreadable");
+  const input = guestProjectId.safeParse(raw.inputRevision);
+  const draft = manualCopyDraft.safeParse(raw.draft);
+  if (!input.success || !draft.success) throw new GuestProjectError("unreadable");
+  return { inputRevision: input.data, draft: draft.data };
+}
+
+export function manualCopyStamp(copy: StoredManualCopy): ManualCopyStamp {
+  return { inputRevision: copy.inputRevision, revision: copy.draft.revision, approvedRevision: copy.draft.approvedRevision };
+}
+
+function sameManualStamp(copy: StoredManualCopy | null, expected: ManualCopyStamp | null): boolean {
+  if (!copy || !expected) return copy === null && expected === null;
+  const actual = manualCopyStamp(copy);
+  return actual.inputRevision === expected.inputRevision && actual.revision === expected.revision &&
+    actual.approvedRevision === expected.approvedRevision;
+}
+
+function accessManualCopy<T>(
+  project: GuestEditorialScope,
+  mode: IDBTransactionMode,
+  use: (copy: StoredManualCopy | null, save: (draft: ManualCopyDraft) => StoredManualCopy) => T,
+): Promise<T> {
+  return transactForGuest<T>(["projects", "kits"], mode, (ownerId, tx, read, finish) => {
+    if (ownerId !== project.owner.id) throw new GuestProjectError("stale");
+    read(tx.objectStore("projects").get(project.id), row => {
+      if (!currentEdition(row, project)) throw new GuestProjectError("stale");
+      const kits = tx.objectStore("kits");
+      read(kits.get(manualCopyKey(project.id)), (row: unknown) => {
+        const saved = storedManualCopy(row, project);
+        finish(use(saved, draft => {
+          const next = { inputRevision: project.revision, draft };
+          kits.put({
+            kind: "manual-copy-v1", projectId: manualCopyKey(project.id),
+            ownerProjectId: project.id, ownerId, ...next,
+          });
+          return next;
+        }));
+      });
+    });
+  });
+}
+
+export function readGuestManualCopy(project: GuestEditorialScope): Promise<StoredManualCopy | null> {
+  return accessManualCopy(project, "readonly", copy => copy);
+}
+
+export function saveGuestManualCopy(
+  project: GuestEditorialScope, expected: ManualCopyStamp | null, fields: ManualCopyFields, approve: boolean,
+): Promise<StoredManualCopy> {
+  return accessManualCopy(project, "readwrite", (current, save) => {
+    if (!sameManualStamp(current, expected) || (current && current.inputRevision !== project.revision)) {
+      throw new GuestProjectError("stale");
+    }
+    const checked = manualCopyFields.safeParse(fields);
+    if (!checked.success || (approve && !manualCopyProjection(checked.data).success)) throw new GuestProjectError("write");
+    const revision = crypto.randomUUID();
+    return save(manualCopyDraft.parse({ ...checked.data, schemaVersion: 1, origin: "manual", revision,
+      approvedRevision: approve ? revision : null }));
+  });
+}
+
+export function carryGuestManualCopy(
+  project: GuestEditorialScope, expected: ManualCopyStamp,
+): Promise<StoredManualCopy> {
+  return accessManualCopy(project, "readwrite", (copy, save) => {
+    if (!copy || !sameManualStamp(copy, expected) || copy.inputRevision === project.revision) {
+      throw new GuestProjectError("stale");
+    }
+    // Explicitly reconsider this creator-authored text on the new input
+    // revision. Never carry approval or copy template content into this lane.
+    return save({ ...copy.draft, revision: crypto.randomUUID(), approvedRevision: null });
+  });
+}
+
 export type PreviousGuestKit = Readonly<{
   stamp: Readonly<{ inputRevision: string; kitId: string; editorialRevision: string }>;
   selectedTitle: EditorialFields["selectedTitle"];
@@ -381,7 +474,11 @@ export type PreviousGuestKit = Readonly<{
   locks: readonly ReleaseSection[];
 }>;
 
-type GuestSampleWorkspace = Readonly<{ kit: QuickKit | null; previous: PreviousGuestKit | null }>;
+type GuestReleaseWorkspace = Readonly<{
+  kit: QuickKit | null;
+  previous: PreviousGuestKit | null;
+  manual: StoredManualCopy | null;
+}>;
 
 function storedSample(row: unknown, scope: GuestEditorialScope) {
   if (row === undefined) return null;
@@ -402,6 +499,7 @@ function storedSample(row: unknown, scope: GuestEditorialScope) {
 export type GuestDeleteReview = Readonly<{
   stamp: string;
   kit: "none" | "sample" | "approved" | "earlier";
+  manualCopy: "none" | "draft" | "approved" | "earlier";
   hasContext: boolean;
   attachedTextCount: number;
   hasArtwork: boolean;
@@ -422,25 +520,31 @@ function withGuestDeleteReview<T>(
       if (current.id !== project.id || current.revision !== project.revision) throw new GuestProjectError("stale");
       read(tx.objectStore("kits").get(current.id), (rawKit: unknown) => {
         const stored = storedSample(rawKit, current);
-        read(tx.objectStore("artwork").get(current.id), (rawArtwork: unknown) => {
-          if (rawArtwork !== undefined && (!rawArtwork || typeof rawArtwork !== "object" ||
-              !("projectId" in rawArtwork) || rawArtwork.projectId !== current.id ||
-              !("ownerId" in rawArtwork) || rawArtwork.ownerId !== ownerId ||
-              !("artworkId" in rawArtwork) || current.artwork?.retention !== "keep-resized" ||
-              rawArtwork.artworkId !== current.artwork.id)) throw new GuestProjectError("unreadable");
-          const stamp = JSON.stringify([
-            ownerId, current.id, current.revision,
-            stored ? [previousStamp(stored), stored.editorial.approvedRevision] : null,
-            rawArtwork === undefined ? null : current.artwork?.id,
-          ]);
-          finish(consume({
-            stamp,
-            kit: !stored ? "none" : stored.kit.kit.inputRevision !== current.revision ? "earlier" :
-              stored.editorial.approvedRevision !== null ? "approved" : "sample",
-            hasContext: current.releaseContext !== undefined,
-            attachedTextCount: current.textSources?.length ?? 0,
-            hasArtwork: current.artwork !== undefined,
-          }, tx));
+        read(tx.objectStore("kits").get(manualCopyKey(current.id)), (rawManual: unknown) => {
+          const manual = storedManualCopy(rawManual, current);
+          read(tx.objectStore("artwork").get(current.id), (rawArtwork: unknown) => {
+            if (rawArtwork !== undefined && (!rawArtwork || typeof rawArtwork !== "object" ||
+                !("projectId" in rawArtwork) || rawArtwork.projectId !== current.id ||
+                !("ownerId" in rawArtwork) || rawArtwork.ownerId !== ownerId ||
+                !("artworkId" in rawArtwork) || current.artwork?.retention !== "keep-resized" ||
+                rawArtwork.artworkId !== current.artwork.id)) throw new GuestProjectError("unreadable");
+            const stamp = JSON.stringify([
+              ownerId, current.id, current.revision,
+              stored ? [previousStamp(stored), stored.editorial.approvedRevision] : null,
+              manual ? manualCopyStamp(manual) : null,
+              rawArtwork === undefined ? null : current.artwork?.id,
+            ]);
+            finish(consume({
+              stamp,
+              kit: !stored ? "none" : stored.kit.kit.inputRevision !== current.revision ? "earlier" :
+                stored.editorial.approvedRevision !== null ? "approved" : "sample",
+              manualCopy: !manual ? "none" : manual.inputRevision !== current.revision ? "earlier" :
+                manual.draft.approvedRevision ? "approved" : "draft",
+              hasContext: current.releaseContext !== undefined,
+              attachedTextCount: current.textSources?.length ?? 0,
+              hasArtwork: current.artwork !== undefined,
+            }, tx));
+          });
         });
       });
     });
@@ -455,23 +559,9 @@ export function deleteGuestProject(project: GuestEditorialScope, reviewed: Guest
   return withGuestDeleteReview(project, "readwrite", (current, tx) => {
     if (current.stamp !== reviewed.stamp) throw new GuestProjectError("stale");
     tx.objectStore("kits").delete(project.id);
+    tx.objectStore("kits").delete(manualCopyKey(project.id));
     tx.objectStore("artwork").delete(project.id);
     tx.objectStore("projects").delete(project.id);
-  });
-}
-
-// Guest-only preservation of saved public copy. Leave the new template's
-// generated fields and provenance untouched; the editable overlay starts
-// unapproved. Selected strategy and the five title options travel together.
-function carryLockedSampleFields(kit: QuickKit["kit"], previous: EditorialDraft): EditorialDraft {
-  const next = initialEditorialDraft(kit);
-  const locks = new Set(kit.locks);
-  return editorialDraft.parse({
-    ...next,
-    ...(locks.has("titles") ? { titles: previous.titles, selectedTitle: previous.selectedTitle } : {}),
-    ...(locks.has("descriptionDoc") ? { description: previous.description } : {}),
-    ...(locks.has("hashtags") ? { hashtags: previous.hashtags } : {}),
-    ...(locks.has("tags") ? { tags: previous.tags } : {}),
   });
 }
 
@@ -483,78 +573,32 @@ function previousStamp(stored: NonNullable<ReturnType<typeof storedSample>>): Pr
   };
 }
 
-export function getGuestSampleWorkspace(project: GuestEditorialScope): Promise<GuestSampleWorkspace> {
-  return transactForGuest<GuestSampleWorkspace>(["projects", "kits"], "readonly", (ownerId, tx, read, finish) => {
+export function getGuestReleaseWorkspace(project: GuestEditorialScope): Promise<GuestReleaseWorkspace> {
+  return transactForGuest<GuestReleaseWorkspace>(["projects", "kits"], "readonly", (ownerId, tx, read, finish) => {
     if (ownerId !== project.owner.id) throw new GuestProjectError("missing");
     read(tx.objectStore("projects").get(project.id), (row) => {
       if (!currentEdition(row, project)) throw new GuestProjectError("stale");
-      read(tx.objectStore("kits").get(project.id), (row: unknown) => {
+      const kits = tx.objectStore("kits");
+      read(kits.get(project.id), (row: unknown) => {
         const stored = storedSample(row, project);
-        if (!stored) {
-          finish({ kit: null, previous: null });
-        } else if (stored.kit.kit.inputRevision === project.revision) {
-          finish({ kit: stored.kit, previous: null });
-        } else {
-          // Expose only saved editor text to the recovery view, not an approval,
-          // public kit, source record, artwork, or generation receipt.
-          const { selectedTitle, titles, description, hashtags, tags } = stored.editorial;
-          finish({ kit: null, previous: {
-            stamp: previousStamp(stored), selectedTitle, titles, description, hashtags, tags, locks: stored.kit.kit.locks,
-          } });
-        }
-      });
-    });
-  });
-}
-
-export async function saveGuestQuickKit(
-  project: GuestEditorialScope, result: QuickKit, reviewed: PreviousGuestKit["stamp"] | null,
-): Promise<QuickSave> {
-  const kit = readQuickFixture(result, { id: project.id, inputRevision: project.revision });
-  if (!kit) return "unavailable";
-  try {
-    return await transactForGuest<QuickSave>(["projects", "kits"], "readwrite", (ownerId, tx, read, finish) => {
-      if (ownerId !== project.owner.id) {
-        finish("stale");
-        return;
-      }
-      read(tx.objectStore("projects").get(project.id), (row) => {
-        if (!currentEdition(row, project)) {
-          finish("stale");
-          return;
-        }
-        const kits = tx.objectStore("kits");
-        read(kits.get(project.id), (existing: unknown) => {
-          const stored = storedSample(existing, project);
-          if (stored) {
-            const expected = previousStamp(stored);
-            // Never replace a current kit. For an earlier kit, require the
-            // exact old input/kit/editorial revision shown before generation.
-            if (expected.inputRevision === project.revision || expected.kitId === kit.kit.id ||
-                expected.editorialRevision === kit.kit.id || !reviewed ||
-                reviewed.inputRevision !== expected.inputRevision || reviewed.kitId !== expected.kitId ||
-                reviewed.editorialRevision !== expected.editorialRevision) {
-              finish("stale");
-              return;
-            }
-          } else if (reviewed) {
-            finish("stale");
-            return;
+        read(kits.get(manualCopyKey(project.id)), (rawManual: unknown) => {
+          const manual = storedManualCopy(rawManual, project);
+          if (!stored) {
+            finish({ kit: null, previous: null, manual });
+          } else if (stored.kit.kit.inputRevision === project.revision) {
+            finish({ kit: stored.kit, previous: null, manual });
+          } else {
+            // Keep earlier template text readable, but never make it approvable
+            // or copy it silently into the manual record.
+            const { selectedTitle, titles, description, hashtags, tags } = stored.editorial;
+            finish({ kit: null, manual, previous: {
+              stamp: previousStamp(stored), selectedTitle, titles, description, hashtags, tags, locks: stored.kit.kit.locks,
+            } });
           }
-          const locks = stored?.kit.kit.locks ?? [];
-          const result = { ...kit, kit: { ...kit.kit, locks } };
-          const carried = stored && locks.length > 0 ? carryLockedSampleFields(result.kit, stored.editorial) : undefined;
-          kits.put({
-            projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id, result,
-            ...(carried ? { editorial: carried } : {}),
-          });
-          finish("saved");
         });
       });
     });
-  } catch {
-    return "unavailable";
-  }
+  });
 }
 
 function accessEditorial<T>(

@@ -1,8 +1,9 @@
 # Aftercut: local owner setup (Windows / WSL)
 
 This is the handoff for **one owner on one machine**, not a public deployment.
-The normal dev server still opens Guest Studio with offline examples and no
-account, API key, or provider call. The account paths below are off by default.
+The normal dev server lets you write Guest Studio drafts with no account, API
+key, or provider call. The one prepared guest example is on the homepage, not
+inside new drafts. The account paths below are off by default.
 This guide does not mean the cloud schema was applied, sign-in worked, or any
 provider was qualified.
 For expected behavior after setup, see the [owner-run local acceptance checklist](LOCAL-ACCEPTANCE.MD).

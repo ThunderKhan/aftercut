@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   getGuestEditorial, getGuestEditorEdition, GuestProjectError, guestStorageMessage, saveGuestEditorial,
-  setGuestSectionLock, type GuestEditorialScope, type GuestEditorEdition,
+  type GuestEditorialScope, type GuestEditorEdition,
 } from "@/browser/guest-project-store";
 import {
   approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits,
@@ -24,7 +24,6 @@ import { publicCopyFieldNames as names, publicCopyText, type PublicCopyField as 
 import styles from "./editorial-kit.module.css";
 
 type PendingReconciliation = ReturnType<typeof reconcileEditorialFields> & { latest: GuestEditorEdition };
-const lockSections = Object.keys(releaseSectionLabels) as ReleaseSection[];
 
 const severityLabels = {
   blocking: "Fix before approval", advisory: "Worth reviewing", unknown: "Not verified",
@@ -198,30 +197,6 @@ export function GuestEditorialKit({ project, kit }: {
     } catch (error) {
       setProblem(error instanceof GuestProjectError && (error.issue === "stale" || error.issue === "missing")
         ? "This release kit is no longer current. Any unsaved edits are still here and can’t be merged into a different kit."
-        : guestStorageMessage(error));
-    } finally {
-      working.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function toggleSectionLock(section: ReleaseSection, locked: boolean) {
-    if (working.current || dirty || stale || locks.includes(section) === locked) return;
-    working.current = true;
-    setBusy(true);
-    setProblem("");
-    setNotice("");
-    setManual(null);
-    try {
-      const next = await setGuestSectionLock(scope, kit.id, savedRevision, section, locked);
-      setDraft(next.draft);
-      setSavedDraft(next.draft);
-      setLocks(next.locks);
-      setNotice((locked ? "Locked: " : "Unlocked: ") + releaseSectionLabels[section] +
-        (isApproved ? ". Approve this revision again before copying or downloading." : "."));
-    } catch (error) {
-      setProblem(markSavedRevisionChanged(error)
-        ? "The saved revision changed. Review it before changing locks."
         : guestStorageMessage(error));
     } finally {
       working.current = false;
@@ -424,24 +399,10 @@ export function GuestEditorialKit({ project, kit }: {
         </div>
       </div>
 
-      <fieldset className={styles.locks} aria-describedby={prefix + "-lock-help"}>
-        <legend>Keep when replacing this sample</legend>
-        <p id={prefix + "-lock-help"}>
-          Keep the last saved copy of each checked field when you build a new guest sample after changing inputs.
-          You can still edit these fields here. Changing a lock clears approval.
-          {dirty && " Save edits before changing locks."}
-          {stale && " Review the saved revision before changing locks."}
-        </p>
-        <div>
-          {lockSections.map(section => (
-            <label key={section}>
-              <input type="checkbox" checked={locks.includes(section)} aria-disabled={busy || dirty || stale}
-                onChange={event => void toggleSectionLock(section, event.currentTarget.checked)} />
-              {releaseSectionLabels[section]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {locks.length > 0 && <p>
+        Fields kept by the earlier template workflow: {locks.map(section => releaseSectionLabels[section]).join(", ")}.
+        You can still edit these fields. This template will not be regenerated.
+      </p>}
 
       <ReleaseLens
         key={[ownerId, id, revision, kit.id, project.artwork?.id, stale].join(":")}

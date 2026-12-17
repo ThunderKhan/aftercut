@@ -48,7 +48,7 @@ function inspect(file) {
 const guestExamples = new Set([
   "src/services/generation/quick.ts",
   "src/services/generation/sample-language.ts",
-  "src/app/demo/samples.ts",
+  "src/app/_landing/GuestSample.tsx",
 ]);
 function isProviderEntry(path) {
   return path.startsWith("src/app/api/generate/") || path.startsWith("src/app/studio/generate/") ||
