@@ -46,12 +46,6 @@ export default function Home() {
             </div>
             <Gallery limit={3} />
           </section>
-          <section className="wrap centered block-gap">
-            <h2 className="display">Make it <em>yours.</em></h2>
-            <div className="actions">
-              <Link href="/studio/new" className="btn blue">Open Studio <ArrowUpRight size={18} /></Link>
-            </div>
-          </section>
         </main>
       </div>
       <Footer />
