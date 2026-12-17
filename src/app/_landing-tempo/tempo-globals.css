@@ -102,7 +102,7 @@
 /* The root owns the viewport scrollbar; only style it while the landing is mounted. */
 html:has(body .site-shell.tempo-landing) {
   scrollbar-width: thin;
-  scrollbar-color: #91877e #f6f5f4;
+  scrollbar-color: transparent transparent;
 }
 
 @media (forced-colors: active) {
