@@ -27,12 +27,12 @@ Evidence plan: Stage event trace, request counts, context revision assertions an
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
+- Owner and branch: Deep workflow guard · `ac/AC-022-deep-workflow`
+- Base and tested revisions: `e5f7e05653da2903b64d256c57dd685b0f38042f` plus this source overlay; no runtime verification.
+- PR and artifacts: [Account Deep transition policy](../src/services/generation/deep-workflow.ts). No PR per owner.
+- Checks: PASS — static TypeScript, scoped lint, import boundaries, and staged diff review. NOT RUN — runtime, browser and live provider checks are deferred.
+- Limitations and outstanding blockers: AC-021’s inventoried guest sources and proposal checks do not establish account ownership or any live Deep capability. The isolated policy adds no editor, provider request, route, cloud save, transaction or production mode. Existing Quick still issues a draft-context exchange; an account Deep adapter must derive an approved context only from the committed Genome decision, not the provider or browser.
 - Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Handoff: Supply an owned, revision-pinned text manifest and qualified Deep authority, never user claims. Persist state and context/draft references via compare-and-set, consume the provider attempt budget atomically before sending, and reconcile only the current worker’s receipt. A reserved phase does not prove dispatch. An uncertain result cannot replay; explicit reauthorization permits at most one review retry proven not dispatched. Review carries a reference, never replacement copy. Read the candidate and editorial revision together from the owner’s store; deterministic validation yields an editable draft, not public approval. Do not release AC-023/024 without actual Deep stage evidence.
 
 [Ticket rules](TICKET-RULES.md)

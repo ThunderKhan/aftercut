@@ -5,9 +5,10 @@ import { useId, useMemo, useRef, useState } from "react";
 import { downloadApprovedRelease, downloadLabels, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleasePassport } from "@/browser/release-passport";
 import {
-  approvedPublicKit, editorialProjection, editorialStorageLimits, initialEditorialDraft, serializePublicKit,
+  approvedPublicKit, editorialProjection, editorialStorageLimits, initialEditorialDraft,
   type EditorialFields, type GeneratedKit,
 } from "@/services/editorial-kit";
+import { publicCopyFieldNames, publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
 
 import styles from "./account-quick.module.css";
 import approval from "./account-approval.module.css";
@@ -15,6 +16,10 @@ import approval from "./account-approval.module.css";
 const fields = ["title", "description", "hashtags", "tags"] as const;
 type ReviewField = (typeof fields)[number];
 type ApprovalCheck = ReturnType<typeof editorialProjection>;
+const copyOptions = [
+  ["kit", "Entire public kit"], ["title", "Selected title"],
+  ["description", "Description"], ["hashtags", "Hashtags"], ["tags", "YouTube tags"],
+] as const satisfies readonly [PublicCopyField, string][];
 
 function fieldMessages(check: ApprovalCheck | null, field: ReviewField) {
   if (!check || check.success) return [];
@@ -41,7 +46,8 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
   const [{ draft, hadApproval }, setReview] = useState(() => ({ draft: initialEditorialDraft(kit), hadApproval: false }));
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
-  const [manualCopy, setManualCopy] = useState<{ revision: string; text: string } | null>(null);
+  const [copyField, setCopyField] = useState<PublicCopyField>("kit");
+  const [manualCopy, setManualCopy] = useState<{ revision: string; field: PublicCopyField; text: string } | null>(null);
   const actionSequence = useRef(0);
   const kitForExport = approvedPublicKit(draft, draft.revision);
   const check = useMemo(() => attempted && draft.approvedRevision !== draft.revision ? editorialProjection(draft) : null, [attempted, draft]);
@@ -97,14 +103,19 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
     if (!kitForExport) return;
     clearActionFeedback();
     const sequence = actionSequence.current;
-    const text = serializePublicKit(kitForExport);
+    const field = copyField;
+    const text = publicCopyText(kitForExport, field);
+    if (!text) {
+      setStatus("There is no " + publicCopyFieldNames[field] + " text to copy in this revision");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(text);
-      if (sequence === actionSequence.current) setStatus("Approved release copied");
+      if (sequence === actionSequence.current) setStatus("Copied " + publicCopyFieldNames[field]);
     } catch {
       if (sequence !== actionSequence.current) return;
-      setManualCopy({ revision: draft.revision, text });
-      setStatus("Copy the approved text from the field below");
+      setManualCopy({ revision: draft.revision, field, text });
+      setStatus("Copy the approved " + publicCopyFieldNames[field] + " from the field below");
     }
   }
 
@@ -160,21 +171,36 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
         </div>
       </div>
       <ReleasePassport transient kit={kitForExport} state={kitForExport ? "approved" : hadApproval ? "changed" : "draft"} actions={
-        <div className={styles.actions}>
-          <button type="button" disabled={!kitForExport} onClick={() => void copy()}>Copy public kit</button>
-          <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
-            clearActionFeedback();
-            try {
-              setStatus(downloadApprovedRelease(draft, draft.revision, format) ? downloadLabels[format] + " download requested" : "Approve the current revision before downloading");
-            } catch {
-              setStatus("This browser could not start the download. You can still copy the approved kit.");
-            }
-          }} />
+        <div className={approval.copyActions}>
+          <label className={styles.field}>
+            <span>What to copy</span>
+            <select value={copyField} disabled={!kitForExport} onChange={event => {
+              const option = copyOptions.find(([field]) => field === event.currentTarget.value);
+              if (!option) return;
+              clearActionFeedback();
+              setCopyField(option[0]);
+            }}>
+              {copyOptions.map(([field, label]) => <option key={field} value={field}>{label}</option>)}
+            </select>
+          </label>
+          <div className={styles.actions}>
+            <button type="button" disabled={!kitForExport} onClick={() => void copy()}>
+              Copy {publicCopyFieldNames[copyField]}
+            </button>
+            <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
+              clearActionFeedback();
+              try {
+                setStatus(downloadApprovedRelease(draft, draft.revision, format) ? downloadLabels[format] + " download requested" : "Approve the current revision before downloading");
+              } catch {
+                setStatus("This browser could not start the download. You can still copy the approved kit.");
+              }
+            }} />
+          </div>
         </div>
       } />
       <p className={styles.status} role="status">{status}</p>
       {manualCopy?.revision === draft.revision && kitForExport && <label className={styles.field}>
-        <span>Copy approved text manually</span><textarea value={manualCopy.text} readOnly rows={5} />
+        <span>Copy approved {publicCopyFieldNames[manualCopy.field]} manually</span><textarea value={manualCopy.text} readOnly rows={5} />
       </label>}
     </section>
   );

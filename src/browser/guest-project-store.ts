@@ -378,32 +378,66 @@ function currentEdition(row: unknown, project: GuestEditorialScope): boolean {
     current.owner.id === project.owner.id && current.revision === project.revision;
 }
 
-export function getGuestQuickKit(project: GuestProject): Promise<QuickKit | null> {
-  return transactForGuest<QuickKit | null>(["projects", "kits"], "readonly", (ownerId, tx, read, finish) => {
-    if (ownerId !== project.owner.id) {
-      finish(null);
-      return;
-    }
+export type PreviousGuestKit = Readonly<{
+  stamp: Readonly<{ inputRevision: string; kitId: string; editorialRevision: string }>;
+  selectedTitle: EditorialFields["selectedTitle"];
+  titles: Readonly<EditorialFields["titles"]>;
+  description: string;
+  hashtags: string;
+  tags: string;
+}>;
+
+type GuestSampleWorkspace = Readonly<{ kit: QuickKit | null; previous: PreviousGuestKit | null }>;
+
+function storedSample(row: unknown, scope: GuestEditorialScope) {
+  if (row === undefined) return null;
+  if (!row || typeof row !== "object" || !("projectId" in row) || row.projectId !== scope.id ||
+      !("ownerId" in row) || row.ownerId !== scope.owner.id || !("inputRevision" in row) ||
+      !("result" in row)) throw new GuestProjectError("unreadable");
+
+  const revision = guestProjectId.safeParse(row.inputRevision);
+  if (!revision.success) throw new GuestProjectError("unreadable");
+  const kit = readQuickFixture(row.result, { id: scope.id, inputRevision: revision.data });
+  if (!kit) throw new GuestProjectError("unreadable");
+  const rawEdits = "editorial" in row ? row.editorial : undefined;
+  const editorial = rawEdits === undefined ? initialEditorialDraft(kit.kit) : editorialDraft.safeParse(rawEdits).data;
+  if (!editorial) throw new GuestProjectError("unreadable");
+  return { kit, editorial };
+}
+
+function previousStamp(stored: NonNullable<ReturnType<typeof storedSample>>): PreviousGuestKit["stamp"] {
+  return {
+    inputRevision: stored.kit.kit.inputRevision,
+    kitId: stored.kit.kit.id,
+    editorialRevision: stored.editorial.revision,
+  };
+}
+
+export function getGuestSampleWorkspace(project: GuestEditorialScope): Promise<GuestSampleWorkspace> {
+  return transactForGuest<GuestSampleWorkspace>(["projects", "kits"], "readonly", (ownerId, tx, read, finish) => {
+    if (ownerId !== project.owner.id) throw new GuestProjectError("missing");
     read(tx.objectStore("projects").get(project.id), (row) => {
-      if (!currentEdition(row, project)) {
-        finish(null);
-        return;
-      }
+      if (!currentEdition(row, project)) throw new GuestProjectError("stale");
       read(tx.objectStore("kits").get(project.id), (row: unknown) => {
-        if (!row || typeof row !== "object" || !("ownerId" in row) || !("inputRevision" in row) || !("result" in row) ||
-            row.ownerId !== project.owner.id || row.inputRevision !== project.revision) {
-          finish(null);
-          return;
+        const stored = storedSample(row, project);
+        if (!stored) {
+          finish({ kit: null, previous: null });
+        } else if (stored.kit.kit.inputRevision === project.revision) {
+          finish({ kit: stored.kit, previous: null });
+        } else {
+          // Expose only saved editor text to the recovery view, not an approval,
+          // public kit, source record, artwork, or generation receipt.
+          const { selectedTitle, titles, description, hashtags, tags } = stored.editorial;
+          finish({ kit: null, previous: { stamp: previousStamp(stored), selectedTitle, titles, description, hashtags, tags } });
         }
-        const kit = readQuickFixture(row.result, { id: project.id, inputRevision: project.revision });
-        if (!kit) throw new GuestProjectError("unreadable");
-        finish(kit);
       });
     });
   });
 }
 
-export async function saveGuestQuickKit(project: GuestProject, result: QuickKit): Promise<QuickSave> {
+export async function saveGuestQuickKit(
+  project: GuestEditorialScope, result: QuickKit, reviewed: PreviousGuestKit["stamp"] | null,
+): Promise<QuickSave> {
   const kit = readQuickFixture(result, { id: project.id, inputRevision: project.revision });
   if (!kit) return "unavailable";
   try {
@@ -419,27 +453,21 @@ export async function saveGuestQuickKit(project: GuestProject, result: QuickKit)
         }
         const kits = tx.objectStore("kits");
         read(kits.get(project.id), (existing: unknown) => {
-          if (existing !== undefined) {
-            if (!existing || typeof existing !== "object" ||
-                !("ownerId" in existing) || existing.ownerId !== project.owner.id ||
-                !("inputRevision" in existing)) {
-              finish("unavailable");
-              return;
-            }
-
-            const storedRevision = guestProjectId.safeParse(existing.inputRevision);
-            if (!storedRevision.success) {
-              finish("unavailable");
-              return;
-            }
-            // Reopening from a stale tab must not replace a current kit or its editorial approval.
-            // A different stored revision is replaceable only after checking the active project above.
-            if (storedRevision.data === project.revision) {
+          const stored = storedSample(existing, project);
+          if (stored) {
+            const expected = previousStamp(stored);
+            // Never replace a current kit. For an earlier kit, require the
+            // exact old input/kit/editorial revision shown before generation.
+            if (expected.inputRevision === project.revision || !reviewed ||
+                reviewed.inputRevision !== expected.inputRevision || reviewed.kitId !== expected.kitId ||
+                reviewed.editorialRevision !== expected.editorialRevision) {
               finish("stale");
               return;
             }
+          } else if (reviewed) {
+            finish("stale");
+            return;
           }
-
           kits.put({
             projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id, result: kit,
           });

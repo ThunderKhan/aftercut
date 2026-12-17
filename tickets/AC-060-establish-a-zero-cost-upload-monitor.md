@@ -35,4 +35,6 @@ Evidence plan: Dated source and scheduler matrix, sanitized IDs and fixture repl
 - Review and acceptance: Pending
 - Handoff: Verify the merged behavior before releasing dependents.
 
+Read-only planning: [Pages and Relay prerequisites](../docs/evidence/extensions/PAGES-RELAY-PREPARATION.MD). Core release remains a blocking prerequisite; no behavior or acceptance has changed.
+
 [Ticket rules](TICKET-RULES.md)

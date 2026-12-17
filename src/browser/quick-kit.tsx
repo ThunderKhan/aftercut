@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GuestEditorialKit } from "@/browser/editorial-kit";
-import { getGuestProject, getGuestQuickKit, saveGuestQuickKit } from "@/browser/guest-project-store";
+import { getGuestProject, getGuestSampleWorkspace, guestStorageMessage, saveGuestQuickKit, type PreviousGuestKit } from "@/browser/guest-project-store";
+import { GuestPreviousKitReview } from "@/browser/guest-previous-kit-review";
 import { releaseLanguage } from "@/browser/guest-release-language";
 import { useLocalQuickRecovery } from "@/browser/quick-recovery";
 import type { GuestProject } from "@/services/guest-project";
@@ -30,22 +31,25 @@ function StoredQuickKit({ project, onStepChange }: GuestQuickKitProps) {
     topic: project.topic, type: project.type, language: project.language,
     createdAt: project.createdAt, updatedAt: project.updatedAt,
   };
-  const [loaded, setLoaded] = useState<{ state: "loading" | "blocked" } | { state: "ready"; kit: QuickKit | null }>({ state: "loading" });
+  const [loaded, setLoaded] = useState<
+    { state: "loading" } | { state: "blocked"; message: string } |
+    { state: "ready"; kit: QuickKit | null; previous: PreviousGuestKit | null }
+  >({ state: "loading" });
 
   const [readAttempt, setReadAttempt] = useState(0);
   const mounted = useRef(false);
   useEffect(() => {
     let current = true;
     mounted.current = true;
-    getGuestQuickKit(project).then(
-      kit => {
+    getGuestSampleWorkspace(project).then(
+      workspace => {
         if (!current) return;
-        setLoaded({ state: "ready", kit });
-        onStepChange?.({ revision: project.revision, status: kit ? "review" : "build" });
+        setLoaded({ state: "ready", ...workspace });
+        onStepChange?.({ revision: project.revision, status: workspace.kit ? "review" : "build" });
       },
-      () => {
+      error => {
         if (!current) return;
-        setLoaded({ state: "blocked" });
+        setLoaded({ state: "blocked", message: guestStorageMessage(error) });
         onStepChange?.({ revision: project.revision, status: "unavailable" });
       },
     );
@@ -61,10 +65,10 @@ function StoredQuickKit({ project, onStepChange }: GuestQuickKitProps) {
     setReadAttempt(attempt => attempt + 1);
   }
 
-  async function save(result: QuickKit): Promise<QuickSave> {
-    const outcome = await saveGuestQuickKit(project, result);
+  async function save(result: QuickKit, reviewed: PreviousGuestKit["stamp"] | null): Promise<QuickSave> {
+    const outcome = await saveGuestQuickKit(project, result, reviewed);
     if (outcome === "saved" && mounted.current) {
-      setLoaded({ state: "ready", kit: result });
+      setLoaded({ state: "ready", kit: result, previous: null });
       onStepChange?.({ revision: project.revision, status: "review" });
     }
     return outcome;
@@ -72,8 +76,10 @@ function StoredQuickKit({ project, onStepChange }: GuestQuickKitProps) {
 
   const savedKit = loaded.state === "ready" ? loaded.kit : null;
   return (
-    <QuickKitPanel
-      project={input} savedKit={savedKit} onSaveKit={save} storage={loaded.state} onRetryOpen={retryOpen}
+    <QuickKitPanel key={readAttempt}
+      project={input} savedKit={savedKit} previous={loaded.state === "ready" ? loaded.previous : null}
+      onSaveKit={save} storage={loaded.state} onRetryOpen={retryOpen}
+      storageMessage={loaded.state === "blocked" ? loaded.message : ""} focusOnOpen={readAttempt > 0}
       editor={savedKit && <GuestEditorialKit key={savedKit.kit.id} project={project} kit={savedKit.kit} />}
     />
   );
@@ -82,8 +88,11 @@ function StoredQuickKit({ project, onStepChange }: GuestQuickKitProps) {
 type Props = Readonly<{
   project: QuickProject;
   savedKit: QuickKit | null;
-  storage?: "loading" | "blocked" | "ready";
-  onSaveKit: (kit: QuickKit) => Promise<QuickSave>;
+  previous: PreviousGuestKit | null;
+  storage: "loading" | "blocked" | "ready";
+  storageMessage: string;
+  focusOnOpen: boolean;
+  onSaveKit: (kit: QuickKit, reviewed: PreviousGuestKit["stamp"] | null) => Promise<QuickSave>;
   onRetryOpen: () => void;
   editor: ReactNode;
 }>;
@@ -99,18 +108,26 @@ export function QuickKitPanel(props: Props) {
   return <QuickKitDraft key={props.project.id + ":" + props.project.inputRevision} {...props} />;
 }
 
-function QuickKitDraft({ project, savedKit, onSaveKit, onRetryOpen, editor, storage = "ready" }: Props) {
+function QuickKitDraft({ project, savedKit, previous, onSaveKit, onRetryOpen, editor, storage, storageMessage, focusOnOpen }: Props) {
   const headingId = useId();
+  const previousHint = headingId + "-previous";
   const heading = useRef<HTMLHeadingElement>(null);
+  const [replace, setReplace] = useState(false);
   const saved = readQuickFixture(savedKit, project);
-  const recovery = useLocalQuickRecovery(project, onSaveKit, readRevision);
+  const replacement = replace && previous ? previous.stamp : null;
+  const recovery = useLocalQuickRecovery(project, kit => onSaveKit(kit, replacement), readRevision);
   const { state } = recovery;
   const pending = state.phase === "generating" || state.phase === "retrying" ||
     state.phase === "repairing" || state.phase === "persisting";
   const showCancel = pending && state.phase !== "persisting";
   const language = sampleLanguageInput.safeParse(project.language);
-  const canGenerate = language.success && storage === "ready" && state.phase === "idle" && !saved;
-  const canRetry = storage === "ready" && state.phase === "failed" && state.error.retryable;
+  const mayReplace = !previous || replacement !== null;
+  const canGenerate = language.success && storage === "ready" && state.phase === "idle" && !saved && mayReplace;
+  const canRetry = storage === "ready" && state.phase === "failed" && state.error.retryable && mayReplace;
+
+  useEffect(() => {
+    if (focusOnOpen && document.activeElement === document.body) heading.current?.focus();
+  }, [focusOnOpen]);
 
   useEffect(() => {
     // When the build control disappears, leave focus at the start of the resulting kit.
@@ -144,6 +161,7 @@ function QuickKitDraft({ project, savedKit, onSaveKit, onRetryOpen, editor, stor
           {!saved && <button
             type="button"
             aria-disabled={!canGenerate}
+            aria-describedby={previous ? previousHint : undefined}
             onClick={() => { if (canGenerate) void recovery.start(); }}
             className="studio-primary aria-disabled:opacity-60"
           >
@@ -161,21 +179,24 @@ function QuickKitDraft({ project, savedKit, onSaveKit, onRetryOpen, editor, stor
           )}
         </div>
       </div>
+      {previous && <GuestPreviousKitReview previous={previous} hintId={previousHint}
+        confirmed={replace} onConfirm={setReplace} busy={pending} />}
       <p role="status" className={status ? "mt-4 text-sm" : "sr-only"}>{status}</p>
       {storage === "blocked" && (
         <div className="guest-kit-recovery">
-          <p role="alert">Could not read this browser’s saved sample. Check that site storage is allowed.</p>
-          <button type="button" className="guest-quiet" onClick={() => {
-            heading.current?.focus();
-            onRetryOpen();
-          }}>Try opening the kit again</button>
+          <p role="alert">{storageMessage}</p>
+          <button type="button" className="guest-quiet" onClick={onRetryOpen}>Try opening the kit again</button>
         </div>
       )}
       {state.phase === "failed" && (
-        <p role="alert" className="mt-4 rounded-lg border border-current/30 p-3 text-sm">
-          {state.error.message}
-          <span className="mt-1 block [overflow-wrap:anywhere]">Request ID: {state.requestId}</span>
-        </p>
+        <div className="guest-kit-recovery">
+          <p role="alert">
+            {state.error.message}
+            <span className="mt-1 block [overflow-wrap:anywhere]">Request ID: {state.requestId}</span>
+          </p>
+          {state.error.code === "STALE_REVISION" &&
+            <button type="button" className="guest-quiet" onClick={onRetryOpen}>Read the saved kit again</button>}
+        </div>
       )}
       {saved && (
         <div id="review-release-kit" className="guest-workflow-target" role="group" aria-label="Review and export" tabIndex={-1}>

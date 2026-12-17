@@ -34,3 +34,12 @@
   opacity: 0.62;
   transform: none;
 }
+
+.copyActions {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.copyActions label {
+  max-inline-size: 18rem;
+}
