@@ -185,3 +185,69 @@
   color: #61646b;
   border-color: #9d9389;
 }
+
+.signupDivider {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.signupDivider::before,
+.signupDivider::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid #dbd9d3;
+}
+
+.signupFields,
+.signupNames,
+.signupPassword {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+}
+
+.signupFields label {
+  display: grid;
+  gap: .375rem;
+  min-inline-size: 0;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.signupFields input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 46px;
+  padding: .625rem .75rem;
+  border: 1px solid #9d9389;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.signupPassword { gap: .375rem; }
+
+.signupPasswordRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+  align-items: center;
+}
+
+.signupPasswordRow button {
+  min-block-size: 44px;
+  padding-inline: .375rem;
+  color: #ab3600;
+  font-size: .875rem;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+@media (min-width: 32rem) {
+  .signupNames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
