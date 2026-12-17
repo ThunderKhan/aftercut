@@ -28,7 +28,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
       <form className={styles.auth} action="/auth/signup" method="post">
         <button type="submit" className={styles.primary} disabled={!enabled}
           aria-describedby={enabled ? undefined : "signup-google-state"}>Continue with Google</button>
-        {!enabled && <p id="signup-google-state" className={styles.controlNote}>Google sign-up is off here.</p>}
+        {!enabled && <p id="signup-google-state" className={styles.controlNote}>Google sign-up is unavailable.</p>}
       </form>
       <AuthFormPreview intent="signup" />
       <p className={styles.existing}>Already have an account? <Link href="/login" prefetch={false}>Log in</Link></p>
