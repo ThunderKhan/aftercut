@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
 import { releaseLanguage } from "@/browser/guest-release-language";
+import { sampleLanguage, sampleLanguageName } from "@/services/generation/sample-language";
 import { guestProjectDraft, guestProjectFormats, guestTopicLimit, type GuestProject } from "@/services/guest-project";
 
 const formatOptions = [...guestProjectFormats, ["", "Still deciding"] as const];
@@ -14,6 +15,7 @@ export function GuestProjectCreate() {
   const router = useRouter();
   const [topic, setTopic] = useState("");
   const [format, setFormat] = useState<NonNullable<GuestProject["type"]> | "">("");
+  const [language, setLanguage] = useState<keyof typeof sampleLanguageName>("en");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; input: boolean } | null>(null);
   const topicInput = useRef<HTMLInputElement>(null);
@@ -23,7 +25,7 @@ export function GuestProjectCreate() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
-    const draft = guestProjectDraft.safeParse({ topic, ...(format ? { type: format } : {}) });
+    const draft = guestProjectDraft.safeParse({ topic, language, ...(format ? { type: format } : {}) });
     if (!draft.success) {
       setError({ input: true, message: draft.error.issues[0]?.message ?? "Check your project details." });
       topicInput.current?.focus();
@@ -79,6 +81,18 @@ export function GuestProjectCreate() {
                 </label>
               ))}
             </div>
+          </fieldset>
+          <fieldset className="guest-format" disabled={pending} aria-describedby="guest-language-help">
+            <legend>Sample language</legend>
+            <div className="guest-format-options">
+              {sampleLanguage.options.map((code) => (
+                <label className="guest-format-option" key={code}>
+                  <input type="radio" name="language" value={code} checked={language === code} onChange={() => setLanguage(code)} />
+                  {sampleLanguageName[code]}{code === "hi" && <span lang="hi">हिन्दी</span>}
+                </label>
+              ))}
+            </div>
+            <p id="guest-language-help" className="guest-setup-note">This sets the template language for this draft. Your topic isn’t translated.</p>
           </fieldset>
           {error && <p id="guest-create-error" className="guest-error" role="alert">{error.message}</p>}
           <div className="guest-actions">

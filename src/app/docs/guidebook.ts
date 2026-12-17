@@ -13,10 +13,10 @@ export const guides: readonly Guide[] = [
   {
     id: "getting-started", title: "Getting started",
     summary: "Open a guest project or see a finished example.",
-    terms: ["quick start", "first draft", "demo", "guest", "song", "film", "music video", "trailer"],
+    terms: ["quick start", "first draft", "language", "English", "Hindi", "हिन्दी", "demo", "guest", "song", "film", "music video", "trailer"],
     entries: [
       { title: "Start with a topic", text: "Open a new project, enter a release topic and choose a format. A topic is enough to save the draft. You don’t need an account or an API key." },
-      { title: "Build a local sample", text: "Open the draft and select Build local sample. Aftercut uses prewritten templates for the topic and format. It does not ask an AI model to generate copy." },
+      { title: "Build a local sample", text: "Choose English (default) or Hindi when you create the draft. Then select Build local sample. The template changes the wording around your topic without translating it or calling an AI model." },
       { title: "See the finished shape", text: "The offline examples show fictional releases. Looking at them does not create a project or change your drafts." },
     ],
     link: { href: "/studio/new", label: "Start a guest project" },
