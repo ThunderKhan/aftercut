@@ -226,31 +226,45 @@ test("auth previews accept sample input without submitting it", async ({ page })
     expect((await page.goto(path))?.status()).toBe(200);
     await expect(page.getByRole("heading", { name: heading, level: 1, exact: true })).toBeVisible();
     const google = page.locator(`form[action="${googlePost}"][method="post"]`);
-    await expect(google.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
-    await expect(google.getByText(unavailable, { exact: true })).toBeVisible();
+    const googleButton = google.getByRole("button", { name: "Continue with Google" });
+    await expect(googleButton).toBeDisabled();
+    await expect(googleButton).toHaveAccessibleDescription(unavailable);
+    await expect(googleButton.locator("img[alt='']")).toHaveAttribute("src", /^data:image\/png;base64,/);
     await expect(page.getByRole("link", { name: alternate, exact: true })).toHaveAttribute("href", alternateHref);
     await expect(page.getByRole("link", { name: /Start a guest draft|Continue as a guest/i })).toHaveCount(0);
 
     const preview = page.getByRole("region", { name: previewName, exact: true });
-    await expect(preview.getByText("Use sample details. Nothing is sent or saved.", { exact: true })).toBeVisible();
+    await expect(preview).toHaveAccessibleDescription("Use sample details. Nothing is sent or saved.");
     await expect(preview.locator("input[name], button[type=submit], form")).toHaveCount(0);
     await expect(preview.getByRole("button", { name: submit, exact: true })).toBeDisabled();
     if (path === "/signup") {
-      await preview.getByLabel("First name", { exact: true }).fill("Sample");
-      await preview.getByLabel("Last name", { exact: true }).fill("Creator");
+      const first = preview.getByLabel("First name", { exact: true });
+      const last = preview.getByLabel("Last name", { exact: true });
+      await expect(first).toHaveAttribute("placeholder", "John");
+      await expect(last).toHaveAttribute("placeholder", "Doe");
+      await expect(first).toHaveValue("");
+      await expect(last).toHaveValue("");
+      await first.fill("Sample");
+      await last.fill("Creator");
     } else {
       await expect(preview.getByLabel("First name", { exact: true })).toHaveCount(0);
       await expect(preview.getByLabel("Last name", { exact: true })).toHaveCount(0);
     }
 
     const email = preview.getByLabel("Email", { exact: true });
+    await expect(email).toHaveAttribute("placeholder", "john.doe@example.com");
+    await expect(email).toHaveValue("");
     await email.fill("example@example.invalid");
     const password = preview.getByLabel("Password", { exact: true });
     await password.fill("sample-only");
     await expect(password).toHaveAttribute("type", "password");
-    await preview.getByRole("button", { name: "Show password", exact: true }).press("Enter");
+    const reveal = preview.getByRole("button", { name: "Show password", exact: true });
+    await expect(reveal).toHaveAttribute("aria-pressed", "false");
+    await reveal.press("Enter");
+    await expect(reveal).toHaveAttribute("aria-pressed", "true");
     await expect(password).toHaveAttribute("type", "text");
-    await preview.getByRole("button", { name: "Hide password", exact: true }).press("Enter");
+    await reveal.press("Enter");
+    await expect(reveal).toHaveAttribute("aria-pressed", "false");
     await expect(password).toHaveAttribute("type", "password");
     await expect(password).toHaveValue("sample-only");
     await email.press("Enter");
