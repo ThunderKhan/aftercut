@@ -111,6 +111,27 @@
 .previous dd { margin: .125rem 0 .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .previous dt,
 .decision dt { font-weight: 650; }
+.compareField {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-block: .375rem .625rem;
+  border-block-end: 1px solid var(--studio-rule);
+}
+.compareField legend { font-weight: 650; }
+.compareOptions { display: grid; gap: .5rem 1rem; }
+.compareOptions > div { min-inline-size: 0; }
+.compareOptions label {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: 2.75rem;
+}
+.compareOptions input { accent-color: var(--studio-link); }
+.compareOptions p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (min-width: 45rem) {
+  .compareOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .previous { font-size: .875rem; }
 .legacy { border-block-start: 1px solid var(--studio-rule); margin-block-start: 1rem; }
 .legacy summary { min-block-size: 2.75rem; padding-block: .625rem; cursor: pointer; font-weight: 650; }

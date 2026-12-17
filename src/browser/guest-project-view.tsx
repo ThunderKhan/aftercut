@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { GuestArtworkPanel } from "@/browser/guest-artwork-panel";
@@ -21,10 +22,14 @@ type Outcome =
   | { kind: "loaded"; project: GuestProject | null };
 
 export function GuestProjectView({ id }: { id: string }) {
+  const router = useRouter();
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const privateInputs = useRef<HTMLDetailsElement>(null);
+  const exitDialog = useRef<HTMLDialogElement>(null);
+  const keepEditing = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
   const [inputNotice, setInputNotice] = useState("");
   const [manualDirty, setManualDirty] = useState(false);
   const project = outcome.kind === "loaded" ? outcome.project : null;
@@ -74,9 +79,43 @@ export function GuestProjectView({ id }: { id: string }) {
     setOutcome({ kind: "loaded", project: updated });
   }
 
+  function protectProjectExit(event: { preventDefault: () => void }) {
+    const dialog = exitDialog.current;
+    if (!manualDirty || !dialog) return;
+    event.preventDefault();
+    if (dialog.open) return;
+    const active = document.activeElement;
+    previousFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    dialog.returnValue = "";
+    dialog.showModal();
+    keepEditing.current?.focus();
+  }
+
+  function returnFromExit(dialog: HTMLDialogElement) {
+    const active = previousFocus.current;
+    previousFocus.current = null;
+    if (dialog.returnValue !== "discard") {
+      if (active?.isConnected) active.focus();
+      // The mobile navigation can collapse while this dialog is open.
+      if (document.activeElement !== active) heading.current?.focus();
+    }
+  }
+
   return (
     <StudioFrame title={project.topic} lead={releaseLanguage(project.type).desk}
-      actionHref="/studio" actionLabel="All projects" compact headingRef={heading}>
+      actionHref="/studio" actionLabel="All projects" compact headingRef={heading} onProjectExit={protectProjectExit}>
+      <dialog ref={exitDialog} className="guest-dialog" aria-labelledby="guest-exit-title" aria-describedby="guest-exit-help"
+        onClose={event => returnFromExit(event.currentTarget)}>
+        <h2 id="guest-exit-title">Leave without saving?</h2>
+        <p id="guest-exit-help" className="guest-detail-meta">Your unsaved release copy will be lost. Keep editing to save your draft before leaving.</p>
+        <div className="guest-actions">
+          <button ref={keepEditing} type="button" className="studio-primary" onClick={() => exitDialog.current?.close()}>Keep editing</button>
+          <button type="button" className="guest-quiet guest-delete-trigger" onClick={() => {
+            exitDialog.current?.close("discard");
+            router.push("/studio");
+          }}>Discard and leave</button>
+        </div>
+      </dialog>
       <nav className={styles.projectNav} aria-label="This release">
         <a href="#release-kit">Release copy</a>
         <a href="#studio-private-inputs" onClick={event => {
