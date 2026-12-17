@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { ArrowUpRight } from "./icons";
 import "./landing-navigation.css";
 
 const links = [
@@ -15,8 +14,8 @@ export function Footer() {
     <footer className="landing-footer">
       <section className="wrap landing-footer-content">
         <h2>Ready to release?</h2>
-        <Link className="btn" href="/studio/new" prefetch={false}>
-          Open Studio <ArrowUpRight size={18} />
+        <Link className="btn light" href="/login" prefetch={false}>
+          Account access
         </Link>
         <nav className="landing-footer-links" aria-label="Footer">
           {links.map(([label, href]) => (
@@ -25,7 +24,11 @@ export function Footer() {
         </nav>
       </section>
       <span className="landing-footer-display-frame">
-        <span className="landing-footer-display" aria-hidden="true">Aftercut.</span>
+        <span className="landing-footer-display" aria-hidden="true">
+          {Array.from("Aftercut.", (letter, index) => (
+            <span className="landing-footer-letter" key={index}><span>{letter}</span></span>
+          ))}
+        </span>
       </span>
     </footer>
   );
