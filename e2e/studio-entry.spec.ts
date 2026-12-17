@@ -149,7 +149,9 @@ for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film"
     await create.press("Enter");
     await expect(input).toHaveAttribute("aria-invalid", "true");
     await expect(input).toBeFocused();
-    await expect(page.getByRole("alert")).toHaveText("Enter a release topic.");
+    const validation = page.locator("#guest-create-error");
+    await expect(validation).toHaveAttribute("role", "alert");
+    await expect(validation).toHaveText("Enter a release topic.");
     await input.fill(topic);
     await expect(input).not.toHaveAttribute("aria-invalid", "true");
     await page.getByRole("radio", { name: format, exact: true }).press("Space");

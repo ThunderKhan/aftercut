@@ -1,5 +1,5 @@
 'use client'
-import {useState,useRef,useEffect} from 'react'
+import {useState,useRef,useEffect,type RefObject} from 'react'
 import {Maximize,Pause,Play,RotateCcw,X} from './icons'
 import {usePaused} from './MotionProvider'
 import {films} from './films'
@@ -8,6 +8,7 @@ export function Player(props:Props){return <Playback key={props.id} {...props}/>
 function Playback({id,hover=false,expanded=false,start=0,reel=false,hold=false}:Props){
  const paused=usePaused()
  const ref=useRef<HTMLVideoElement>(null)
+ const expandTrigger=useRef<HTMLButtonElement>(null)
  const [on,setOn]=useState(false),[over,setOver]=useState(false),[playing,setPlaying]=useState(false)
  const [manual,setManual]=useState<boolean|null>(null),[time,setTime]=useState(start),[enlarge,setEnlarge]=useState(false)
  const [error,setError]=useState(false)
@@ -38,16 +39,29 @@ function Playback({id,hover=false,expanded=false,start=0,reel=false,hold=false}:
  <button aria-label={(playing?'Pause ':'Play ')+name} onClick={toggle}>{playing?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}</button>
  <input type="range" min={0} max={duration} step={.01} value={time} aria-label={'Seek '+name} onChange={e=>seek(+e.target.value)} style={{background:'linear-gradient(to right, white '+time/duration*100+'%, #ffffff52 0)'}}/>
  <span>0:{String(Math.floor(time)).padStart(2,'0')}</span>
- {expanded?<button aria-label="Replay film" onClick={()=>{seek(0);setManual(true)}}><RotateCcw/></button>:<button aria-label={'Expand '+name} onClick={()=>setEnlarge(true)}><Maximize/></button>}
+ {expanded?<button aria-label="Replay film" onClick={()=>{seek(0);setManual(true)}}><RotateCcw/></button>:<button ref={expandTrigger} aria-label={'Expand '+name} onClick={()=>setEnlarge(true)}><Maximize/></button>}
  </div>}
- {enlarge&&<Screen id={id} start={time} close={()=>setEnlarge(false)}/>}
+ {enlarge&&<Screen id={id} start={time} triggerRef={expandTrigger} close={()=>setEnlarge(false)}/>}
  </div>
 }
-export function Screen({id,close,start=0}:{id:string;close:()=>void;start?:number}){
+type ScreenProps = {id:string;close:()=>void;start?:number;triggerRef:RefObject<HTMLButtonElement|null>}
+export function Screen({id,close,start=0,triggerRef}:ScreenProps){
  const d=useRef<HTMLDialogElement>(null)
- useEffect(()=>{const el=d.current!;el.showModal();return ()=>el.close()},[])
- return <dialog className="cinema" ref={d} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
- <button className="close" aria-label="Close film" onClick={close}><X/></button>
+ useEffect(()=>{
+   const el=d.current!
+   el.showModal()
+   return ()=>{if(el.open)el.close()}
+ },[])
+ function dismiss(){
+   const dialog=d.current
+   // Release the native modal's inert state before restoring the actual opener.
+   if(dialog?.open)dialog.close()
+   const trigger=triggerRef.current
+   if(trigger?.isConnected)trigger.focus({preventScroll:true})
+   close()
+ }
+ return <dialog className="cinema" ref={d} onCancel={e=>{e.preventDefault();dismiss()}} onClick={e=>{if(e.target===e.currentTarget)dismiss()}}>
+ <button className="close" aria-label="Close film" onClick={dismiss}><X/></button>
  <Player id={id} reel={id==='reel'} expanded start={start}/>
  </dialog>
 }
