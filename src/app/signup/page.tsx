@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getSignupConfig } from "@/server/auth/google-signup";
 import { mfaDirectoryReady } from "@/server/auth/mfa-local";
 import { AuthShell } from "../_auth/AuthShell";
+import { GoogleMark } from "../_auth/GoogleMark";
 import styles from "../_auth/auth-shell.module.css";
 import { AuthFormPreview } from "../_auth/AuthFormPreview";
 
@@ -26,9 +27,9 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
       <h1 id="signup-title">Create an Aftercut account</h1>
       {enabled && failed && <p role="alert">Google sign-up didn’t finish. Try again.</p>}
       <form className={styles.auth} action="/auth/signup" method="post">
-        <button type="submit" className={styles.primary} disabled={!enabled}
-          aria-describedby={enabled ? undefined : "signup-google-state"}>Continue with Google</button>
-        {!enabled && <p id="signup-google-state" className={styles.controlNote}>Google sign-up is unavailable.</p>}
+        <button type="submit" className={`${styles.secondary} ${styles.googleButton}`} disabled={!enabled}
+          aria-describedby={enabled ? undefined : "signup-google-state"}><GoogleMark />Continue with Google</button>
+        {!enabled && <p id="signup-google-state" className={styles.srOnly}>Google sign-up is unavailable.</p>}
       </form>
       <AuthFormPreview intent="signup" />
       <p className={styles.existing}>Already have an account? <Link href="/login" prefetch={false}>Log in</Link></p>
