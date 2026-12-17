@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { StudioFrame } from "@/app/studio/studio-frame";
-import { getGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
+import { GuestArtworkPanel } from "@/browser/guest-artwork-panel";
+import { GuestContextEditor } from "@/browser/guest-context-editor";
+import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestReleaseContext } from "@/browser/guest-project-store";
+import { GuestTextSources } from "@/browser/guest-text-sources";
 import { GuestQuickKit } from "@/browser/quick-kit";
 import { releaseLanguage } from "@/browser/guest-release-language";
 import type { GuestProject } from "@/services/guest-project";
@@ -18,6 +21,7 @@ export function GuestProjectView({ id }: { id: string }) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [inputNotice, setInputNotice] = useState("");
   const project = outcome.kind === "loaded" ? outcome.project : null;
 
   useEffect(() => {
@@ -57,6 +61,13 @@ export function GuestProjectView({ id }: { id: string }) {
     );
   }
 
+  function applyInputChange(updated: GuestProject) {
+    if (updated.revision !== project?.revision) {
+      setInputNotice("Private inputs saved. Any previous sample and approval are out of date.");
+    }
+    setOutcome({ kind: "loaded", project: updated });
+  }
+
   return (
     <StudioFrame title={project.topic} lead={releaseLanguage(project.type).desk}
       actionHref="/studio" actionLabel="All projects" compact headingRef={heading}>
@@ -70,7 +81,64 @@ export function GuestProjectView({ id }: { id: string }) {
             <p>Stored only in this browser.</p>
           </div>
         </section>
-        <GuestQuickKit project={project} />
+        <div className="min-w-0">
+          <GuestQuickKit project={project} />
+          <p role="status" className={inputNotice ? "guest-message" : "sr-only"}>{inputNotice}</p>
+          <details className="guest-context studio-brief">
+            <summary>
+              <span className="studio-marker">Optional</span>
+              <strong>Private release inputs</strong>
+            </summary>
+            <p className="guest-context-note">
+              Context, text files and artwork stay in this browser. The local sample uses only the topic and format.
+              If you already have a kit, copy or download anything you need before changing inputs.
+              Saving a change makes that kit and its approval out of date.
+            </p>
+            <GuestContextEditor
+              key={"context:" + project.id}
+              initial={project.releaseContext}
+              save={async (draft) => {
+                try {
+                  const updated = await saveGuestReleaseContext(project, draft);
+                  applyInputChange(updated);
+                  return updated.releaseContext ? { ok: true, value: updated.releaseContext } : { ok: true };
+                } catch (error) {
+                  return { ok: false, message: guestStorageMessage(error) };
+                }
+              }}
+            />
+            <GuestTextSources
+              key={"text:" + project.id}
+              sources={project.textSources ?? []}
+              attach={async (prepared, retention) => {
+                try {
+                  const result = await attachGuestTextSource(project, prepared, retention);
+                  if (result.state === "limit") return { ok: false, message: "Remove a saved text source before attaching another." };
+                  if (result.state === "duplicate") return { ok: false, message: "That exact file is already attached." };
+                  if (result.state !== "saved") return { ok: false, message: "Could not attach this copy." };
+                  applyInputChange(result.project);
+                  return { ok: true };
+                } catch (error) {
+                  return { ok: false, message: guestStorageMessage(error) };
+                }
+              }}
+              remove={async (sourceId) => {
+                try {
+                  const updated = await removeGuestTextSource(project, sourceId);
+                  applyInputChange(updated);
+                  return { ok: true };
+                } catch (error) {
+                  return { ok: false, message: guestStorageMessage(error) };
+                }
+              }}
+            />
+            <GuestArtworkPanel
+              key={"artwork:" + project.id}
+              project={project}
+              onProjectChange={applyInputChange}
+            />
+          </details>
+        </div>
       </div>
     </StudioFrame>
   );

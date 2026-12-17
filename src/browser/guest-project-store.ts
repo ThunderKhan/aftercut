@@ -1,11 +1,18 @@
+import { prepareArtwork } from "@/browser/prepare-artwork";
+import { artworkRetention, type ArtworkRetention } from "@/services/artwork";
 import { editorialDraft, editorialProjection, initialEditorialDraft, type EditorialDraft, type EditorialFields } from "@/services/editorial-kit";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
+import { privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
+
+import {
+  normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
+} from "@/services/release-context";
 
 type StorageIssue = "blocked" | "unavailable" | "write" | "unreadable" | "missing" | "stale";
-type StoreName = "projects" | "meta" | "kits";
+type StoreName = "projects" | "meta" | "kits" | "artwork";
 const databaseName = "aftercut-guest";
-const databaseVersion = 2;
+const databaseVersion = 3;
 const guestKey = "owner";
 
 export class GuestProjectError extends Error {
@@ -56,6 +63,7 @@ function openGuestDatabase(): Promise<IDBDatabase> {
         request.result.createObjectStore("meta");
       }
       if (oldVersion < 2) request.result.createObjectStore("kits", { keyPath: "projectId" });
+      if (oldVersion < 3) request.result.createObjectStore("artwork", { keyPath: "projectId" });
     };
     request.onerror = () => reject(new GuestProjectError("unavailable"));
     request.onsuccess = () => {
@@ -168,6 +176,81 @@ function changeDraft<T>(
   });
 }
 
+// Update sources and the input revision together. Previous kit rows remain
+// untouched; the Quick flow reads them only for an exact input revision.
+export async function saveGuestReleaseContext(project: GuestProject, draft: ReleaseContextDraft): Promise<GuestProject> {
+  const input = releaseContextDraft.parse(draft);
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { releaseContext: previous, sourceIds: previousIds, ...rest } = current;
+    const releaseContext = normalizeReleaseContext(input, previous, () => crypto.randomUUID());
+    if (sameReleaseContext(previous, releaseContext)) return current;
+
+    const priorContextIds = new Set(previous?.sources.map(({ id }) => id));
+    const sourceIds = [
+      ...(previousIds ?? []).filter((id) => !priorContextIds.has(id)),
+      ...releaseContextData(releaseContext).evidence.map(({ id }) => id),
+    ];
+    const updated = guestProject.parse({
+      ...rest,
+      ...(releaseContext ? { releaseContext } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    destination.put(updated);
+    return updated;
+  });
+}
+
+type AttachTextResult = { state: "saved"; project: GuestProject } | { state: "limit" | "duplicate" };
+
+export function attachGuestTextSource(
+  project: GuestProject, prepared: PreparedTextSource, retention: TextRetention,
+): Promise<AttachTextResult> {
+  return changeDraft<AttachTextResult>(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const existing = current.textSources ?? [];
+    if (existing.length >= privateTextSourceLimit) return { state: "limit" };
+    if (existing.some(({ name, kind, text }) => name === prepared.name && kind === prepared.kind && text === prepared.text)) {
+      return { state: "duplicate" };
+    }
+
+    const updatedAt = new Date().toISOString();
+    const source = retainPrivateTextSource(prepared, retention, updatedAt, () => crypto.randomUUID());
+    const updated = guestProject.parse({
+      ...current,
+      textSources: [...existing, source],
+      sourceIds: [...new Set([...(current.sourceIds ?? []), ...source.spans.map(({ id }) => id)])],
+      revision: crypto.randomUUID(),
+      updatedAt,
+    });
+    destination.put(updated);
+    return { state: "saved", project: updated };
+  });
+}
+
+export function removeGuestTextSource(project: GuestProject, sourceId: string): Promise<GuestProject> {
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { textSources: existing, sourceIds: oldIds, ...rest } = current;
+    const removed = existing?.find(({ id }) => id === sourceId);
+    if (!removed || !existing) throw new GuestProjectError("missing");
+    const remaining = existing.filter(({ id }) => id !== sourceId);
+    const removedIds = new Set(removed.spans.map(({ id }) => id));
+    const sourceIds = oldIds?.filter((id) => !removedIds.has(id)) ?? [];
+    const updated = guestProject.parse({
+      ...rest,
+      ...(remaining.length ? { textSources: remaining } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    destination.put(updated);
+    return updated;
+  });
+}
+
 export async function renameGuestProject(id: string, expectedRevision: string, topic: string): Promise<GuestProject> {
   const name = guestTopic.parse(topic);
   return changeDraft(id, expectedRevision, (store, current) => {
@@ -186,8 +269,9 @@ export async function renameGuestProject(id: string, expectedRevision: string, t
 export function deleteGuestProject(id: string, expectedRevision: string): Promise<void> {
   return changeDraft(id, expectedRevision, (store, _current, tx) => {
     tx.objectStore("kits").delete(id);
+    tx.objectStore("artwork").delete(id);
     store.delete(id);
-  }, ["projects", "kits"]);
+  }, ["projects", "kits", "artwork"]);
 }
 
 export type GuestEditorialScope = Pick<GuestProject, "id" | "owner" | "revision">;
@@ -318,4 +402,41 @@ export function saveGuestEditorial(
     save(next);
     return next;
   });
+}
+
+// Retain a normalized PNG only with the chosen policy. Sidecar and project
+// metadata commit together so a failed replace cannot lose the last artwork.
+function replaceGuestArtwork(project: GuestProject, prepared?: Awaited<ReturnType<typeof prepareArtwork>>) {
+  return changeDraft(project.id, project.revision, (storage, current, tx) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { artwork: previous, sourceIds: previousIds, ...rest } = current;
+    const sourceIds = (previousIds ?? []).filter(id => id !== previous?.id);
+    if (prepared) sourceIds.push(prepared.artwork.id);
+    const updated = guestProject.parse({
+      ...rest,
+      ...(prepared ? { artwork: prepared.artwork } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    const artwork = tx.objectStore("artwork");
+    if (prepared?.resized) {
+      artwork.put({
+        projectId: project.id, ownerId: current.owner.id, artworkId: prepared.artwork.id,
+        blob: prepared.resized,
+      });
+    } else {
+      artwork.delete(project.id);
+    }
+    storage.put(updated);
+    return updated;
+  }, ["projects", "artwork"]);
+}
+
+export async function saveGuestArtwork(project: GuestProject, file: File, retention: ArtworkRetention) {
+  return replaceGuestArtwork(project, await prepareArtwork(file, artworkRetention.parse(retention)));
+}
+
+export function removeGuestArtwork(project: GuestProject) {
+  return replaceGuestArtwork(project);
 }

@@ -95,7 +95,7 @@ function QuickKitDraft({ project, savedKit, onSaveKit, editor, storage = "ready"
         <div className="min-w-0">
           <h2 id={headingId} ref={heading} tabIndex={-1}>{saved ? "Review your sample kit" : "Make a release kit"}</h2>
           <p className="guest-kit-explainer">{saved ? "Edit the words and approve the revision before you copy or download." : releaseLanguage(project.type).angle}</p>
-          <p className="guest-kit-source">Template sample · No AI request</p>
+          <p className="guest-kit-source">Template sample · Topic and format only · No AI request</p>
         </div>
         <div className="guest-kit-actions">
           {!saved && <button
