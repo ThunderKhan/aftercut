@@ -1,3 +1,4 @@
+import { sampleLanguage } from "@/services/generation/sample-language";
 import { prepareArtwork } from "@/browser/prepare-artwork";
 import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
 import {
@@ -294,6 +295,7 @@ export function removeGuestTextSource(project: GuestProject, sourceId: string): 
 
 export type RenameReview = {
   topic: string;
+  language?: GuestProject["language"];
   sample: { kitId: string; editorialRevision: string; approved: boolean } | null;
   manual: ManualCopyStamp | null;
 };
@@ -326,7 +328,18 @@ function renameSampleImpact(row: unknown, project: GuestProject): RenameReview["
 export async function renameGuestProject(
   project: GuestProject, topic: string, reviewed: RenameReview | null,
 ): Promise<RenameResult> {
-  const name = guestTopic.parse(topic);
+  return changeGuestBrief(project, { topic: guestTopic.parse(topic) }, reviewed);
+}
+
+export async function changeGuestReleaseLanguage(
+  project: GuestProject, language: string, reviewed: RenameReview | null,
+): Promise<RenameResult> {
+  return changeGuestBrief(project, { language: sampleLanguage.parse(language) }, reviewed);
+}
+
+function changeGuestBrief(
+  project: GuestProject, change: { topic: string } | { language: GuestProject["language"] }, reviewed: RenameReview | null,
+): Promise<RenameResult> {
   // Generating, editing or approving a kit does not rotate the project's
   // revision. Check both rows in the same transaction as the rename.
   return transactForGuest<RenameResult>(["projects", "kits"], "readwrite", (ownerId, tx, read, finish) => {
@@ -336,7 +349,7 @@ export async function renameGuestProject(
       if (!isGuestRowOwnedBy(row, ownerId)) throw new GuestProjectError("missing");
       const current = decodeProject(row);
       if (current.revision !== project.revision) throw new GuestProjectError("stale");
-      if (current.topic === name) {
+      if ("topic" in change ? current.topic === change.topic : current.language === change.language) {
         finish({ state: "saved", project: current });
         return;
       }
@@ -346,7 +359,8 @@ export async function renameGuestProject(
         read(kits.get(manualCopyKey(project.id)), (row: unknown) => {
           const copy = storedManualCopy(row, current);
           const manual = copy?.inputRevision === current.revision ? manualCopyStamp(copy) : null;
-          const impact = sample || manual ? { topic: name, sample, manual } : null;
+          const impact = sample || manual ? { topic: "topic" in change ? change.topic : current.topic,
+            ...("language" in change ? { language: change.language } : {}), sample, manual } : null;
           if (impact && !reviewed) {
             finish({ state: "review", review: impact });
             return;
@@ -355,7 +369,7 @@ export async function renameGuestProject(
             throw new GuestProjectError("stale");
           }
           const updated = guestProject.parse({
-            ...current, topic: name, revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+            ...current, ...change, revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
           });
           projects.put(updated);
           finish({ state: "saved", project: updated });
