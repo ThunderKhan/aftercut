@@ -118,6 +118,26 @@
 
 .actions { justify-content: start; }
 
+.conflict {
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  border-radius: .5rem;
+  display: grid;
+  gap: .55rem;
+  justify-items: start;
+  padding: .85rem;
+}
+
+.conflict dl {
+  display: grid;
+  gap: .65rem;
+  max-width: 100%;
+}
+
+.conflict dt { font-weight: 650; }
+.conflict dd { white-space: pre-wrap; }
+.conflict h4:focus-visible,
+.heading h3:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
 @media (min-width: 48rem) {
   .cards,
   .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }

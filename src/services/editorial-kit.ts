@@ -29,6 +29,31 @@ export const editorialDraft = z.strictObject({
 export type EditorialDraft = z.infer<typeof editorialDraft>;
 export type EditorialFields = Omit<EditorialDraft, "schemaVersion" | "revision" | "approvedRevision">;
 
+export type EditorialConflict = { field: string; savedValue: string };
+
+export function reconcileEditorialFields(base: EditorialFields, local: EditorialFields, saved: EditorialFields) {
+  const conflicts: EditorialConflict[] = [];
+  function choose<T extends string>(field: string, previous: T, own: T, newest: T): T {
+    if (own === previous) return newest;
+    if (newest !== previous && newest !== own) conflicts.push({ field, savedValue: newest });
+    return own;
+  }
+
+  const titles = { ...saved.titles };
+  for (const name of strategies) {
+    titles[name] = choose(`${name} title`, base.titles[name], local.titles[name], saved.titles[name]);
+  }
+  const fields: EditorialFields = {
+    selectedTitle: choose("Title strategy", base.selectedTitle, local.selectedTitle, saved.selectedTitle),
+    titles,
+    description: choose("Description", base.description, local.description, saved.description),
+    hashtags: choose("Hashtags", base.hashtags, local.hashtags, saved.hashtags),
+    tags: choose("YouTube tags", base.tags, local.tags, saved.tags),
+  };
+  // Only public editable fields are reconciled. The caller never carries an approval through this result.
+  return { fields, conflicts };
+}
+
 export const publicKit = z.strictObject({
   title: z.string().trim().max(editorialStorageLimits.title),
   description: z.string().trim().max(editorialStorageLimits.description),

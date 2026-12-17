@@ -9,7 +9,7 @@ import { GuestContextEditor } from "@/browser/guest-context-editor";
 import { GuestEvidenceLens } from "@/browser/guest-evidence-lens";
 import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestReleaseContext } from "@/browser/guest-project-store";
 import { GuestTextSources } from "@/browser/guest-text-sources";
-import { GuestQuickKit } from "@/browser/quick-kit";
+import { GuestQuickKit, type GuestKitStep } from "@/browser/quick-kit";
 import { releaseLanguage } from "@/browser/guest-release-language";
 import type { GuestProject } from "@/services/guest-project";
 
@@ -22,8 +22,11 @@ export function GuestProjectView({ id }: { id: string }) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const privateInputs = useRef<HTMLDetailsElement>(null);
   const [inputNotice, setInputNotice] = useState("");
+  const [kitStep, setKitStep] = useState<GuestKitStep | null>(null);
   const project = outcome.kind === "loaded" ? outcome.project : null;
+  const projectId = project?.id;
 
   useEffect(() => {
     let current = true;
@@ -36,8 +39,8 @@ export function GuestProjectView({ id }: { id: string }) {
 
   useEffect(() => {
     // Name the destination after navigation without stealing focus from a person already using the page.
-    if (project && document.activeElement === document.body) heading.current?.focus();
-  }, [project]);
+    if (projectId && document.activeElement === document.body) heading.current?.focus();
+  }, [projectId]);
 
   if (!project) {
     return (
@@ -69,24 +72,61 @@ export function GuestProjectView({ id }: { id: string }) {
     setOutcome({ kind: "loaded", project: updated });
   }
 
+  const step = kitStep && kitStep.revision === project.revision ? kitStep.status : "loading";
+  const reviewAvailable = step === "review";
+  const staleNotice = reviewAvailable ? "" : inputNotice;
+  const reviewHint = step === "loading" ? "Checking saved sample" :
+    step === "unavailable" ? "Open the saved sample first" : "Build a local sample first";
+
   return (
     <StudioFrame title={project.topic} lead={releaseLanguage(project.type).desk}
       actionHref="/studio" actionLabel="All projects" compact headingRef={heading}>
       <div className="guest-handoff">
-        <section className="guest-handoff-receipt" aria-labelledby="guest-detail-title">
-          <span aria-hidden="true" className="guest-receipt-check">
-            <svg width="16" height="16" viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
-          </span>
-          <div>
-            <h2 id="guest-detail-title">Draft saved</h2>
-            <p>Stored only in this browser.</p>
-          </div>
-        </section>
+        <aside className="guest-workflow">
+          <section className="guest-handoff-receipt" aria-labelledby="guest-detail-title">
+            <span aria-hidden="true" className="guest-receipt-check">
+              <svg width="16" height="16" viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+            </span>
+            <div>
+              <h2 id="guest-detail-title">Draft saved</h2>
+              <p>Stored only in this browser.</p>
+            </div>
+          </section>
+          <nav aria-label="Release workflow" className="guest-workflow-nav">
+            <ol>
+              <li>
+                <a href="#release-kit" aria-current={step === "build" ? "step" : undefined}>
+                  <span className="guest-step-number" aria-hidden="true">1</span>
+                  <span>Local sample kit</span>
+                </a>
+              </li>
+              <li>
+                {reviewAvailable ? (
+                  <a href="#review-release-kit" aria-current="step">
+                    <span className="guest-step-number" aria-hidden="true">2</span>
+                    <span>Review and export</span>
+                  </a>
+                ) : (
+                  <div className="guest-workflow-wait">
+                    <span className="guest-step-number" aria-hidden="true">2</span>
+                    <div>Review and export<small>{reviewHint}</small></div>
+                  </div>
+                )}
+              </li>
+            </ol>
+            <a className="guest-workflow-inputs" href="#studio-private-inputs" onClick={event => {
+              if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && privateInputs.current) {
+                privateInputs.current.open = true;
+              }
+            }}>Private inputs <span>Optional</span></a>
+            <p className="guest-workflow-note">Not used in this sample. Saving input changes makes any existing kit and approval out of date.</p>
+          </nav>
+        </aside>
         <div className="min-w-0">
-          <GuestQuickKit project={project} />
-          <p role="status" className={inputNotice ? "guest-message" : "sr-only"}>{inputNotice}</p>
-          <details className="guest-context studio-brief">
-            <summary>
+          <p role="status" className={staleNotice ? "guest-message guest-workflow-status" : "sr-only"}>{staleNotice}</p>
+          <GuestQuickKit project={project} onStepChange={setKitStep} />
+          <details ref={privateInputs} className="guest-context studio-brief">
+            <summary id="studio-private-inputs" className="guest-workflow-target">
               <span className="studio-marker">Optional</span>
               <strong>Private release inputs</strong>
             </summary>
