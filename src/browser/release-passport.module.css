@@ -1,0 +1,67 @@
+.passport {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  padding-block: 1.25rem .25rem;
+  border-block-start: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .35rem 1rem;
+}
+.heading h4 {
+  font-size: 1.25rem;
+  font-weight: 660;
+  letter-spacing: -.025em;
+}
+.heading p, .note, .widths {
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.heading p { font-weight: 620; }
+.note { opacity: .85; }
+.fields {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  border-block: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+.fields > div { padding-block: .75rem; }
+.fields > div + div { border-block-start: 1px solid color-mix(in srgb, currentColor 17%, transparent); }
+.fields dt { font-size: .8rem; font-weight: 640; }
+.fields dd { margin-block-start: .25rem; overflow-wrap: anywhere; }
+.title { font-size: 1.0625rem; font-weight: 650; }
+.description { white-space: pre-wrap; max-inline-size: 72ch; }
+.tokens { display: grid; gap: .75rem 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.list { display: grid; gap: .15rem; font-size: .9rem; }
+.lens { min-inline-size: 0; }
+.lens summary { width: fit-content; min-height: 2.75rem; padding-block: .65rem; cursor: pointer; }
+.lens summary:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.lens > p { margin-block: .15rem .65rem; }
+.widths { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-block: .5rem .75rem; }
+.widths legend { font-weight: 630; }
+.widths label { display: inline-flex; gap: .35rem; align-items: center; min-height: 2rem; cursor: pointer; }
+.widths input { accent-color: var(--studio-on-workspace-action); }
+.preview {
+  inline-size: min(100%, 42rem);
+  padding: .85rem;
+  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  border-radius: .5rem;
+}
+.preview[data-width="phone"] { inline-size: min(100%, 19rem); }
+.previewTitle, .previewDescription {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.previewTitle { font-weight: 670; -webkit-line-clamp: 1; }
+.previewDescription { margin-block-start: .35rem; font-size: .875rem; -webkit-line-clamp: 2; }
+.preview[data-width="phone"] .previewTitle { -webkit-line-clamp: 2; }
+
+@media (max-width: 36rem) {
+  .tokens { grid-template-columns: 1fr; }
+}

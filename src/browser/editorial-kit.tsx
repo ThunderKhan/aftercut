@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import {
-  getGuestEditorial, guestStorageMessage, saveGuestEditorial, type GuestEditorialScope,
+  getGuestEditorial, GuestProjectError, guestStorageMessage, saveGuestEditorial, type GuestEditorialScope,
 } from "@/browser/guest-project-store";
 import {
   approvedPublicKit, editorialProjection, serializePublicKit,
@@ -11,6 +11,7 @@ import {
 } from "@/services/editorial-kit";
 
 import { downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
+import { ReleasePassport } from "@/browser/release-passport";
 import type { ReleaseDownloadFormat } from "@/services/release-export";
 
 import styles from "./editorial-kit.module.css";
@@ -39,6 +40,8 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
   const [draft, setDraft] = useState<EditorialDraft | null>(null);
   const [savedRevision, setSavedRevision] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hadApproval, setHadApproval] = useState(false);
+  const [supersededRevision, setSupersededRevision] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [notice, setNotice] = useState("");
   const [manual, setManual] = useState<{ field: CopyField; text: string } | null>(null);
@@ -52,6 +55,8 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
         if (!active) return;
         setDraft(value);
         setSavedRevision(value.revision);
+        setHadApproval(approvedPublicKit(value, value.revision) !== null);
+        setSupersededRevision(null);
       },
       error => { if (active) setProblem(guestStorageMessage(error)); },
     );
@@ -68,7 +73,9 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
 
   const current = draft;
   const dirty = current.revision !== savedRevision;
-  const isApproved = !dirty && approvedPublicKit(current, current.revision) !== null;
+  const stale = savedRevision !== null && supersededRevision === savedRevision;
+  const approvedKit = dirty || stale ? null : approvedPublicKit(current, current.revision);
+  const isApproved = approvedKit !== null;
 
   function change(patch: Partial<EditorialFields>) {
     if (working.current) return;
@@ -78,8 +85,14 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
     setManual(null);
   }
 
+  function markSavedRevisionChanged(error: unknown) {
+    if (error instanceof GuestProjectError && (error.issue === "stale" || error.issue === "missing")) {
+      setSupersededRevision(savedRevision);
+    }
+  }
+
   async function save(approve: boolean) {
-    if (working.current || savedRevision === null || (approve ? isApproved : !dirty)) return;
+    if (working.current || savedRevision === null || stale || (approve ? isApproved : !dirty)) return;
     if (approve) {
       const result = editorialProjection(current);
       if (!result.success) {
@@ -98,8 +111,10 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       const next = await saveGuestEditorial(project, kit.id, savedRevision, editable(current), approve);
       setDraft(next);
       setSavedRevision(next.revision);
+      if (approve) setHadApproval(true);
       setNotice(approve ? "Saved and approved this revision. Copy is now available." : "Saved edits to this browser.");
     } catch (error) {
+      markSavedRevisionChanged(error);
       setProblem(guestStorageMessage(error) + " Unsaved edits are still in the editor.");
     } finally {
       working.current = false;
@@ -118,6 +133,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       const persisted = await getGuestEditorial(project, kit.id);
       const approved = approvedPublicKit(persisted, current.revision);
       if (!approved) {
+        setSupersededRevision(savedRevision);
         setProblem("The saved revision changed. Reopen the project and approve it before copying.");
         return;
       }
@@ -134,6 +150,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
         setNotice("Clipboard access is unavailable. Copy the selected text manually.");
       }
     } catch (error) {
+      markSavedRevisionChanged(error);
       setProblem(guestStorageMessage(error));
     } finally {
       working.current = false;
@@ -152,6 +169,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
       const persisted = await getGuestEditorial(project, kit.id);
       try {
         if (!downloadApprovedRelease(persisted, current.revision, format)) {
+          setSupersededRevision(savedRevision);
           setProblem("The saved revision changed. Reopen the project and approve it before downloading.");
           return;
         }
@@ -160,6 +178,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
         setProblem("This browser could not start the download. You can still copy the approved kit.");
       }
     } catch (error) {
+      markSavedRevisionChanged(error);
       setProblem(guestStorageMessage(error));
     } finally {
       working.current = false;
@@ -178,7 +197,7 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
           <p className={styles.eyebrow}>Editorial review</p>
           <h3 id={prefix + "-title"}>Make it yours.</h3>
         </div>
-        <p className={styles.badge}>{isApproved ? "Approved revision" : dirty ? "Unsaved edits" : "Draft revision"}</p>
+        <p className={styles.badge}>{isApproved ? "Approved revision" : stale ? "Saved revision changed" : dirty ? "Unsaved edits" : "Draft revision"}</p>
       </header>
       <p>Choose a title angle and edit the public release text. Save edits before leaving this page.</p>
 
@@ -233,12 +252,16 @@ export function GuestEditorialKit({ project, kit }: { project: GuestEditorialSco
 
       <p>Approval saves this exact revision. Editing any field clears approval until you approve again.</p>
       <div className={styles.actions}>
-        <button type="button" disabled={busy || !dirty} onClick={() => void save(false)}>Save edits</button>
-        <button type="button" disabled={busy || isApproved} className={styles.approve}
+        <button type="button" disabled={busy || stale || !dirty} onClick={() => void save(false)}>Save edits</button>
+        <button type="button" disabled={busy || stale || isApproved} className={styles.approve}
           onClick={() => void save(true)}>Approve revision</button>
-        {copyButton("kit")}
-        <ReleaseDownloads disabled={busy || !isApproved} onDownload={format => void download(format)} />
       </div>
+      <ReleasePassport kit={approvedKit} state={isApproved ? "approved" : stale ? "stale" : hadApproval ? "changed" : "draft"} actions={
+        <div className={styles.actions}>
+          {copyButton("kit")}
+          <ReleaseDownloads disabled={busy || !isApproved} onDownload={format => void download(format)} />
+        </div>
+      } />
       <p role="status" className={!notice ? "sr-only" : undefined}>{notice}</p>
       {problem && <p role="alert">{problem}</p>}
       {manual && (
