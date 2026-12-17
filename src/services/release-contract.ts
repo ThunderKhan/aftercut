@@ -153,7 +153,23 @@ export async function exchangeRelease(
     return error("INVALID_RESPONSE", "Unrecognized release source.");
   }
   const { description, ...fields } = output;
-  const paragraphs = description.split(/\r\n?|\n/).filter(line => line.trim()).map(line => ({
+  // The v1 wire shape requires nonempty text leaves. Keep intentional empty
+  // lines for the existing plain-text readers without adding a new node type.
+  const lines: string[] = [];
+  let blank = 0;
+  for (const value of description.split(/\r\n?|\n/u)) {
+    const line = value.trim();
+    if (!line) {
+      if (lines.length) blank++;
+      continue;
+    }
+    const last = lines.length - 1;
+    const previous = lines[last];
+    if (blank && previous !== undefined) lines[last] = previous + "\n".repeat(blank + 1) + line;
+    else lines.push(line);
+    blank = 0;
+  }
+  const paragraphs = lines.map(line => ({
     type: "paragraph", content: [{ type: "text", text: line }],
   }));
   return success.parse({
