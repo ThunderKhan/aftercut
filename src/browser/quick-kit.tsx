@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { GuestEditorialKit } from "@/browser/editorial-kit";
 import { getGuestProject, getGuestQuickKit, saveGuestQuickKit } from "@/browser/guest-project-store";
 import { useLocalQuickRecovery } from "@/browser/quick-recovery";
 import type { GuestProject } from "@/services/guest-project";
@@ -32,7 +33,13 @@ function StoredQuickKit({ project }: { project: GuestProject }) {
     return outcome;
   }
 
-  return <QuickKitPanel project={input} savedKit={loaded.state === "ready" ? loaded.kit : null} onSaveKit={save} storage={loaded.state} />;
+  const savedKit = loaded.state === "ready" ? loaded.kit : null;
+  return (
+    <QuickKitPanel
+      project={input} savedKit={savedKit} onSaveKit={save} storage={loaded.state}
+      editor={savedKit && <GuestEditorialKit key={savedKit.kit.id} project={project} kit={savedKit.kit} />}
+    />
+  );
 }
 
 type Props = Readonly<{
@@ -40,6 +47,7 @@ type Props = Readonly<{
   savedKit: QuickKit | null;
   storage?: "loading" | "blocked" | "ready";
   onSaveKit: (kit: QuickKit) => Promise<QuickSave>;
+  editor: ReactNode;
 }>;
 
 async function readRevision(projectId: string, guestId: string | undefined) {
@@ -53,7 +61,7 @@ export function QuickKitPanel(props: Props) {
   return <QuickKitDraft key={props.project.id + ":" + props.project.inputRevision} {...props} />;
 }
 
-function QuickKitDraft({ project, savedKit, onSaveKit, storage = "ready" }: Props) {
+function QuickKitDraft({ project, savedKit, onSaveKit, editor, storage = "ready" }: Props) {
   const headingId = useId();
   const saved = readQuickFixture(savedKit, project);
   const recovery = useLocalQuickRecovery(project, onSaveKit, readRevision);
@@ -109,48 +117,7 @@ function QuickKitDraft({ project, savedKit, onSaveKit, storage = "ready" }: Prop
           <span className="mt-1 block [overflow-wrap:anywhere]">Request ID: {state.requestId}</span>
         </p>
       )}
-      {saved && <KitPreview result={saved} />}
+      {saved && editor}
     </section>
-  );
-}
-
-function KitPreview({ result: { kit } }: { result: QuickKit }) {
-  return (
-    <div className="mt-6 space-y-6 border-t border-current/20 pt-5 [overflow-wrap:anywhere]">
-      <div>
-        <h3 className="text-base font-semibold">Title options</h3>
-        <ol className="mt-3 grid gap-3 sm:grid-cols-2">
-          {kit.titles.map(title => (
-            <li key={title.strategy} className="min-w-0 rounded-lg border border-current/20 p-3">
-              <p className="text-xs font-medium capitalize">{title.strategy}</p>
-              <p className="mt-1 font-semibold">{title.text}</p>
-              <p className="mt-1 text-sm">{title.rationale}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div>
-        <h3 className="text-base font-semibold">Description</h3>
-        {kit.descriptionDoc.content.map((paragraph, index) => (
-          <p key={index} className="mt-2 text-sm">{paragraph.content.map(node => node.text).join("")}</p>
-        ))}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <MetadataList label="Hashtags" values={kit.hashtags} />
-        <MetadataList label="YouTube tags" values={kit.tags} />
-      </div>
-      <p className="text-sm">Sample only. Review the copy and add verified details before publishing.</p>
-    </div>
-  );
-}
-
-function MetadataList({ label, values }: { label: string; values: string[] }) {
-  return (
-    <div className="min-w-0">
-      <h3 className="text-base font-semibold">{label}</h3>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {values.map(value => <li key={value} className="rounded-full border border-current/20 px-2 py-1 text-sm">{value}</li>)}
-      </ul>
-    </div>
   );
 }

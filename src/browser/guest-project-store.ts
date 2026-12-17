@@ -1,3 +1,4 @@
+import { editorialDraft, editorialProjection, initialEditorialDraft, type EditorialDraft, type EditorialFields } from "@/services/editorial-kit";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
 
@@ -189,7 +190,9 @@ export function deleteGuestProject(id: string, expectedRevision: string): Promis
   }, ["projects", "kits"]);
 }
 
-function currentEdition(row: unknown, project: GuestProject): boolean {
+export type GuestEditorialScope = Pick<GuestProject, "id" | "owner" | "revision">;
+
+function currentEdition(row: unknown, project: GuestEditorialScope): boolean {
   if (row === undefined) return false;
   const current = decodeProject(row);
   return current.id === project.id &&
@@ -237,4 +240,59 @@ export async function saveGuestQuickKit(project: GuestProject, result: QuickKit)
   } catch {
     return "unavailable";
   }
+}
+
+function accessEditorial<T>(
+  project: GuestEditorialScope,
+  kitId: string,
+  mode: IDBTransactionMode,
+  consume: (draft: EditorialDraft, save: (next: EditorialDraft) => void) => T,
+): Promise<T> {
+  return transact<T>(["projects", "kits"], mode, (tx, read, finish) => {
+    read(tx.objectStore("projects").get(project.id), row => {
+      if (!currentEdition(row, project)) throw new GuestProjectError("stale");
+      const kits = tx.objectStore("kits");
+      read(kits.get(project.id), (saved: unknown) => {
+        if (!saved || typeof saved !== "object" || !("ownerId" in saved) || !("inputRevision" in saved) || !("result" in saved) ||
+            saved.ownerId !== project.owner.id || saved.inputRevision !== project.revision) {
+          throw new GuestProjectError("stale");
+        }
+        const kit = readQuickFixture(saved.result, { id: project.id, inputRevision: project.revision });
+        if (!kit) throw new GuestProjectError("unreadable");
+        if (kit.kit.id !== kitId) throw new GuestProjectError("stale");
+
+        const raw = "editorial" in saved ? saved.editorial : undefined;
+        const decoded = raw === undefined ? null : editorialDraft.safeParse(raw);
+        if (decoded && !decoded.success) throw new GuestProjectError("unreadable");
+        const current = decoded?.data ?? initialEditorialDraft(kit.kit);
+        finish(consume(current, next => kits.put({
+          projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id,
+          result: kit, editorial: next,
+        })));
+      });
+    });
+  });
+}
+
+export function getGuestEditorial(project: GuestEditorialScope, kitId: string): Promise<EditorialDraft> {
+  return accessEditorial(project, kitId, "readonly", draft => draft);
+}
+
+export function saveGuestEditorial(
+  project: GuestEditorialScope,
+  kitId: string,
+  expectedRevision: string,
+  fields: EditorialFields,
+  approve: boolean,
+): Promise<EditorialDraft> {
+  return accessEditorial(project, kitId, "readwrite", (current, save) => {
+    if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
+    const revision = crypto.randomUUID();
+    const next = editorialDraft.parse({
+      ...fields, schemaVersion: 1, revision, approvedRevision: approve ? revision : null,
+    });
+    if (approve && !editorialProjection(next).success) throw new GuestProjectError("write");
+    save(next);
+    return next;
+  });
 }

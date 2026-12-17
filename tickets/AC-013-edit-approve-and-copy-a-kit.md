@@ -1,8 +1,8 @@
 # AC-013 — Edit, approve and copy a kit
 
-- Status: OPEN
+- Status: IN_PROGRESS
 - Priority: P0
-- Owner: Unassigned
+- Owner: JARVIS
 - Blocked by: [AC-012](AC-012-recover-a-failed-generation-without-duplicating-work.md) (recoverable guest results)
 - Shared write scope: Release editor, approval state and clipboard
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T03, [03.PRD.MD](../docs/03.PRD.MD) R03, R05, R08, [05.UI-UX.MD](../docs/05.UI-UX.MD), [10.CONTRACTS.MD](../docs/10.CONTRACTS.MD), [12.SECURITY.MD](../docs/12.SECURITY.MD)
@@ -27,12 +27,12 @@ Evidence plan: Browser trace and exact clipboard assertions. Link redacted artif
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: JARVIS, `ac/AC-013-editorial`.
+- Base and tested revisions: staged on AC-012 `299a480be01779777deed73207da4440bf31ac9a`; no tested revision.
+- PR and artifacts: Not opened. Editor is wired to the persisted local Quick Kit sample only.
+- Checks: NOT RUN — user deferred lint, strict typecheck, tests, build, scan and browser evidence to final integration.
+- Limitations and outstanding blockers: No live inference, hosting, verified clipboard capture or download evidence. Save edits explicitly or approve before closing the project. Browser storage does not establish authenticated server approval.
+- Review and acceptance: Pending verification and human review. Do not mark DONE.
+- Handoff: AC-014 can consume the maintained public-only projection on an isolated stack. Verify keyboard editing, approval invalidation, reload and the denied clipboard flow before accepting AC-013.
 
 [Ticket rules](TICKET-RULES.md)
