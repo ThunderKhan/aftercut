@@ -27,6 +27,9 @@ Evidence plan: Idempotency fixtures, concurrency trace and owner isolation matri
 
 ## Execution record
 
+An offline review contract is staged separately in [AC-039 import preparation](../docs/evidence/AC-039/IMPORT-PREPARATION.MD).
+It does not unblock cloud execution or satisfy the acceptance criteria. No import, networking, or deletion occurs.
+
 - Owner and branch: Unassigned
 - Base and tested revisions: Not started
 - PR and artifacts: Not opened
