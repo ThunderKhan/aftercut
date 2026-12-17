@@ -25,14 +25,22 @@ Offer versioned public JSON and a CSV of strategy candidates from one approved r
 
 Evidence plan: Round-trip fixtures and browser download tests. Link redacted artifacts from the AC-050 PR below. Record commands or steps, inputs, tested SHA and expected versus actual behavior. Distinguish fixtures from live results. Any failed criterion or missing live prerequisite prevents acceptance.
 
+## Local JSON slice
+
+After approving the current guest kit in Studio, choose **Download JSON** in the Release Passport. The browser reads the saved owner, project, input revision, kit and editor approval again before requesting a local file. The landing walkthrough still offers TXT and Markdown only.
+
+The UTF-8 JSON object has `schemaVersion: 1`, the selected `title` and `description` as strings, and `hashtags` and `tags` as separate ordered string arrays. This is public release text, not a project backup. There are no internal IDs, account fields, unselected titles, private inputs, file references or generation metadata. Text deliberately entered in public fields is included.
+
+Do not derive the five-candidate CSV from this approval: only the selected title is in the current Passport. Candidate-level review, version selection, spreadsheet safeguards and round-trip evidence remain outstanding.
+
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
+- Owner and branch: JARVIS on `ac/approved-export-formats` (local JSON preparation only).
+- Base and tested revisions: AC-013 recovery `066b270a9fa69631f7879e1a0b2b0fd35f2652a2` over main `8dd955c`. No tested revision.
+- PR and artifacts: No PR. Source: `src/services/release-export.ts`, `src/browser/release-downloads.tsx` and `src/browser/editorial-kit.tsx`.
+- Checks: PASS — scoped strict TypeScript on the editor and landing walkthrough import graphs, ESLint on the three changed source files, and `git diff --check`. NOT RUN — tests, build and browser download inspection deferred by owner.
+- Limitations and outstanding blockers: AC-031 and AC-034 remain open. No CSV or historical snapshot selection. No export API or server verification.
 - Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Handoff: Compare a parsed JSON file to the displayed four fields, including Unicode, multiline text, embedded quotes and comma-containing tags. Confirm that changes in another tab, unapproved edits and replaced kits prevent export. Verify no other draft fields are included.
 
 [Ticket rules](TICKET-RULES.md)

@@ -26,14 +26,18 @@ export function downloadApprovedRelease(
   return true;
 }
 
-export function ReleaseDownloads({ disabled, onDownload }: {
+export const downloadLabels: Record<ReleaseDownloadFormat, string> = {
+  txt: "TXT", markdown: "Markdown", json: "JSON",
+};
+
+export function ReleaseDownloads({ disabled, onDownload, formats = ["txt", "markdown"] }: {
+  formats?: readonly ReleaseDownloadFormat[];
   disabled: boolean;
   onDownload: (format: ReleaseDownloadFormat) => void;
 }) {
-  return (
-    <>
-      <button type="button" disabled={disabled} onClick={() => onDownload("txt")}>Download TXT</button>
-      <button type="button" disabled={disabled} onClick={() => onDownload("markdown")}>Download Markdown</button>
-    </>
-  );
+  return formats.map(format => (
+    <button key={format} type="button" disabled={disabled} onClick={() => onDownload(format)}>
+      Download {downloadLabels[format]}
+    </button>
+  ));
 }

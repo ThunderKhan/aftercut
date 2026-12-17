@@ -1,10 +1,10 @@
 import { approvedPublicKit, type PublicKit } from "@/services/editorial-kit";
 
-export type ReleaseDownloadFormat = "txt" | "markdown";
+export type ReleaseDownloadFormat = "txt" | "markdown" | "json";
 
 export type ReleaseDownload = Readonly<{
   filename: string;
-  mimeType: "text/plain;charset=utf-8" | "text/markdown;charset=utf-8";
+  mimeType: "text/plain;charset=utf-8" | "text/markdown;charset=utf-8" | "application/json";
   content: string;
 }>;
 
@@ -38,7 +38,7 @@ function plainText(value: string): string {
   return normalizedText(value).replace(/<(?=[a-z!?/])/giu, "&lt;");
 }
 
-function documentText(kit: PublicKit, format: ReleaseDownloadFormat): string {
+function documentText(kit: PublicKit, format: "txt" | "markdown"): string {
   const markdown = format === "markdown";
   const encode = markdown ? markdownText : plainText;
 
@@ -57,7 +57,7 @@ function documentText(kit: PublicKit, format: ReleaseDownloadFormat): string {
   ].filter(Boolean).join("\n\n").trimEnd() + "\n";
 }
 
-function releaseFilename(title: string, extension: "txt" | "md"): string {
+function releaseFilename(title: string, extension: "txt" | "md" | "json"): string {
   const slug = title.normalize("NFKD").toLowerCase().replace(/\p{M}+/gu, "")
     .replace(/[^a-z0-9]+/gu, "-").replace(/^-+|-+$/gu, "")
     .slice(0, 64).replace(/-+$/u, "");
@@ -74,9 +74,19 @@ export function buildReleaseDownload(
   currentRevision: string,
   format: unknown,
 ): ReleaseDownload | null {
-  if (format !== "txt" && format !== "markdown") return null;
+  if (format !== "txt" && format !== "markdown" && format !== "json") return null;
   const kit = approvedPublicKit(draft, currentRevision);
   if (!kit) return null;
+
+  if (format === "json") {
+    // Pin the public v1 shape even if the Passport later gains more fields.
+    const { title, description, hashtags, tags } = kit;
+    return {
+      filename: releaseFilename(title, "json"),
+      mimeType: "application/json",
+      content: JSON.stringify({ schemaVersion: 1, title, description, hashtags, tags }, null, 2) + "\n",
+    };
+  }
 
   return {
     filename: releaseFilename(kit.title, format === "txt" ? "txt" : "md"),
