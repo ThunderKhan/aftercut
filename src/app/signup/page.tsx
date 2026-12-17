@@ -9,7 +9,7 @@ import styles from "../_auth/auth-shell.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Create an account | Aftercut",
-  description: "Check account registration availability or start an Aftercut guest draft.",
+  description: "Create an Aftercut account with Google when registration is available.",
   referrer: "same-origin",
   robots: { index: false, follow: false },
 };
@@ -23,16 +23,12 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
         <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} />Aftercut
       </Link>
       <h1 id="signup-title">Create an Aftercut account</h1>
-      {enabled ? <>
-        <p>Use the approved Google account. If you’ve used it here before, you’ll sign in to your existing account.</p>
-        {failed && <p role="alert">Google sign-up didn’t finish. Try again with the approved account or continue as a guest.</p>}
-        <form action="/auth/signup" method="post">
-          <button type="submit" className={styles.primary}>Continue with Google</button>
-        </form>
-      </> : (
-        <p>New account registration isn’t available in this preview. You can write, review and export a guest draft without signing in.</p>
-      )}
-      <Link href="/studio/new" className={enabled ? styles.link : styles.primary} prefetch={false}>Start a guest draft</Link>
+      {enabled && failed && <p role="alert">Google sign-up didn’t finish. Try again.</p>}
+      <form className={styles.auth} action="/auth/signup" method="post">
+        <button type="submit" className={styles.primary} disabled={!enabled}
+          aria-describedby={enabled ? undefined : "signup-google-state"}>Continue with Google</button>
+        {!enabled && <p id="signup-google-state" className={styles.controlNote}>Google sign-up is off here.</p>}
+      </form>
       <p className={styles.existing}>Already have an account? <Link href="/login" prefetch={false}>Log in</Link></p>
     </AuthShell>
   );
