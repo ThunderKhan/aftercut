@@ -35,15 +35,10 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(page.locator("#content")).toBeFocused();
 
     const header = page.getByRole("banner");
-    const resources = header.getByRole("button", { name: "Resources", exact: true });
-    await resources.press("ArrowDown");
     const nav = header.getByRole("navigation", { name: "Main", exact: true });
-    const guide = nav.getByRole("link", { name: "Studio guide", exact: true });
-    await expect(guide).toBeFocused();
-    await expect(nav.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
-    await guide.press("Escape");
-    await expect(resources).toBeFocused();
-    await expect(resources).toHaveAttribute("aria-expanded", "false");
+    await expect(nav.getByRole("link", { name: "How it works", exact: true })).toHaveAttribute("href", /#guest-preview$/);
+    await expect(nav.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("href", "/docs");
+    await expect(nav.getByRole("button")).toHaveCount(0);
 
     const hero = main.locator(".hero");
     const primary = hero.getByRole("link", { name: "Open Studio", exact: true });
@@ -59,49 +54,53 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(platform).toBeFocused();
     await expect(detail).toBeHidden();
 
+    const walkthrough = hero.getByRole("link", { name: "See how it works", exact: true });
+    await expect(walkthrough).toHaveAttribute("href", "#guest-preview");
     const carousel = hero.getByRole("region", { name: "Release studies" });
-    const slot = carousel.locator('[data-slot="0"]');
-    const center = slot.locator("video");
-    await expect(center).toHaveAttribute("src", "/landing-tempo/media/velocity.mp4");
-    const choice = hero.getByRole("button", { name: /^Select /, pressed: true });
-    await expect(choice).toHaveCount(1);
-    await hero.getByRole("button", { name: "Next study", exact: true }).press("Enter");
-    await expect(center).toHaveAttribute("src", "/landing-tempo/media/wave.mp4");
-    await hero.getByRole("button", { name: "Previous study", exact: true }).press("Enter");
-    await expect(center).toHaveAttribute("src", "/landing-tempo/media/velocity.mp4");
-    if (reduced) await expect(page.getByRole("button", { name: "Resume page motion" })).toBeVisible();
-
-    const openReel = hero.getByRole("button", { name: "Watch release reel", exact: true });
-    await openReel.press("Enter");
-    const reel = page.getByRole("dialog", { name: "Release reel", exact: true });
-    await expect(reel).toBeVisible();
-    await expect(reel.locator("video")).toHaveAttribute("src", "/landing-tempo/media/reel.mp4");
-    await expect(reel.getByRole("button", { name: "Close reel", exact: true })).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(reel).toHaveCount(0);
-    await expect(openReel).toBeFocused();
+    await expect(carousel.getByRole("button")).toHaveCount(0);
+    if (reduced) {
+      await expect(page.getByRole("button", { name: "Resume page motion" })).toBeVisible();
+      await expect(carousel.locator("li")).toHaveCount(5);
+      await expect(carousel.locator("video")).toHaveCount(0);
+    } else {
+      const movie = carousel.locator("video");
+      await expect(movie).toHaveAttribute("src", "/landing-tempo/media/reel.mp4");
+      await expect(movie).toHaveAttribute("loop", "");
+      await expect(movie).toHaveJSProperty("muted", true);
+      await expect(movie).toHaveJSProperty("controls", false);
+    }
 
     await expect(main.locator("#guest-preview")).toHaveCount(1);
-    const board = main.locator("#canvas");
-    await expect(board.getByText("01 / Guest Studio preview", { exact: true })).toBeVisible();
-    const sample = board.getByRole("region", { name: "Guest Studio preview, fictional release, no draft is saved", exact: true });
-    await expect(sample).toHaveCount(1);
-    const prepared = sample.getByRole("textbox", { name: "Prepared fictional release brief", exact: true });
-    await expect(prepared).toHaveAttribute("readonly", "");
-    await expect(prepared).toHaveValue(/Blue Hour/);
-    if (reduced) {
-      await sample.getByRole("button", { name: "See title options", exact: true }).press("Enter");
-      await expect(sample.getByRole("button", { name: /^Select prepared title option:/ })).toHaveCount(3);
-      await sample.getByRole("button", { name: "Reset preview", exact: true }).press("Enter");
-      await expect(prepared).toHaveValue(/Blue Hour/);
-    }
-    await expect(main.locator("#storyboard")).toBeVisible();
-    await expect(main.locator("#release-studies").locator("article")).toHaveCount(3);
+    const sample = main.locator("#canvas");
+    await expect(sample.getByRole("textbox", { name: "Release topic", exact: true })).toBeVisible();
+    await sample.getByRole("button", { name: "Add sample reference", exact: true }).press("Enter");
+    const reference = sample.getByRole("img", { name: "Three contact prints of a city at dusk on an editor’s worktable", exact: true });
+    await expect(reference).toHaveAttribute("src", "/landing/proof/paper-edit.webp");
+    await sample.getByRole("button", { name: "Remove sample reference", exact: true }).press("Enter");
+    await expect(reference).toHaveCount(0);
+    await sample.getByRole("button", { name: "Edit prepared copy", exact: true }).press("Enter");
+    const title = sample.getByRole("textbox", { name: "Release title", exact: true });
+    await expect(title).toBeVisible();
+    await title.fill("Blue Hour: a revised title");
+    await sample.getByRole("button", { name: "Review copy", exact: true }).press("Enter");
+    await expect(sample.getByText("Blue Hour: a revised title", { exact: true })).toBeVisible();
+    await expect(main.locator("#storyboard, #release-studies")).toHaveCount(0);
+    await expect(main.getByRole("heading", { name: "What you take with you", level: 2 })).toBeVisible();
+    const faq = main.locator("#faq");
+    await expect(faq.getByRole("heading", { name: "Frequently asked questions", level: 2 })).toBeVisible();
+    await expect(faq.locator("details")).toHaveCount(5);
+    const question = faq.locator("summary").first();
+    await question.press("Enter");
+    await expect(faq.locator("details").first()).toHaveAttribute("open", "");
+    await expect(question).toBeFocused();
+    await question.press("Enter");
+    await expect(faq.locator("details[open]")).toHaveCount(0);
+
     const footer = page.getByRole("contentinfo");
     await expect(footer.getByRole("heading", { name: "Ready to release?", level: 2, exact: true })).toBeVisible();
-    const finish = footer.getByRole("link", { name: "Open Studio", exact: true });
+    const finish = footer.getByRole("link", { name: "Sign up", exact: true });
     await expect(finish).toHaveCount(1);
-    await expect(finish).toHaveAttribute("href", "/studio/new");
+    await expect(finish).toHaveAttribute("href", "/signup");
     await expect(main.getByRole("link", { name: "Open Studio", exact: true })).toHaveCount(1);
     const footerNav = footer.getByRole("navigation", { name: "Footer", exact: true });
     await expect(footerNav.getByRole("link")).toHaveCount(4);
@@ -136,4 +135,13 @@ test("the retired standalone sample route is not a draft-creation redirect", asy
   expect((await page.goto("/demo"))?.status()).toBe(404);
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByRole("textbox", { name: "Release topic" })).toHaveCount(0);
+});
+
+test("sign up tells visitors when registration is unavailable", async ({ page }) => {
+  expect((await page.goto("/signup"))?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Create an Aftercut account", level: 1 })).toBeVisible();
+  await expect(page.getByText(/New account registration isn’t available in this preview/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start a guest draft", exact: true })).toHaveAttribute("href", "/studio/new");
+  await expect(page.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
+  await expect(page.locator("form")).toHaveCount(0);
 });

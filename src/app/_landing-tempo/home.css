@@ -148,3 +148,14 @@
   font-size:.8125rem;letter-spacing:normal;line-height:1.45;text-align:start;
 }
 .tempo-landing .platform-explanation[hidden]{display:none}
+
+/* A quiet editorial reel; no carousel pagination or inline media chrome. */
+.tempo-landing .hero .hero-studies{touch-action:auto}
+.tempo-landing .hero .hero-reel{overflow:hidden;background:var(--landing-ink)}
+.tempo-landing .hero .hero-reel video{display:block;width:100%;height:100%;object-fit:cover}
+.tempo-landing .hero-studies .film-poster:hover,
+.tempo-landing .hero-studies .film-poster:hover .poster-art{transform:none}
+.tempo-landing .hero-still-studies{display:flex;gap:12px;margin:0 auto;padding:4px 6px;max-inline-size:min(90vw,1240px);overflow-x:auto;scroll-snap-type:x proximity;list-style:none}
+.tempo-landing .hero-still-studies li{flex:1 0 max(160px,17%);aspect-ratio:16/9;border-radius:16px;overflow:hidden;scroll-snap-align:start}
+.tempo-landing .hero-still-studies .film-title{font-size:clamp(.875rem,2vw,1.375rem);font-weight:600}
+.tempo-landing .hero-studies:has(.hero-still-studies){aspect-ratio:auto}

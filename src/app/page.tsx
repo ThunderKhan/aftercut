@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowUpRight } from "./_landing-tempo/icons";
 import { MotionProvider } from "./_landing-tempo/MotionProvider";
 import { Nav } from "./_landing-tempo/Nav";
 import { Footer } from "./_landing-tempo/Footer";
 import { Hero } from "./_landing-tempo/Hero";
 import { StudioBoard } from "./_landing-tempo/StudioBoard";
-import { Storyboard } from "./_landing-tempo/Storyboard";
-import { Gallery } from "./_landing-tempo/Gallery";
+import { FAQ } from "./_landing-tempo/FAQ";
+import { ReleaseKit } from "./_landing-tempo/ReleaseKit";
 import "./_landing-tempo/tempo-globals.css";
 import "./_landing-tempo/home.css";
 
@@ -28,24 +26,13 @@ export default function Home() {
           <section className="wrap block-gap" id="canvas" tabIndex={-1}>
             <div className="section-intro">
               <div id="guest-preview" tabIndex={-1}>
-                <div className="eyebrow">01 / Guest Studio preview</div>
                 <h2 className="display">Shape the <em>release.</em></h2>
               </div>
-              <p className="lead">Walk through a fictional release brief, title choices, editing and review. The prepared preview makes no AI call and won’t save a draft.</p>
             </div>
-            <StudioBoard />
+            <StudioBoard referenceArt={{ src: "/landing/proof/paper-edit.webp", alt: "Three contact prints of a city at dusk on an editor’s worktable" }} />
           </section>
-          <Storyboard />
-          <section className="wrap block-gap" id="release-studies" tabIndex={-1}>
-            <div className="section-intro">
-              <div>
-                <div className="eyebrow">03 / Release studies</div>
-                <h2 className="display">See the <em>handoff.</em></h2>
-              </div>
-              <Link href="#storyboard" className="btn light">Review the workflow <ArrowUpRight size={17} /></Link>
-            </div>
-            <Gallery limit={3} />
-          </section>
+          <ReleaseKit />
+          <FAQ />
         </main>
       </div>
       <Footer />

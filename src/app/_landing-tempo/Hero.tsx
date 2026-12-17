@@ -1,25 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
 import Link from "next/link";
-import { ArrowUpRight, ArrowLeft, ArrowRight, Play } from "./icons";
-import { films, offset, reel, wrapIndex } from "./films";
-import { Player, Screen } from "./Player";
+import { films, offset, reel } from "./films";
 import { usePaused } from "./MotionProvider";
 
 export function Hero() {
-  const [current, set] = useState(0), [showReel, show] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
   const [platformHint, setPlatformHint] = useState<"closed" | "temporary" | "pinned">("closed");
   const description = useRef<HTMLParagraphElement>(null);
   const platformTrigger = useRef<HTMLButtonElement>(null);
   const touchFocus = useRef(false);
-  const start = useRef(0), strip = useRef<HTMLDivElement>(null);
-  const reelTrigger = useRef<HTMLButtonElement>(null);
-  const step = (by: number) => set(c => wrapIndex(c + by, films.length));
-  const { scrollYProgress } = useScroll({ target: strip, offset: ["start 52%", "end start"] });
-  const rise = useTransform(scrollYProgress, [0, 1], [0, -65]);
+  const strip = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const paused = usePaused();
+  const staticMode = paused || mediaFailed || !reel.video;
   const platformOpen = platformHint !== "closed";
 
   useEffect(() => {
@@ -37,6 +32,42 @@ export function Hero() {
       document.removeEventListener("pointerdown", dismissOutside);
     };
   }, [platformOpen]);
+
+  useEffect(() => {
+    const element = video.current;
+    const region = strip.current;
+    if (staticMode || !element || !region) return;
+    if (typeof IntersectionObserver === "undefined") {
+      let cancelled = false;
+      queueMicrotask(() => { if (!cancelled) setMediaFailed(true); });
+      return () => { cancelled = true; };
+    }
+    let visible = false;
+    let active = true;
+    const sync = () => {
+      if (visible && !document.hidden) {
+        void element.play().catch((error: unknown) => {
+          if (active && !(error instanceof DOMException && error.name === "AbortError")) {
+            setMediaFailed(true);
+          }
+        });
+      } else {
+        element.pause();
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.25);
+      sync();
+    }, { threshold: 0.25 });
+    observer.observe(region);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      active = false;
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      element.pause();
+    };
+  }, [staticMode]);
 
   function revealPlatformHint() {
     setPlatformHint(mode => mode === "pinned" ? mode : "temporary");
@@ -69,53 +100,39 @@ export function Hero() {
         </span>
       </p>
       <div className="actions">
-        <Link className="btn" href="/studio/new">Open Studio <ArrowUpRight size={19} /></Link>
-        {reel.video ? (
-          <button type="button" className="btn light" ref={reelTrigger} onClick={() => show(true)}>
-            <Play size={15} fill="currentColor" />Watch release reel
-          </button>
-        ) : <Link href="#canvas" className="btn light">See the workflow <ArrowUpRight size={15} /></Link>}
+        <Link className="btn" href="/studio/new">Open Studio</Link>
+        <Link className="btn light" href="#guest-preview">See how it works</Link>
       </div>
-      <div className="strip" ref={strip} role="region" aria-label="Release studies" aria-roledescription="carousel"
-        onKeyDown={event => {
-          if (event.target instanceof HTMLInputElement) return;
-          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-            event.preventDefault();
-            step(event.key === "ArrowRight" ? 1 : -1);
-          }
-        }}
-        onTouchStart={event => { start.current = event.touches[0]?.clientX ?? 0; }}
-        onTouchEnd={event => {
-          if (event.target instanceof HTMLInputElement) return;
-          const dx = (event.changedTouches[0]?.clientX ?? start.current) - start.current;
-          if (Math.abs(dx) > 60) step(dx > 0 ? -1 : 1);
-        }}>
-        {films.map((film, i) => {
-          const slot = offset(i, current);
-          return (
-            <motion.div className="slide" key={film.id} data-slot={slot} style={{ y: slot && !paused ? rise : 0 }}>
-              {slot === 0 ? <Player id={film.id} hold={showReel} /> : (
-                <button type="button" aria-label={"Show " + film.name} className={"film-poster " + film.id}
-                  data-unavailable={!film.poster || undefined} onClick={() => set(i)}>
-                  <span className="poster-art" style={film.poster ? { backgroundImage: "url(" + film.poster + ")" } : undefined} />
+      <div className="strip hero-studies" ref={strip} role="region" aria-label="Release studies">
+        {!staticMode ? (
+          <>
+            <div className="slide hero-reel" data-slot="0">
+              <video ref={video} src={reel.video ?? undefined} poster={reel.poster ?? undefined}
+                aria-label="Silent reel of all five Aftercut release studies"
+                muted loop playsInline preload="none" onError={() => setMediaFailed(true)} />
+            </div>
+            {films.slice(1).map((film, i) => (
+              <div className="slide" key={film.id} data-slot={offset(i + 1, 0)} aria-hidden="true">
+                <div className="film-poster">
+                  <span className="poster-art" style={{ backgroundImage: film.poster ? `url(${film.poster})` : undefined }} />
                   <span className="film-title">{film.name}</span>
-                  {film.video && <span className="hover-play-icon"><Play size={16} fill="currentColor" /></span>}
-                </button>
-              )}
-            </motion.div>
-          );
-        })}
+                </div>
+              </div>
+            ))}
+          </>
+        ) : (
+          <ul className="hero-still-studies" aria-label="All five Aftercut release studies" tabIndex={0}>
+            {films.map(film => (
+              <li key={film.id}>
+                <div className="film-poster">
+                  <span className="poster-art" style={{ backgroundImage: film.poster ? `url(${film.poster})` : undefined }} />
+                  <span className="film-title">{film.name}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      <div className="paging">
-        <button type="button" aria-label="Previous study" onClick={() => step(-1)}><ArrowLeft size={19} /></button>
-        {films.map((film, i) => {
-          const n = wrapIndex(i - 2, films.length);
-          return <button type="button" key={film.id} aria-label={"Select " + (films[n]?.name ?? "study")}
-            aria-pressed={n === current} onClick={() => set(n)}><span /></button>;
-        })}
-        <button type="button" aria-label="Next study" onClick={() => step(1)}><ArrowRight size={19} /></button>
-      </div>
-      {showReel && reel.video && <Screen id="reel" triggerRef={reelTrigger} close={() => show(false)} />}
     </section>
   );
 }

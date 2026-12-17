@@ -1,0 +1,40 @@
+.tempo-landing .landing-kit {
+  display: grid;
+  gap: 1.5rem;
+  margin-block-start: clamp(4rem, 9vw, var(--landing-section-space));
+  color: var(--landing-ink);
+}
+.tempo-landing .landing-kit h2 {
+  max-inline-size: 15ch;
+  margin-block-end: .75rem;
+  font-size: clamp(2rem, 4.5vw, var(--landing-section-size));
+  font-weight: 400;
+  letter-spacing: -.04em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.tempo-landing .landing-kit :is(p, dd) {
+  max-inline-size: 54ch;
+  color: var(--landing-ink-secondary);
+  line-height: 1.6;
+}
+.tempo-landing .landing-kit-fields > div {
+  padding: .9rem 0;
+  border-block-start: 1px solid var(--landing-border);
+}
+.tempo-landing .landing-kit-fields dt { font-weight: 500; }
+.tempo-landing .landing-kit-fields dd { margin: .25rem 0 0; }
+.tempo-landing .landing-kit a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--landing-action-ink);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+@media (min-width: 52rem) {
+  .tempo-landing .landing-kit {
+    grid-template-columns: minmax(0, .7fr) minmax(0, 1fr);
+    gap: clamp(2.5rem, 7vw, 7rem);
+  }
+}

@@ -1,426 +1,133 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  Check,
-  Clapperboard,
-  Layers,
-  Pause,
-  Play,
-  RotateCcw,
-  Sparkles,
-} from "./icons";
+import Image from "next/image";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePaused } from "./MotionProvider";
-import { Editor } from "./studio/Editor";
-import { Poster } from "./studio/Poster";
-import {
-  directions,
-  durations,
-  ease,
-  enter,
-  progress,
-  referenceArtwork,
-  references,
-  startSession,
-  tick,
-  type Session,
-  type Stage,
-} from "./studio/model";
 import styles from "./studio/studio.module.css";
 
-const stages: Stage[] = ["brief", "drafts", "editor", "preview"];
-const names = ["Brief", "Titles", "Edit", "Review"];
-
-function manual(session: Session) {
-  return session.tour
-    ? {
-        ...session,
-        tour: false,
-        playing: session.stage === "preview" && session.playing,
-      }
-    : session;
+type Step = "Brief" | "Edit" | "Review";
+const guidedTopic = "Blue Hour, a short film set at dusk";
+const next: Record<Step, Step | null> = { Brief: "Edit", Edit: "Review", Review: null };
+const sampleTitle = "Blue Hour";
+const alternatives = [sampleTitle, "Blue Hour: A short film", "The City at Last Light"] as const;
+const sampleDescription = "A short film about a city winding down, seen through the last light of the day.";
+const motionQuery = "(prefers-reduced-motion: reduce)";
+const getMotion = () => window.matchMedia(motionQuery).matches;
+const hasObserver = () => typeof IntersectionObserver !== "undefined";
+const subscribeStatic = () => () => undefined;
+function subscribe(listener: () => void) {
+  const query = window.matchMedia(motionQuery);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
 }
 
-export function StudioBoard() {
-  const [s, set] = useState(() => startSession(false));
-  const root = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+export function StudioBoard({ referenceArt }: { referenceArt?: { src: string; alt: string } }) {
+  const root = useRef<HTMLElement>(null);
   const paused = usePaused();
-  const { stage, draft, scenes, elapsed, reference, playing, tour } = s;
-  const running = stage === "running";
-  const current = stages.indexOf(running ? "drafts" : stage);
-  const ready = stage === "drafts";
-  const takeover = () => set(manual);
-  const go = (stage: Stage) =>
-    set((prev) => {
-      const next = enter(manual(prev), stage);
-      return paused && stage === "preview"
-        ? { ...next, elapsed: durations.preview, playing: false }
-        : next;
-    });
-  const playingPreview = playing && !paused;
-  const active = playingPreview && visible;
-  const previewLayers = scenes[draft];
-
-  // The title options are already prepared; interrupted motion never blocks access.
-  if (paused && running && !tour) set(enter(s, "drafts"));
+  const canObserve = useSyncExternalStore(subscribeStatic, hasObserver, () => false);
+  const reduced = useSyncExternalStore(subscribe, getMotion, () => true);
+  const [referenceAdded, setReferenceAdded] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [frame, setFrame] = useState(0);
+  const [step, setStep] = useState<Step>("Brief");
+  const focusStep = useRef(false);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const [topic, setTopic] = useState(sampleTitle);
+  const [format, setFormat] = useState("Short film");
+  const [hashtag, setHashtag] = useState("#BlueHour");
+  const [title, setTitle] = useState(sampleTitle);
+  const [description, setDescription] = useState(sampleDescription);
+  const [model, setModel] = useState("gpt-oss");
+  const active = tour && visible && !paused && !reduced;
 
   useEffect(() => {
-    const element = root.current;
-    if (!element) return;
-    let inFrame = false;
-    const sync = () => setVisible(inFrame && !document.hidden);
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        inFrame = Boolean(entry && entry.isIntersecting && entry.intersectionRatio >= 0.12);
-        sync();
-      },
-      { threshold: 0.12 },
-    );
-    observer.observe(element);
+    const node = root.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    let inView = false;
+    const sync = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = Boolean(entry?.isIntersecting);
+      sync();
+    });
+    observer.observe(node);
     document.addEventListener("visibilitychange", sync);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", sync);
-    };
+    return () => { observer.disconnect(); document.removeEventListener("visibilitychange", sync); };
   }, []);
 
   useEffect(() => {
     if (!active) return;
-    let start = performance.now();
-    let id: number;
-    function advance(time: number) {
-      const delta = time - start;
-      if (delta >= 1000 / 30) {
-        set((prev) => tick(prev, delta));
-        start = time;
-      }
-      id = requestAnimationFrame(advance);
-    }
-    id = requestAnimationFrame(advance);
-    return () => cancelAnimationFrame(id);
-  }, [active]);
+    const timer = window.setTimeout(() => {
+      if (frame < 14) { setFrame(frame + 1); return; }
+      const following = next[step];
+      if (following) { setStep(following); setFrame(0); }
+      else setTour(false);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [active, frame, step]);
 
-  function choose(index: number) {
-    set((prev) => ({ ...manual(prev), reference: index }));
-  }
+  useLayoutEffect(() => {
+    if (!focusStep.current) return;
+    focusStep.current = false;
+    stepHeading.current?.focus();
+  }, [step]);
 
-  function showTitleOptions() {
-    set((prev) => {
-      const next = enter(manual(prev), "running");
-      return paused ? enter(next, "drafts") : next;
-    });
+  function choose(value: Step) {
+    setTour(false);
+    if (step !== value) focusStep.current = true;
+    setStep(value);
   }
 
   return (
-    <div
-      ref={root}
-      role="region"
-      aria-label="Guest Studio preview, fictional release, no draft is saved"
-      className={styles.studio}
-      data-stage={stage}
-      data-paused={paused || (tour && !playing)}
-    >
-      <div className={styles.top}>
-        <span className={styles.brand}>
-          <Clapperboard size={18} />
-          Guest Studio preview
-        </span>
-        <ol className={styles.steps}>
-          {stages.map((key, i) => (
-            <li key={key} aria-current={current === i ? "step" : undefined}>
-              {i > 0 && <span aria-hidden="true">/</span>}
-              {names[i]}
-            </li>
-          ))}
-        </ol>
-        <div className={styles.controls}>
-          {tour && !paused && (
-            <button
-              onClick={() =>
-                set((prev) => ({ ...prev, playing: !prev.playing }))
-              }
-              aria-label={playing ? "Pause tour" : "Resume tour"}
-            >
-              {playing ? (
-                <Pause size={13} fill="currentColor" />
-              ) : (
-                <Play size={13} fill="currentColor" />
-              )}
-              {playing ? "Pause tour" : "Resume tour"}
-            </button>
-          )}
-          {!tour && !paused && stage === "brief" && (
-            <button onClick={() => set(startSession(true))}>
-              <Play size={13} />
-              Start tour
-            </button>
-          )}
-          <button
-            onClick={() => set(startSession(false))}
-            aria-label="Reset preview"
-            title="Reset preview"
-          >
-            <RotateCcw size={16} />
-          </button>
+    <section ref={root} aria-label="Guest Studio preview, fictional release, no draft is saved" className={styles.studio}>
+      <div className={styles.header}>
+        <p className={styles.status}>Fictional example. Studio preview · No model calls</p>
+        {canObserve && !reduced && <button type="button" disabled={paused} onClick={() => {
+          if (tour) setTour(false);
+          else { setStep("Brief"); setFrame(0); setTour(true); }
+        }}>{tour ? "Stop walkthrough" : "Play walkthrough"}</button>}
+      </div>
+      <div onFocusCapture={() => setTour(false)} onPointerDownCapture={() => setTour(false)}>
+        <h3 ref={stepHeading} tabIndex={-1} className={styles.current} aria-current="step">Step {step === "Brief" ? 1 : step === "Edit" ? 2 : 3} of 3 · {step}</h3>
+        <div className={styles.workspace}>
+          {step === "Brief" && <div className={styles.brief}>
+            <div className={styles.fields}>
+              <label>Release topic<input value={tour ? guidedTopic.slice(0, Math.max(0, frame - 5) * 4) : topic} maxLength={120} onChange={(event) => setTopic(event.currentTarget.value)} /></label>
+              <label>Release type<select value={format} onChange={(event) => setFormat(event.currentTarget.value)}><option>Short film</option><option>Song</option></select></label>
+              <label>Preview model
+                <select value={model} onChange={(event) => setModel(event.currentTarget.value)}>
+                  <option value="gpt-oss">GPT-OSS</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                  <option value="astra">GPT-6.3 Astra</option>
+                </select>
+              </label>
+              <p className={styles.status}>Example names only. The next step opens the same fictional Blue Hour copy. It is not based on your topic or model choice.</p>
+              <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Edit prepared copy</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
+            </div>
+            {referenceArt && <div className={styles.reference}>
+              <button type="button" className={styles.referenceButton} onClick={() => setReferenceAdded((added) => !added)}>{referenceAdded ? "Remove sample reference" : "Add sample reference"}</button>
+              {active && frame < 5 && <span className={styles.referenceCursor} aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 2v14l4-4 3 6 3-1-3-6h6z" fill="currentColor" stroke="#fff" strokeWidth="1.5" /></svg></span>}
+              {(referenceAdded || (tour && frame >= 4)) && <figure className={styles.art}><Image src={referenceArt.src} alt={referenceArt.alt} width={768} height={432} unoptimized /><figcaption className={styles.status}>Prepared reference image</figcaption></figure>}
+            </div>}
+          </div>}
+          {step === "Edit" && <div className={styles.fields}>
+            <label>Prepared title choices<select value={alternatives.find((option) => option === title) ?? ""} onChange={(event) => { if (event.currentTarget.value) setTitle(event.currentTarget.value); }}><option value="">Custom title</option>{alternatives.map((option) => <option key={option}>{option}</option>)}</select></label>
+            <label>Release title<input value={title} maxLength={120} onChange={(event) => setTitle(event.currentTarget.value)} /></label>
+            <label>Release description<textarea value={description} maxLength={1000} onChange={(event) => setDescription(event.currentTarget.value)} /></label>
+            <label>Hashtag<input value={hashtag} maxLength={80} onChange={(event) => setHashtag(event.currentTarget.value)} /></label>
+            <p className={styles.status}>Review shows your edits to the prepared example. It does not run a model.</p>
+            <div className={styles.actions}><button type="button" onClick={() => choose("Brief")}>Back to brief</button><button type="button" onClick={() => choose("Review")}>Review copy</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
+          </div>}
+          {step === "Review" && <div className={styles.review}>
+            <p className={styles.status}>Review your wording before approving and exporting it in Studio.</p>
+            <p><strong>{title || "No title entered"}</strong></p>
+            <p>{description || "No description entered"}</p>
+            {hashtag && <p>{hashtag}</p>}
+            <div className={styles.actions}><button type="button" onClick={() => choose("Edit")}>Return to editing</button>{active && frame >= 8 && <span className={styles.pointer} aria-hidden="true">↖</span>}</div>
+          </div>}
         </div>
       </div>
-
-      {stage === "brief" && (
-        <div className={styles.brief}>
-          <div className={styles.visuals}>
-            <div className={styles.deck}>
-              {references.map((item, i) => {
-                const poster = referenceArtwork(i);
-                return (
-                  <button
-                  key={item.id}
-                  aria-label={"Use " + item.label + " direction" + (poster ? "" : " (image unavailable)")}
-                  aria-pressed={i === reference}
-                  onClick={() => choose(i)}
-                  onFocus={takeover}
-                  style={{
-                    backgroundImage: poster ? `url(${JSON.stringify(poster)})` : undefined,
-                    backgroundColor: poster ? undefined : item.color,
-                    rotate: (i - 2) * 5 + "deg",
-                    translate: "0 " + (i - 2) ** 2 * 1.5 + "cqw",
-                  }}
-                >
-                  {reference === i && (
-                    <span>
-                      <Check size={14} strokeWidth={3} />
-                    </span>
-                  )}
-                  </button>
-                );
-              })}
-            </div>
-            <span>Choose a visual direction</span>
-          </div>
-          <form
-            className={styles.prompt}
-            onSubmit={(e) => {
-              e.preventDefault();
-              showTitleOptions();
-            }}
-          >
-            <textarea
-              aria-label="Prepared fictional release brief"
-              readOnly
-              value={
-                tour && !paused
-                  ? s.brief.slice(0, Math.floor(elapsed / 43))
-                  : s.brief
-              }
-              onFocus={takeover}
-            />
-            <div>
-              <span>Fictional. Nothing saved.</span>
-              <button
-                type="submit"
-                className={styles.primary}
-                onFocus={takeover}
-              >
-                <Sparkles size={16} />
-                See title options
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {(running || ready) && (
-        <div className={styles.results}>
-          <div className={styles.drafts}>
-            {scenes.map((scene, i) => {
-              const value = running ? progress(elapsed, i) : 1;
-              const selected = ready && draft === i;
-              const placed =
-                running && !paused ? ease((elapsed - i * 180) / 820) : 1;
-              return (
-                <button
-                  key={i}
-                  className={styles.draft}
-                  aria-label={"Select prepared title option: " + directions[i]}
-                  aria-pressed={selected}
-                  disabled={running}
-                  onFocus={() => {
-                    if (ready) takeover();
-                  }}
-                  onClick={() =>
-                    set((prev) => ({
-                      ...manual(prev),
-                      draft: i,
-                      active: "title",
-                    }))
-                  }
-                >
-                  <span
-                    className={styles.thumb}
-                    style={
-                      placed < 1
-                        ? {
-                            translate:
-                              (1 - i) * (1 - placed) * 56 +
-                              "% " +
-                              (1 - placed) * 22 +
-                              "px",
-                            rotate: (i - 1) * (1 - placed) * 9 + "deg",
-                            opacity: 0.24 + placed * 0.76,
-                          }
-                        : undefined
-                    }
-                  >
-                    <span
-                      style={
-                        value < 1
-                          ? {
-                              filter: "blur(" + (1 - value) * 18 + "px)",
-                              opacity: 0.2 + value * 0.8,
-                              transform:
-                                "scale(" + (1 + (1 - value) * 0.18) + ")",
-                            }
-                          : undefined
-                      }
-                    >
-                      <Poster draft={i} layers={scene} reference={reference} />
-                    </span>
-                    {selected && (
-                      <span className={styles.tick}>
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                    )}
-                    {value < 1 && (
-                      <span
-                        className={styles.progress}
-                        aria-hidden="true"
-                        style={{ width: value * 100 + "%" }}
-                      />
-                    )}
-                  </span>
-                  <span className={styles.label}>
-                    <span>0{i + 1}</span>
-                    {directions[i]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className={styles.bottom}>
-            <button className={styles.back} onClick={() => go("brief")}>
-              <ArrowLeft size={16} />
-              Brief
-            </button>
-            <span role={tour ? undefined : "status"}>
-              {running ? "Showing prepared options…" : "Choose an example title"}
-            </span>
-            <button
-              className={styles.primary}
-              disabled={running}
-              onFocus={takeover}
-              onClick={() => go("editor")}
-            >
-              <Layers size={16} />
-              Edit preview
-            </button>
-          </div>
-        </div>
-      )}
-
-      {stage === "editor" && (
-        <div
-          className={styles.editing}
-          onPointerDownCapture={takeover}
-          onFocusCapture={takeover}
-        >
-          <Editor session={s} update={set} />
-          <div className={styles.bottom}>
-            <button className={styles.back} onClick={() => go("drafts")}>
-              <ArrowLeft size={16} />
-              Titles
-            </button>
-            <span>Drag a preview layer or use arrow keys</span>
-            <button className={styles.primary} onClick={() => go("preview")}>
-              <Play fill="currentColor" size={14} />
-              Review preview
-            </button>
-          </div>
-        </div>
-      )}
-
-      {stage === "preview" && previewLayers && (
-        <div className={styles.preview}>
-          <div className={styles.film}>
-            <Poster
-              reference={reference}
-              draft={draft}
-              layers={previewLayers}
-              time={elapsed}
-            />
-          </div>
-          <div className={styles.bottom}>
-            <button
-              className={styles.back}
-              aria-label="Back to editor"
-              onClick={() => go("editor")}
-            >
-              <ArrowLeft size={16} />
-              Edit
-            </button>
-            <div className={styles.transport}>
-              <button
-                disabled={paused}
-                title={paused ? "Resume page motion to play" : undefined}
-                aria-label={
-                  paused
-                    ? "Resume page motion to play"
-                    : playingPreview
-                      ? "Pause preview"
-                      : "Play preview"
-                }
-                onClick={() =>
-                  set((prev) => ({
-                    ...manual(prev),
-                    playing: !prev.playing,
-                    elapsed:
-                      prev.elapsed === durations.preview ? 0 : prev.elapsed,
-                  }))
-                }
-              >
-                {playingPreview ? (
-                  <Pause size={15} fill="currentColor" />
-                ) : (
-                  <Play size={15} fill="currentColor" />
-                )}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={durations.preview}
-                aria-label="Preview position"
-                value={Math.round(elapsed)}
-                onPointerDown={() =>
-                  set((prev) => ({ ...manual(prev), playing: false }))
-                }
-                onChange={(e) => {
-                  const elapsed = Number(e.target.value);
-                  set((prev) => ({ ...manual(prev), elapsed, playing: false }));
-                }}
-              />
-              <span>{(elapsed / 1000).toFixed(1)}s</span>
-              <button
-                aria-label={paused ? "Show finished frame" : "Replay preview"}
-                title={paused ? "Show finished frame" : "Replay preview"}
-                onClick={() => go("preview")}
-              >
-                <RotateCcw size={16} />
-              </button>
-            </div>
-            <span>In Studio, approve your copy before export.</span>
-          </div>
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

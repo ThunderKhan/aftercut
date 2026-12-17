@@ -1,0 +1,26 @@
+.backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 55% 40%, rgb(172 108 76 / 9%), transparent 68%);
+}
+
+.canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  visibility: hidden;
+}
+
+.canvas[data-ready="true"] {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas { visibility: hidden !important; }
+}
+
+@media (forced-colors: active) {
+  .backdrop { visibility: hidden; }
+  .canvas { visibility: hidden !important; }
+}
