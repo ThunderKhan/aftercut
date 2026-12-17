@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <defs>
+    <pattern id="perforations" width="66" height="24" patternUnits="userSpaceOnUse">
+      <rect x="13" y="5" width="26" height="14" rx="3" fill="#24251f"/>
+    </pattern>
+    <pattern id="rule" width="18" height="18" patternUnits="userSpaceOnUse">
+      <path d="M0 17.5h18" stroke="#a09980" opacity=".16"/>
+    </pattern>
+  </defs>
+  <path fill="#252520" d="M0 0h1200v720H0z"/>
+  <path d="M36 45h1128v630H36z" fill="none" stroke="#807764"/>
+  <path fill="url(#rule)" d="M36 45h1128v630H36z"/>
+  <path d="M73 133V83h58m938 0h58v50M73 587v50h58m938 0h58v-50" fill="none" stroke="#e8d7b6" opacity=".58" stroke-width="2"/>
+  <path d="M600 45v29m0 572v29M36 360h29m1070 0h29" stroke="#e8d7b6" opacity=".58"/>
+  <g transform="rotate(-8 600 360)">
+    <path d="M-68 162h1338v447H-68z" fill="#151613"/>
+    <path d="M-85 134h1370v445H-85z" fill="#e5cfac"/>
+    <path d="M-85 166h1370v389H-85z" fill="#363129"/>
+    <path d="M-85 139h1370v24H-85zm0 417h1370v24H-85z" fill="url(#perforations)"/>
+    <path d="M108 166v389m968-389v389" stroke="#c3ad89" stroke-width="2"/>
+    <path d="M-64 208h162v305H-64zm1156 0h162v305h-162z" fill="#b44429"/>
+    <path d="M116 173h959v376H116z" fill="#192424"/>
+  </g>
+  <path d="M1047 557h86v68h-86z" fill="#cf542c"/>
+  <path d="M1060 574h61m-61 13h46m-46 13h61" stroke="#301d13" stroke-width="2"/>
+</svg>

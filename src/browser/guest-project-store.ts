@@ -1,0 +1,442 @@
+import { prepareArtwork } from "@/browser/prepare-artwork";
+import { artworkRetention, type ArtworkRetention } from "@/services/artwork";
+import { editorialDraft, editorialProjection, initialEditorialDraft, type EditorialDraft, type EditorialFields } from "@/services/editorial-kit";
+import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
+import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
+import { privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
+
+import {
+  normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
+} from "@/services/release-context";
+
+type StorageIssue = "blocked" | "unavailable" | "write" | "unreadable" | "missing" | "stale";
+type StoreName = "projects" | "meta" | "kits" | "artwork";
+const databaseName = "aftercut-guest";
+const databaseVersion = 3;
+const guestKey = "owner";
+
+export class GuestProjectError extends Error {
+  constructor(readonly issue: StorageIssue) {
+    super(issue);
+  }
+}
+
+export function guestStorageMessage(error: unknown): string {
+  if (error instanceof GuestProjectError) {
+    switch (error.issue) {
+      case "blocked": return "Another Aftercut tab is holding browser storage open. Close that tab, then retry.";
+      case "unavailable": return "Browser storage is unavailable. Allow local site storage, then retry.";
+      case "unreadable": return "This browser could not read the saved draft. No stored data was changed.";
+      case "missing": return "This draft is no longer in this browser. Refresh your project list.";
+      case "stale": return "This draft changed in another tab. Refresh your project list before making changes.";
+      case "write": return "The change was not saved. Your last saved draft was not changed. Try again.";
+    }
+  }
+  return "Browser storage could not be used. Your last saved draft was not changed. Try again.";
+}
+
+function openGuestDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined") {
+      reject(new GuestProjectError("unavailable"));
+      return;
+    }
+    let request: IDBOpenDBRequest;
+    try {
+      request = window.indexedDB.open(databaseName, databaseVersion);
+    } catch {
+      reject(new GuestProjectError("unavailable"));
+      return;
+    }
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(new GuestProjectError("blocked"));
+    };
+    request.onupgradeneeded = ({ oldVersion }) => {
+      if (blocked) {
+        request.transaction?.abort();
+        return;
+      }
+      if (oldVersion < 1) {
+        request.result.createObjectStore("projects", { keyPath: "id" });
+        request.result.createObjectStore("meta");
+      }
+      if (oldVersion < 2) request.result.createObjectStore("kits", { keyPath: "projectId" });
+      if (oldVersion < 3) request.result.createObjectStore("artwork", { keyPath: "projectId" });
+    };
+    request.onerror = () => reject(new GuestProjectError("unavailable"));
+    request.onsuccess = () => {
+      const db = request.result;
+      if (blocked) {
+        db.close();
+        return;
+      }
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+  });
+}
+
+type Observe = <T>(request: IDBRequest<T>, consume: (value: T) => void) => void;
+
+async function transact<T>(
+  stores: StoreName[], mode: IDBTransactionMode,
+  work: (tx: IDBTransaction, observe: Observe, finish: (value: T) => void) => void,
+): Promise<T> {
+  const db = await openGuestDatabase();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const fail = () => new GuestProjectError(mode === "readonly" ? "unreadable" : "write");
+      let tx: IDBTransaction;
+      try {
+        tx = db.transaction(stores, mode);
+      } catch {
+        reject(fail());
+        return;
+      }
+      let result: { value: T } | undefined;
+      let failure: unknown;
+      function guard(step: () => void) {
+        try { step(); }
+        catch (error) { failure = error; tx.abort(); }
+      }
+      const observe: Observe = (request, consume) => {
+        request.onsuccess = () => guard(() => consume(request.result));
+      };
+      tx.onabort = () => reject(failure instanceof GuestProjectError ? failure : fail());
+      tx.oncomplete = () => result ? resolve(result.value) : reject(fail());
+      // A successful individual request is not proof the transaction committed.
+      guard(() => work(tx, observe, (value) => { result = { value }; }));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function decodeProject(value: unknown): GuestProject {
+  const parsed = guestProject.safeParse(value);
+  if (!parsed.success) throw new GuestProjectError("unreadable");
+  return parsed.data;
+}
+
+export function listGuestProjects(): Promise<GuestProject[]> {
+  return transact(["projects"], "readonly", (tx, read, finish) => {
+    read(tx.objectStore("projects").getAll(), (rows) => finish(
+      rows.map(decodeProject).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)),
+    ));
+  });
+}
+
+export function getGuestProject(id: string): Promise<GuestProject | null> {
+  const parsed = guestProjectId.safeParse(id);
+  if (!parsed.success) return Promise.resolve(null);
+  return transact(["projects"], "readonly", (tx, read, finish) => {
+    read(tx.objectStore("projects").get(parsed.data), (row) => finish(row === undefined ? null : decodeProject(row)));
+  });
+}
+
+export async function createGuestProject(input: unknown): Promise<GuestProject> {
+  const draft = guestProjectDraft.parse(input);
+  return transact(["projects", "meta"], "readwrite", (tx, read, finish) => {
+    const meta = tx.objectStore("meta");
+    read(meta.get(guestKey), (savedOwner) => {
+      const ownerId = savedOwner === undefined ? crypto.randomUUID() : guestProjectId.safeParse(savedOwner).data;
+      if (!ownerId) throw new GuestProjectError("unreadable");
+      if (savedOwner === undefined) meta.add(ownerId, guestKey);
+      const now = new Date().toISOString();
+      const created = guestProject.parse({
+        ...draft,
+        schemaVersion: 1,
+        id: crypto.randomUUID(),
+        owner: { scope: "guest", id: ownerId },
+        revision: crypto.randomUUID(),
+        language: "en",
+        createdAt: now,
+        updatedAt: now,
+      });
+      tx.objectStore("projects").add(created);
+      finish(created);
+    });
+  });
+}
+
+function changeDraft<T>(
+  id: string, expectedRevision: string, update: (store: IDBObjectStore, current: GuestProject, tx: IDBTransaction) => T,
+  stores: StoreName[] = ["projects"],
+): Promise<T> {
+  return transact(stores, "readwrite", (tx, read, finish) => {
+    const projects = tx.objectStore("projects");
+    read(projects.get(id), (row) => {
+      if (row === undefined) throw new GuestProjectError("missing");
+      const current = decodeProject(row);
+      if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
+      finish(update(projects, current, tx));
+    });
+  });
+}
+
+// Update sources and the input revision together. Previous kit rows remain
+// untouched; the Quick flow reads them only for an exact input revision.
+export async function saveGuestReleaseContext(project: GuestProject, draft: ReleaseContextDraft): Promise<GuestProject> {
+  const input = releaseContextDraft.parse(draft);
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { releaseContext: previous, sourceIds: previousIds, ...rest } = current;
+    const releaseContext = normalizeReleaseContext(input, previous, () => crypto.randomUUID());
+    if (sameReleaseContext(previous, releaseContext)) return current;
+
+    const priorContextIds = new Set(previous?.sources.map(({ id }) => id));
+    const sourceIds = [
+      ...(previousIds ?? []).filter((id) => !priorContextIds.has(id)),
+      ...releaseContextData(releaseContext).evidence.map(({ id }) => id),
+    ];
+    const updated = guestProject.parse({
+      ...rest,
+      ...(releaseContext ? { releaseContext } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    destination.put(updated);
+    return updated;
+  });
+}
+
+type AttachTextResult = { state: "saved"; project: GuestProject } | { state: "limit" | "duplicate" };
+
+export function attachGuestTextSource(
+  project: GuestProject, prepared: PreparedTextSource, retention: TextRetention,
+): Promise<AttachTextResult> {
+  return changeDraft<AttachTextResult>(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const existing = current.textSources ?? [];
+    if (existing.length >= privateTextSourceLimit) return { state: "limit" };
+    if (existing.some(({ name, kind, text }) => name === prepared.name && kind === prepared.kind && text === prepared.text)) {
+      return { state: "duplicate" };
+    }
+
+    const updatedAt = new Date().toISOString();
+    const source = retainPrivateTextSource(prepared, retention, updatedAt, () => crypto.randomUUID());
+    const updated = guestProject.parse({
+      ...current,
+      textSources: [...existing, source],
+      sourceIds: [...new Set([...(current.sourceIds ?? []), ...source.spans.map(({ id }) => id)])],
+      revision: crypto.randomUUID(),
+      updatedAt,
+    });
+    destination.put(updated);
+    return { state: "saved", project: updated };
+  });
+}
+
+export function removeGuestTextSource(project: GuestProject, sourceId: string): Promise<GuestProject> {
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { textSources: existing, sourceIds: oldIds, ...rest } = current;
+    const removed = existing?.find(({ id }) => id === sourceId);
+    if (!removed || !existing) throw new GuestProjectError("missing");
+    const remaining = existing.filter(({ id }) => id !== sourceId);
+    const removedIds = new Set(removed.spans.map(({ id }) => id));
+    const sourceIds = oldIds?.filter((id) => !removedIds.has(id)) ?? [];
+    const updated = guestProject.parse({
+      ...rest,
+      ...(remaining.length ? { textSources: remaining } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    destination.put(updated);
+    return updated;
+  });
+}
+
+export async function renameGuestProject(id: string, expectedRevision: string, topic: string): Promise<GuestProject> {
+  const name = guestTopic.parse(topic);
+  return changeDraft(id, expectedRevision, (store, current) => {
+    if (current.topic === name) return current;
+    const updated = guestProject.parse({
+      ...current,
+      topic: name,
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    store.put(updated);
+    return updated;
+  });
+}
+
+export function deleteGuestProject(id: string, expectedRevision: string): Promise<void> {
+  return changeDraft(id, expectedRevision, (store, _current, tx) => {
+    tx.objectStore("kits").delete(id);
+    tx.objectStore("artwork").delete(id);
+    store.delete(id);
+  }, ["projects", "kits", "artwork"]);
+}
+
+export type GuestEditorialScope = Pick<GuestProject, "id" | "owner" | "revision">;
+
+function currentEdition(row: unknown, project: GuestEditorialScope): boolean {
+  if (row === undefined) return false;
+  const current = decodeProject(row);
+  return current.id === project.id &&
+    current.owner.id === project.owner.id && current.revision === project.revision;
+}
+
+export function getGuestQuickKit(project: GuestProject): Promise<QuickKit | null> {
+  return transact(["projects", "kits"], "readonly", (tx, read, finish) => {
+    read(tx.objectStore("projects").get(project.id), (row) => {
+      if (!currentEdition(row, project)) {
+        finish(null);
+        return;
+      }
+      read(tx.objectStore("kits").get(project.id), (row: unknown) => {
+        if (!row || typeof row !== "object" || !("ownerId" in row) || !("inputRevision" in row) || !("result" in row) ||
+            row.ownerId !== project.owner.id || row.inputRevision !== project.revision) {
+          finish(null);
+          return;
+        }
+        const kit = readQuickFixture(row.result, { id: project.id, inputRevision: project.revision });
+        if (!kit) throw new GuestProjectError("unreadable");
+        finish(kit);
+      });
+    });
+  });
+}
+
+export async function saveGuestQuickKit(project: GuestProject, result: QuickKit): Promise<QuickSave> {
+  const kit = readQuickFixture(result, { id: project.id, inputRevision: project.revision });
+  if (!kit) return "unavailable";
+  try {
+    return await transact<QuickSave>(["projects", "kits"], "readwrite", (tx, read, finish) => {
+      read(tx.objectStore("projects").get(project.id), (row) => {
+        if (!currentEdition(row, project)) {
+          finish("stale");
+          return;
+        }
+        const kits = tx.objectStore("kits");
+        read(kits.get(project.id), (existing: unknown) => {
+          if (existing !== undefined) {
+            if (!existing || typeof existing !== "object" ||
+                !("ownerId" in existing) || existing.ownerId !== project.owner.id ||
+                !("inputRevision" in existing)) {
+              finish("unavailable");
+              return;
+            }
+
+            const storedRevision = guestProjectId.safeParse(existing.inputRevision);
+            if (!storedRevision.success) {
+              finish("unavailable");
+              return;
+            }
+            // Reopening from a stale tab must not replace a current kit or its editorial approval.
+            // A different stored revision is replaceable only after checking the active project above.
+            if (storedRevision.data === project.revision) {
+              finish("stale");
+              return;
+            }
+          }
+
+          kits.put({
+            projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id, result: kit,
+          });
+          finish("saved");
+        });
+      });
+    });
+  } catch {
+    return "unavailable";
+  }
+}
+
+function accessEditorial<T>(
+  project: GuestEditorialScope,
+  kitId: string,
+  mode: IDBTransactionMode,
+  consume: (draft: EditorialDraft, save: (next: EditorialDraft) => void) => T,
+): Promise<T> {
+  return transact<T>(["projects", "kits"], mode, (tx, read, finish) => {
+    read(tx.objectStore("projects").get(project.id), row => {
+      if (!currentEdition(row, project)) throw new GuestProjectError("stale");
+      const kits = tx.objectStore("kits");
+      read(kits.get(project.id), (saved: unknown) => {
+        if (!saved || typeof saved !== "object" || !("ownerId" in saved) || !("inputRevision" in saved) || !("result" in saved) ||
+            saved.ownerId !== project.owner.id || saved.inputRevision !== project.revision) {
+          throw new GuestProjectError("stale");
+        }
+        const kit = readQuickFixture(saved.result, { id: project.id, inputRevision: project.revision });
+        if (!kit) throw new GuestProjectError("unreadable");
+        if (kit.kit.id !== kitId) throw new GuestProjectError("stale");
+
+        const raw = "editorial" in saved ? saved.editorial : undefined;
+        const decoded = raw === undefined ? null : editorialDraft.safeParse(raw);
+        if (decoded && !decoded.success) throw new GuestProjectError("unreadable");
+        const current = decoded?.data ?? initialEditorialDraft(kit.kit);
+        finish(consume(current, next => kits.put({
+          projectId: project.id, inputRevision: project.revision, ownerId: project.owner.id,
+          result: kit, editorial: next,
+        })));
+      });
+    });
+  });
+}
+
+export function getGuestEditorial(project: GuestEditorialScope, kitId: string): Promise<EditorialDraft> {
+  return accessEditorial(project, kitId, "readonly", draft => draft);
+}
+
+export function saveGuestEditorial(
+  project: GuestEditorialScope,
+  kitId: string,
+  expectedRevision: string,
+  fields: EditorialFields,
+  approve: boolean,
+): Promise<EditorialDraft> {
+  return accessEditorial(project, kitId, "readwrite", (current, save) => {
+    if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
+    const revision = crypto.randomUUID();
+    const next = editorialDraft.parse({
+      ...fields, schemaVersion: 1, revision, approvedRevision: approve ? revision : null,
+    });
+    if (approve && !editorialProjection(next).success) throw new GuestProjectError("write");
+    save(next);
+    return next;
+  });
+}
+
+// Retain a normalized PNG only with the chosen policy. Sidecar and project
+// metadata commit together so a failed replace cannot lose the last artwork.
+function replaceGuestArtwork(project: GuestProject, prepared?: Awaited<ReturnType<typeof prepareArtwork>>) {
+  return changeDraft(project.id, project.revision, (storage, current, tx) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { artwork: previous, sourceIds: previousIds, ...rest } = current;
+    const sourceIds = (previousIds ?? []).filter(id => id !== previous?.id);
+    if (prepared) sourceIds.push(prepared.artwork.id);
+    const updated = guestProject.parse({
+      ...rest,
+      ...(prepared ? { artwork: prepared.artwork } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    const artwork = tx.objectStore("artwork");
+    if (prepared?.resized) {
+      artwork.put({
+        projectId: project.id, ownerId: current.owner.id, artworkId: prepared.artwork.id,
+        blob: prepared.resized,
+      });
+    } else {
+      artwork.delete(project.id);
+    }
+    storage.put(updated);
+    return updated;
+  }, ["projects", "artwork"]);
+}
+
+export async function saveGuestArtwork(project: GuestProject, file: File, retention: ArtworkRetention) {
+  return replaceGuestArtwork(project, await prepareArtwork(file, artworkRetention.parse(retention)));
+}
+
+export function removeGuestArtwork(project: GuestProject) {
+  return replaceGuestArtwork(project);
+}

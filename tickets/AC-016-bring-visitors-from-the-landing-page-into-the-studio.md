@@ -1,8 +1,8 @@
 # AC-016 — Bring visitors from the landing page into the studio
 
-- Status: OPEN
+- Status: IN_PROGRESS
 - Priority: P0
-- Owner: Unassigned
+- Owner: Codex
 - Blocked by: [AC-015](AC-015-open-a-labelled-offline-release-example.md) (labelled demo and artwork)
 - Shared write scope: Landing, navigation, footer and responsive motion
 - Source: [13.ROADMAP.MD](../docs/13.ROADMAP.MD) T03, [03.PRD.MD](../docs/03.PRD.MD) R01, R14, [05.UI-UX.MD](../docs/05.UI-UX.MD), [08.DESIGN.MD](../docs/08.DESIGN.MD)
@@ -27,12 +27,12 @@ Evidence plan: Desktop, tablet and phone renders plus keyboard and animation tra
 
 ## Execution record
 
-- Owner and branch: Unassigned
-- Base and tested revisions: Not started
-- PR and artifacts: Not opened
-- Checks: NOT RUN
-- Limitations and outstanding blockers: Verify prerequisites and external access at pickup.
-- Review and acceptance: Pending
-- Handoff: Verify the merged behavior before releasing dependents.
+- Owner and branch: Codex on `ac/AC-016-landing`.
+- Base and tested revisions: `a0f79083311aa12a8a80203c1462ce9f68dccaa7` (AC-015 staging) → NOT RUN.
+- PR and artifacts: PR not opened; [reference review, original artwork and deferred verification plan](../evidence/ac-016/README.md).
+- Checks: NOT RUN; combined lint, typecheck, build, browser, secret and visual verification deferred. Archived Tempo desktop and phone references reviewed only. No live provider calls or deployment.
+- Limitations and outstanding blockers: AC-015 integrated acceptance remains pending. AC-001 placeholder smoke assertions must be aligned to the landing in combined verification. No claim of live studio generation.
+- Review and acceptance: Pending; no acceptance boxes checked.
+- Handoff: Verify the demo prerequisite, route CTAs and actual responsive renders before releasing downstream tickets.
 
 [Ticket rules](TICKET-RULES.md)

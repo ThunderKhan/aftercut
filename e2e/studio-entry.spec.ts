@@ -52,6 +52,7 @@ for (const { width, height, size } of [
     await expect(input).toHaveCSS("font-size", "16px");
     await expect(action).toHaveCSS("transition-duration", "0s");
     await expect(action).toHaveCSS("min-block-size", "44px");
+    await expect(page.getByRole("button", { name: "Create local draft" })).toHaveCSS("transition-duration", "0s");
 
     const fonts = await page.evaluate(async () => {
       await document.fonts.ready;
@@ -91,25 +92,39 @@ for (const { width, height, size } of [
 
     const shell = page.locator(".studio-entry");
     const brief = page.getByRole("region", { name: "Name the project." });
+    const song = brief.getByRole("radio", { name: "Song" });
+    const film = brief.getByRole("radio", { name: "Film", exact: true });
     const dark = page.getByRole("region", { name: "The release desk." });
     for (const [label, surface, pseudo] of [
       [heading, shell],
-      [page.locator(".studio-eyebrow"), shell],
       [page.locator(".studio-lead"), shell],
-      [page.locator(".studio-marker"), brief],
-      [page.getByText("Release topic", { exact: true }), brief],
-      [page.locator("#studio-topic-help"), brief],
+      [brief.getByRole("heading", { name: "Name the project." }), shell],
+      [brief.getByText("Release topic", { exact: true }), shell],
+      [brief.locator("#studio-topic-help"), shell],
+      [brief.getByText("Release format", { exact: false }), shell],
       [input, input, "::placeholder"],
       [action, action],
       [dark.getByText("The release desk."), dark],
       [dark.getByText("Workspace preview"), dark],
       [dark.getByText("Sample"), dark],
-      [dark.getByText("A dark workspace surface", { exact: false }), dark],
+      [dark.getByText("Five title angles"), dark],
+      [dark.getByText("One description", { exact: false }), dark],
     ] as Array<[Locator, Locator, string?]>) {
       expect(await contrast(label, surface, pseudo)).toBeGreaterThanOrEqual(4.5);
     }
     await action.hover();
     expect(await contrast(action)).toBeGreaterThanOrEqual(4.5);
+
+    const undecided = brief.getByRole("radio", { name: "Still deciding" });
+    await expect(undecided).toBeChecked();
+    await undecided.press("ArrowRight");
+    await expect(song).toBeChecked();
+    await expect(input).toHaveAttribute("placeholder", "e.g. Paper Satellites");
+    await expect(dark.getByText("Song release")).toBeVisible();
+    await song.press("ArrowRight");
+    await expect(film).toBeChecked();
+    await expect(input).toHaveAttribute("placeholder", "e.g. Night Ferry");
+    await expect(dark.getByText("Film release")).toBeVisible();
 
     if (width === 390 || width === 1440) {
       await page.mouse.move(width - 1, height - 1);
@@ -119,5 +134,45 @@ for (const { width, height, size } of [
         animations: "disabled",
       });
     }
+  });
+}
+
+
+for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film", "Night Ferry", 1440]] as const) {
+  test(`a guest can create a ${format.toLowerCase()} draft and reach a local release kit`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/studio/new");
+    const input = page.getByRole("textbox", { name: "Release topic" });
+    const create = page.getByRole("button", { name: "Create local draft" });
+
+    await create.press("Enter");
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toBeFocused();
+    await expect(page.getByRole("alert")).toHaveText("Enter a release topic.");
+    await input.fill(topic);
+    await expect(input).not.toHaveAttribute("aria-invalid", "true");
+    await page.getByRole("radio", { name: format, exact: true }).press("Space");
+    await create.press("Enter");
+
+    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
+    await expect(page.getByText(`${format} release`, { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Draft saved" })).toBeVisible();
+    const build = page.getByRole("button", { name: "Build local sample" });
+    const optional = page.locator("details").filter({ has: page.getByText("Private release inputs", { exact: true }) });
+    await expect(optional).toHaveJSProperty("open", false);
+    expect(await build.evaluate(el => {
+      const section = el.closest(".guest-kit-workbench");
+      const disclosure = document.querySelector(".guest-handoff details");
+      return Boolean(section && disclosure && (section.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING));
+    })).toBe(true);
+    await build.press("Enter");
+    await expect(page.getByRole("heading", { name: "Review your sample kit" })).toBeVisible();
+    await expect(page.getByLabel("Selected title")).toHaveValue(new RegExp(topic));
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
+    await expect(page.getByLabel("Selected title")).toHaveValue(new RegExp(topic));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }

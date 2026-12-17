@@ -1,0 +1,27 @@
+.guest-context { margin-block-start: clamp(1rem, 4vw, 2rem); }
+.guest-context summary {
+  min-block-size: 2.75rem;
+  cursor: pointer;
+  color: var(--ink);
+}
+.guest-context summary .studio-marker { margin-inline: 0.5rem; }
+.guest-context summary strong { font-size: clamp(1.125rem, 2.5vw, 1.45rem); font-weight: 550; }
+.guest-context-note { color: var(--secondary); margin-block-start: 0.75rem; max-inline-size: 56ch; }
+.guest-context-grid { display: grid; gap: 0 1.25rem; }
+.guest-context-field textarea {
+  inline-size: 100%;
+  min-block-size: 3.125rem;
+  resize: vertical;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--studio-field-border);
+  border-radius: 0.5rem;
+  background: var(--studio-paper);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.guest-context-field .guest-context-error { color: #862218; }
+@media (min-width: 48rem) {
+  .guest-context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guest-context-full { grid-column: 1 / -1; }
+}
