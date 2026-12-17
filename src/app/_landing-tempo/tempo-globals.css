@@ -111,3 +111,10 @@ html:has(body .site-shell.tempo-landing) {
     scrollbar-color: auto;
   }
 }
+
+/* Ease only section jumps; the browser still owns input, focus and history. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.site-shell.tempo-landing[data-paused="false"][data-static="false"] :is(#guest-preview, #release-kit, #faq):target) {
+    scroll-behavior: smooth;
+  }
+}
