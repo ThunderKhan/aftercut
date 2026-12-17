@@ -1,0 +1,161 @@
+.workspace {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 65rem;
+}
+
+.columns, .workspace, .panel, .projects, .field, .projectList, .projectList li {
+  min-inline-size: 0;
+}
+
+.columns, .projects, .panel, .editor, .empty, .field, .options, .decision {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.columns { gap: 1.25rem; }
+
+.projects {
+  padding-block: 0.5rem;
+}
+
+.panel {
+  padding: 1.25rem;
+  border: 1px solid var(--studio-rule);
+  border-radius: 0.75rem;
+  background: var(--studio-paper);
+}
+
+@supports (corner-shape: squircle) {
+  .panel { corner-shape: squircle; }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.projects > .row { justify-content: space-between; }
+
+.workspace h2 {
+  font-size: 1.25rem;
+  font-weight: 590;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.workspace h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.note, .error, .decision p, .projectList span, .latest {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.note, .projectList span { color: var(--muted); }
+.error { color: #862218; }
+
+.signIn, .linkButton {
+  color: var(--studio-link);
+  text-underline-offset: 0.2em;
+}
+
+.signIn {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+}
+
+.signIn:is(:hover, :focus-visible), .linkButton { text-decoration: underline; }
+
+.linkButton {
+  min-block-size: 2.75rem;
+  justify-self: start;
+  font-size: 0.875rem;
+  text-align: start;
+}
+
+.projectList {
+  display: grid;
+  border-block-start: 1px solid var(--studio-rule);
+}
+
+.projectList button {
+  display: grid;
+  gap: 0.25rem;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0.65rem 0.45rem;
+  border-block-end: 1px solid var(--studio-rule);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.projectList button:hover:not(:disabled),
+.projectList button[aria-current="true"] {
+  background: var(--studio-paper);
+}
+
+.projectList button[aria-current="true"] strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.projectList strong { font-weight: 575; }
+
+.field { gap: 0.375rem; }
+
+.field label, label.field {
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.field :is(input, select) {
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--studio-field-border);
+  border-radius: 0.5rem;
+  background: var(--studio-paper);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.field input[aria-invalid="true"] { border-color: #862218; }
+
+.decision {
+  padding: 0.9rem;
+  border: 1px solid var(--studio-rule);
+  border-radius: 0.5rem;
+}
+
+.latest {
+  display: grid;
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.latest > div {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 0.25fr) minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.latest dt { font-weight: 550; }
+
+.editor button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+@media (min-width: 43rem) {
+  .columns { grid-template-columns: minmax(12rem, 0.73fr) minmax(0, 1.6fr); }
+  .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel { padding: 1.5rem; }
+}
