@@ -1,0 +1,46 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-block-size: 100svh;
+  padding: 24px;
+  background: #f6f5f4;
+  color: #0e0e0f;
+}
+.card {
+  inline-size: min(100%, 29rem);
+  padding: clamp(24px, 6vw, 40px);
+  border: 1px solid #dbd9d3;
+  border-radius: 16px;
+  background: #fff;
+}
+.brand {
+  font-size: .875rem;
+  font-weight: 600;
+}
+.card h1 {
+  margin-block: 24px 12px;
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.13;
+  letter-spacing: -.044em;
+}
+.card p {
+  color: #322f2f;
+  line-height: 1.5;
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  margin-block: 24px 16px;
+  min-block-size: 44px;
+  padding: 8px 20px;
+  border-radius: 9999px;
+  background: #ec4e02;
+  color: #0e0e0f;
+  font-weight: 600;
+  text-decoration: none;
+}
+.primary:hover { background: #eb5809; }
+.existing { font-size: .875rem; }
+.existing a { color: #b73500; text-decoration: underline; text-underline-offset: .15em; }
+.card a:focus-visible { outline: 2px solid #b73500; outline-offset: 4px; }
