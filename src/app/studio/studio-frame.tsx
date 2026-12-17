@@ -99,6 +99,7 @@ export function StudioFrame({
         <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio projects" prefetch={false}
           {...(onProjectExit ? { onNavigate: onProjectExit } : {})}>
           <span>Aftercut<span aria-hidden="true" className={styles.brandDot}>.</span></span>
+          <span className={styles.brandContext} aria-hidden="true">Studio</span>
         </Link>
         <div className={styles.toolbar}>
           <div className={styles.breadcrumbs}>

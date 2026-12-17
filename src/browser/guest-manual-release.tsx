@@ -127,16 +127,17 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
     requestAnimationFrame(() => editingHeading.current?.focus());
   }
 
-  async function operate(run: () => Promise<void>) {
+  async function operate(run: () => Promise<void>, pendingNotice = "") {
     if (running.current) return;
     running.current = true;
     setBusy(true);
-    setNotice("");
+    setNotice(pendingNotice);
     setProblem("");
     setClipboard(null);
     try {
       await run();
     } catch (error) {
+      setNotice("");
       if (error instanceof GuestProjectError && (error.issue === "stale" || error.issue === "missing")) {
         setNeedsLatest(true);
         setProblem("The saved draft or its brief changed. Your text is still here. Check the latest copy before saving or exporting.");
@@ -165,7 +166,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
       const saved = await saveGuestManualCopy(project, base ? manualCopyStamp(base) : null, draft, approve);
       accept(saved);
       setNotice(approve ? "Approved this saved revision for copy and download." : "Saved your copy to this browser.");
-    });
+    }, approve ? "Saving and approving this revision…" : "Saving your draft…");
   }
 
   function carryForward() {

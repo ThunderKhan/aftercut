@@ -7,7 +7,8 @@ import { createPreviewSession } from "@/server/auth/session";
 
 export async function POST(request: NextRequest) {
   const config = getPreviewAuth();
-  if (!config?.emailRecipient || !sameOriginPost(request, config)) return authUnavailable();
+  if (!config?.emailRecipient || !sameOriginPost(request, config) ||
+      request.headers.get("host") !== new URL(config.origin).host) return authUnavailable();
 
   // Limit this operator preview to one pre-created address; do not create a new account via this route.
   const email = normalizeEmail(await readEmailParameter(request));

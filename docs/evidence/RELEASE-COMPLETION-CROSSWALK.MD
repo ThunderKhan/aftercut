@@ -123,3 +123,35 @@ The 65 originals already assign all original PRD and stage outcomes, including `
 | T14 | [AC-063](../../tickets/AC-063-deliver-an-approved-discord-announcement.md) Deliver an approved Discord announcement | OPEN | [AC-062](../../tickets/AC-062-deduplicate-deliveries-and-expose-bounded-retries.md) |
 | T14 | [AC-064](../../tickets/AC-064-deliver-an-approved-telegram-announcement.md) Deliver an approved Telegram announcement | OPEN | [AC-062](../../tickets/AC-062-deduplicate-deliveries-and-expose-bounded-retries.md) |
 | T14 | [AC-065](../../tickets/AC-065-verify-relay-from-upload-to-revocation.md) Verify Relay from upload to revocation | OPEN | [AC-063](../../tickets/AC-063-deliver-an-approved-discord-announcement.md), [AC-064](../../tickets/AC-064-deliver-an-approved-telegram-announcement.md) |
+
+## Follow-up on main `db6959b` (2026-12-17)
+
+[PR #1](https://github.com/ThunderKhan/aftercut/pull/1) added only AC-001–065. The exact current inventory is AC-001–066, with no AC-067 or AC-068. The original 65 retain 45 OPEN, 10 IN_PROGRESS, 7 IN_REVIEW and 3 BLOCKED; AC-066 is OPEN. No ticket is DONE. Original direct dependencies total 99; including AC-066 there are 100. These are canonical tracker states, not acceptance claims. [Workspace checks](https://github.com/ThunderKhan/aftercut/actions/runs/50100716745) passed on the pinned main, not on this review branch and not as evidence of live service behavior.
+
+The historical table above still lists every original ticket and its direct prerequisites. This dated delta updates its source/evidence reading without reclassifying canonical states. “Partial” covers a useful implemented or prepared slice and does not mean any ticket's full requirements are met.
+
+| Tickets | Current scope and remaining work |
+|---|---|
+| AC-001, 004–008 | Source and earlier review evidence; not accepted DONE. Security and release acceptance remain separate. |
+| AC-002–003, 009 | External host and managed provider qualification missing. Account BYOK is not a substitute for the real **guest** managed path. |
+| AC-010 | Partial: local IndexedDB shelf/create/reopen/rename/deletion guard. This review adds title search without changing storage or ownership. |
+| AC-011–012 | Partial foundations only, blocked for real guest generation and safe retries until the qualified managed path exists. |
+| AC-013–014 | Partial: real browser-only authored approval/copy/TXT/Markdown; account BYOK remains gated and production integration requires separate proof. |
+| AC-015–016 | Partial: one labeled no-save/no-AI landing walkthrough and real Studio entry. The original standalone demo route is intentionally retired. |
+| AC-017 | Deployment and real guest path not verified. Requires AC-014+016 and full deployment acceptance. |
+| AC-018–020 | Partial: local context, TXT/SRT and artwork palette/preview. No consented model use inferred. |
+| AC-021–022 | AC-021 blocked on qualified evidence analysis; Deep planning/guard source is partial, not a working provider or persisted Genome. |
+| AC-023–024 | Protected facts and account-edition locks/section guards remain partial, without genuine provider-backed regeneration or an atomic owned consumer. |
+| AC-025–026 | Partial drift checks and explicit carry-forward; real spoiler/unsupported-claim review is not proven. |
+| AC-027–031 | Partial local readiness, language options, Lens/Passport, Studio shell and browser appearance. No complete P1 acceptance. |
+| AC-032–034 | Rich versioned content, immutable history, restore/fork and approved snapshot export not complete; existing pure history contract is not persistence. |
+| AC-035–036 | Local guarded OAuth/email/TOTP/signout source; exact owner authorization, callback, isolation and delivery evidence not accepted. Email custom SMTP/template remains closed. |
+| AC-037–040 | Gated owned account draft/import source and review-only SQL. Private assets/retention/deletion, applied tenant policies and isolation evidence incomplete. |
+| AC-041–045 | Provider/key guards and qualification source do not establish costs, keys/tenant isolation, rotation or revocation. Exact provider/owner qualification remains necessary. |
+| AC-046–047 | Partial owner profile/signup, theme and provider settings. No certified Google-only operator setup or complete reauthorized account deletion. |
+| AC-048–051 | Real in-app guide and approved TXT/Markdown/JSON/copy receipts. PDF renderer selection/evidence and CSV round-trip remain incomplete; immutable snapshot and all Passport outputs not proven. |
+| AC-052–057 | Full end-to-end checks, cost/limits, hosted and release evidence outstanding. |
+| AC-058–065 | Planning only for Pages/Relay; no public release, delivery, or external destination activation. AC-057 gates both branches. |
+| AC-066 | Partial exact operator endpoint/metadata policy, no custom dispatch/key/inference qualification. Its predecessor is AC-047; it does not block AC-057 in the canonical graph. |
+
+Safe source work can proceed ahead of acceptance without silently closing predecessor tickets. The shortest acceptance path still starts with T01 (AC-002/003/009), then real guest Quick and P0, then Deep/section safeguards, then cumulative account/export/release checks, then Pages and Relay. The Studio review branch changes only local interaction and guarded source; no provider, authentication service, SQL, publishing service or deployment ran.

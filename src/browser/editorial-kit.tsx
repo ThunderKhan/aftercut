@@ -172,14 +172,17 @@ export function GuestEditorialKit({ project, kit, onDirtyChange }: {
   }
 
   function adoptLatest({ draft: latest, locks }: GuestEditorEdition, edits?: EditorialFields) {
-    setDraft(edits ? { ...latest, ...edits, revision: crypto.randomUUID(), approvedRevision: null } : latest);
+    const changed = edits && (edits.selectedTitle !== latest.selectedTitle || edits.description !== latest.description ||
+      edits.hashtags !== latest.hashtags || edits.tags !== latest.tags ||
+      (Object.keys(latest.titles) as (keyof EditorialFields["titles"])[]).some(key => edits.titles[key] !== latest.titles[key]));
+    setDraft(changed ? { ...latest, ...edits, revision: crypto.randomUUID(), approvedRevision: null } : latest);
     setSavedDraft(latest);
     setLocks(locks);
     setSupersededRevision(null);
     setReconciliation(null);
     setHadApproval(previous => previous || approvedPublicKit(latest, latest.revision) !== null);
     setProblem("");
-    setNotice(edits ? "Your edits are now based on the latest saved revision. Review and save or approve again." :
+    setNotice(changed ? "Your edits are now based on the latest saved revision. Review and save or approve again." :
       "Loaded the latest saved revision.");
     heading.current?.focus({ preventScroll: true });
   }

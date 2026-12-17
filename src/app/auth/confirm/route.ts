@@ -7,7 +7,8 @@ import { createPreviewSession } from "@/server/auth/session";
 
 export async function GET(request: NextRequest) {
   const config = getPreviewAuth();
-  if (!config?.emailRecipient || !matchesOrigin(request, config)) return authUnavailable();
+  if (!config?.emailRecipient || !matchesOrigin(request, config) ||
+      request.headers.get("host") !== new URL(config.origin).host) return authUnavailable();
   const tokenHash = readCallbackValue(request, "token_hash");
   const type = request.nextUrl.searchParams.getAll("type");
   if (!tokenHash || type.length !== 1 || type[0] !== "email" || !matchesEmailChallenge(request)) {

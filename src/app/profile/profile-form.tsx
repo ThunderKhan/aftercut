@@ -60,6 +60,7 @@ export function ProfileForm() {
   if (state === "verify") return <>
     <p role="status">Sign in with the approved Google account and verify your authenticator before editing your name.</p>
     <Link href="/login/mfa" className={styles.primary} prefetch={false}>Verify with authenticator</Link>
+    <Link href="/login" className={styles.link} prefetch={false}>Sign in again</Link>
   </>;
 
   return <>

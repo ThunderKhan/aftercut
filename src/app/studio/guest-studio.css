@@ -96,6 +96,31 @@
 
 .guest-shelf .guest-empty { margin-block-start: 1rem; }
 
+.guest-shelf-search {
+  display: grid;
+  gap: .375rem;
+  max-inline-size: 30rem;
+  margin-block-start: 1rem;
+  font-size: .875rem;
+}
+
+.guest-shelf-search label { font-weight: 600; }
+.guest-shelf-search > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.guest-shelf-search input {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--studio-field-border);
+  border-radius: .5rem;
+  background: var(--studio-paper);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.guest-shelf-search .guest-message { margin-block-start: 0; }
+
 .guest-empty p,
 .guest-dialog #guest-delete-help {
   margin-block: 0.5rem 1rem;

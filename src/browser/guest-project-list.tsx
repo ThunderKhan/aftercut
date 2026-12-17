@@ -235,6 +235,8 @@ export function GuestProjectList() {
   const [attempt, setAttempt] = useState(0);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -273,6 +275,11 @@ export function GuestProjectList() {
     setNotice(project ? "Draft renamed." : "Draft deleted.");
   }
 
+  const term = query.normalize("NFC").trim().toLocaleLowerCase();
+  const matching = outcome.kind === "loaded"
+    ? outcome.projects.filter(project => project.topic.normalize("NFC").toLocaleLowerCase().includes(term))
+    : [];
+
   return (
     <section className="guest-shelf" aria-labelledby="guest-list-title">
       <div className="guest-shelf-header">
@@ -288,15 +295,38 @@ export function GuestProjectList() {
           <button className="guest-quiet" type="button" onClick={refresh}>Try again</button>
         </div>
       )}
+      {outcome.kind === "loaded" && outcome.projects.length > 0 && (
+        <div className="guest-shelf-search">
+          <label htmlFor="guest-project-search">Find a draft</label>
+          <div>
+            <input id="guest-project-search" ref={search} type="search" value={query}
+              autoComplete="off" maxLength={160} onChange={event => setQuery(event.currentTarget.value)} />
+            {term && (
+              <button className="guest-quiet" type="button" onClick={() => {
+                setQuery("");
+                search.current?.focus();
+              }}>Clear search</button>
+            )}
+          </div>
+          <p className="guest-message" role="status">
+            {term ? (matching.length === 1 ? "1 matching draft." : `${matching.length} matching drafts.`) : ""}
+          </p>
+        </div>
+      )}
       {outcome.kind === "loaded" && (
         outcome.projects.length === 0 ? (
           <div className="guest-empty">
             <h3>No local drafts yet.</h3>
             <p>Start with a release topic. No account needed.</p>
           </div>
+        ) : matching.length === 0 ? (
+          <div className="guest-empty">
+            <h3>No drafts match.</h3>
+            <p>Try another word from the release topic.</p>
+          </div>
         ) : (
           <ul className="guest-projects">
-            {outcome.projects.map((project) => (
+            {matching.map((project) => (
               <li key={project.id}>
                 <div className="guest-project-summary">
                   <p className="studio-marker">{guestFormatLabel(project.type)}</p>

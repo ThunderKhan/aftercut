@@ -24,7 +24,7 @@
   align-items: center;
   justify-self: start;
   gap: 0.5rem;
-  padding-inline: 1rem;
+  padding-inline: clamp(.75rem, 2vw, 1rem);
   color: var(--ink);
   font-size: 1.05rem;
   font-weight: 680;
@@ -32,6 +32,19 @@
 }
 
 .brandDot { color: var(--studio-link); }
+
+.brandContext {
+  border-inline-start: 1px solid var(--studio-rule);
+  padding-inline-start: .5rem;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 550;
+  letter-spacing: normal;
+}
+
+@media (max-width: 23.99rem) {
+  .brandContext { display: none; }
+}
 
 .toolbar {
   grid-column: 2;
@@ -98,6 +111,7 @@
   min-inline-size: 0;
   gap: 0.625rem;
   padding-inline: 0.625rem;
+  border-inline-start: 2px solid transparent;
   border-radius: 0.5rem;
   font-size: 0.875rem;
   color: var(--secondary);
@@ -112,8 +126,7 @@
 }
 
 .navigationLink[aria-current] {
-  outline: 1px solid var(--studio-rule);
-  outline-offset: -1px;
+  border-inline-start-color: var(--studio-link);
   font-weight: 620;
 }
 
@@ -163,7 +176,9 @@
 }
 
 .shell[data-studio-surface] main .intro {
-  padding-block-end: 1.375rem;
+  padding-block-end: 1rem;
+  margin-block-end: clamp(.75rem, 2vw, 1.5rem);
+  border-block-end: 1px solid var(--studio-rule);
 }
 
 .shell[data-studio-surface] main .title {
