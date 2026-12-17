@@ -17,7 +17,7 @@ export const guides: readonly Guide[] = [
     entries: [
       { title: "Start with a topic", text: "Enter a working title or a short description. A format is optional. Choose Create local draft to save it. You don’t need an account or an API key." },
       { title: "Build a local sample", text: "Choose English (default) or Hindi when you create the draft. Then select Build local sample. The template changes the wording around your topic without translating it or calling an AI model." },
-      { title: "See the finished shape", text: "The offline examples show fictional releases. Looking at them does not create a project or change your drafts." },
+      { title: "See the finished shape", text: "The guest demo shows prewritten fictional releases. Looking at them does not create a project or change your drafts." },
     ],
     link: { href: "/studio/new", label: "Start a guest project" },
   },
@@ -35,12 +35,12 @@ export const guides: readonly Guide[] = [
   },
   {
     id: "providers", title: "Providers & BYOK",
-    summary: "What the local sample does, and what isn’t connected.",
+    summary: "How guest templates differ from account generation.",
     terms: ["api key", "model", "inference", "managed", "cost", "billing", "quota", "google", "supabase", "groq", "openai", "gpt-oss", "20b"],
     entries: [
-      { title: "No live generation in the guest Studio", text: "The local sample does not send your topic, notes or artwork to a model, and it doesn’t incur model usage. An identity example shows naming only. It does not make that model available." },
-      { title: "Don’t enter a key", text: "Bring your own key (BYOK), managed inference, provider settings and key storage are not available in this guest release. No provider rate, quota or free-tier access is promised. Don’t paste API keys in a project or its notes." },
-      { title: "Accounts are optional", text: "Guest Studio works without signing in. Google and email account sign-in are not enabled in this release, and cloud sync and import are not available." },
+      { title: "No live generation in Guest Studio", text: "The local sample does not send your topic, notes or artwork to a model, and it doesn’t incur model usage. An identity example shows naming only. It does not make that model available." },
+      { title: "Don’t enter a key", text: "Guest Studio doesn’t use provider keys. Account generation, where available, is a separate workflow and doesn’t fall back to templates. Don’t paste API keys into projects or notes." },
+      { title: "Accounts are optional", text: "Guest Studio works without signing in. Sign-in availability depends on the environment, and signing in does not upload guest drafts." },
     ],
     link: { href: "/login", label: "View Studio access options" },
   },

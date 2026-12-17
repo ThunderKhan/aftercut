@@ -6,7 +6,7 @@ import "./demo.css";
 
 export const metadata: Metadata = {
   title: "Offline release examples | Aftercut",
-  description: "Fictional film and music release kits. No account or AI provider needed.",
+  description: "Prewritten film and music kits for the guest demo. No project is created and no AI provider is called.",
 };
 
 function SampleKit({ sample }: { sample: DemoKit }) {
@@ -96,7 +96,7 @@ export default function DemoPage() {
           AFTERCUT<span aria-hidden="true">.</span>
         </Link>
         <Link href="/studio/new" prefetch={false} className="demo-studio">
-          Open studio <span aria-hidden="true">↗</span>
+          Open Guest Studio <span aria-hidden="true">↗</span>
         </Link>
       </header>
 
@@ -105,8 +105,8 @@ export default function DemoPage() {
           <p className="demo-kicker demo-status"><span aria-hidden="true" /> Offline sample</p>
           <h1>Before it goes<br className="demo-mobile-break" /> live.</h1>
           <p className="demo-subtitle">
-            Explore two fictional release kits. These examples are prewritten, not generated here,
-            and won’t create or change your projects.
+            Explore two fictional releases written for the guest demo. Viewing them won’t
+            create or change a project.
           </p>
         </div>
 

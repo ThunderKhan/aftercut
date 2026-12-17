@@ -25,9 +25,10 @@ Creative brief + optional assets → Creative context → Release kit → Human 
 
 ## Status
 
-The base checkout opens a credential-free release-kit outline. The separate
-local integration checkout adds the guest workflow and offline examples. See
-the [local preview guide](docs/LOCAL-PREVIEW.MD) for the walkthrough.
+The landing walkthrough and `/demo` show fictional examples. Guest Studio uses
+an explicitly labeled local template; your draft stays in your browser, and no AI
+provider is called. If account generation is enabled, it is separate and does not
+substitute a guest template when a provider is unavailable. See the [local guest guide](docs/LOCAL-PREVIEW.MD).
 
 ## Run locally
 
@@ -44,10 +45,10 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). On the base checkout, tab to
-**What’s in a release kit?** and press Enter to expand the outline. On the
-integration checkout, follow the [guest workflow](docs/LOCAL-PREVIEW.MD#what-to-show).
-No account, environment variables or provider keys are needed. Stop with Ctrl+C.
+Open [localhost:3000](http://localhost:3000). Use **Start a release** on the
+landing page or go directly to [Guest Studio](http://localhost:3000/studio/new).
+The [guest walkthrough](docs/LOCAL-PREVIEW.MD#what-to-show) needs no account,
+environment variables or provider key. Stop with Ctrl+C.
 
 ## Verify a change
 
@@ -74,8 +75,10 @@ then `npm start`.
   Mark server adapters with `import "server-only"`. `npm run check:imports`
   follows static imports, re-exports and literal dynamic imports within `src`
   from browser modules and `"use client"` entries. It rejects server and
-  Node-only imports and opaque dynamic imports there. It does not inspect
-  third-party package internals.
+  Node-only imports and opaque dynamic imports there. The generation routes
+  and provider modules cannot import the guest Quick template, language sample
+  or demo kits, even through shared modules. This check covers the known source
+  paths in `scripts/boundaries.mjs`, not third-party package internals.
 - **Secrets:** never add real credentials, even in tests. Use ignored
   `.env.local` only for local settings. `npm run check:secrets` checks tracked
   and non-ignored text files for common provider tokens, private keys and

@@ -43,9 +43,23 @@ function inspect(file) {
   return { browser, server, edges, opaque };
 }
 
+// Keep template implementations out of real Studio generation, including
+// through shared barrels. Use release-contract for common request/result types.
+const guestExamples = new Set([
+  "src/services/generation/quick.ts",
+  "src/services/generation/sample-language.ts",
+  "src/app/demo/samples.ts",
+]);
+function isProviderEntry(path) {
+  return path.startsWith("src/app/api/generate/") || path.startsWith("src/app/studio/generate/") ||
+    path.startsWith("src/server/byok/") || path.startsWith("src/services/generation/byok-") ||
+    path === "src/server/inference.ts";
+}
+
 for (const file of files) graph.set(file, inspect(file));
 for (const [start, info] of graph) {
-  if (!info.browser) continue;
+  const provider = isProviderEntry(local(start));
+  if (!info.browser && !provider) continue;
   const seen = new Set();
   const pending = [start];
   while (pending.length) {
@@ -53,11 +67,15 @@ for (const [start, info] of graph) {
     const node = graph.get(file);
     if (!node || seen.has(file)) continue;
     seen.add(file);
-    if (node.server || node.opaque) {
+    if (info.browser && (node.server || node.opaque)) {
       console.error("Forbidden server or nonliteral import:", local(start), "→", local(file));
+      process.exitCode = 1;
+    }
+    if (provider && (node.opaque || guestExamples.has(local(file)))) {
+      console.error("Forbidden guest example or nonliteral import in generation:", local(start), "→", local(file));
       process.exitCode = 1;
     }
     pending.push(...node.edges);
   }
 }
-if (!process.exitCode) console.log("Checked browser boundaries across", files.length, "source modules.");
+if (!process.exitCode) console.log("Checked browser and provider boundaries across", files.length, "source modules.");

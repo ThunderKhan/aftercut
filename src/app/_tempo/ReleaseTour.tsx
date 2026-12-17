@@ -182,7 +182,7 @@ export function ReleaseTour() {
   return (
     <div ref={root} role="region" aria-label="Fictional Aftercut release walkthrough" className={styles.studio} data-paused={paused || (tour && !playing)}>
       <div className={styles.top}>
-        <span className={styles.brand}><Clapperboard size={18} /> Local sample</span>
+        <span className={styles.brand}><Clapperboard size={18} /> Guest sample</span>
         <ol className={styles.steps}>
           {steps.map((name, i) => <li key={name} aria-current={step === i ? "step" : undefined}>{i > 0 && <span aria-hidden="true">/</span>}{name}</li>)}
         </ol>
