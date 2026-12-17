@@ -267,7 +267,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
     });
   }
 
-  const readOnly = busy || earlier || comparison !== null;
+  const readOnly = busy || earlier || needsReopen || comparison !== null;
   return (
     <section className={styles.manual} aria-labelledby={id + "-writing"}>
       <div className={styles.row}>
