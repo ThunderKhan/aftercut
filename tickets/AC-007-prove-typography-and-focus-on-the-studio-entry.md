@@ -29,7 +29,7 @@ Evidence plan: Phone and desktop specimens, font license and contrast calculatio
 
 - Owner and branch: Codex on `ac/AC-007-studio-entry`.
 - Base and tested revisions: `5af182ce2fdee213e6ac787686da68d12dd4aab6` → `d9e1dddafafe59f45c763bd67afb1c41098293e6` (implementation, tests and evidence).
-- Artifacts: [source, verification and screenshots](../evidence/ac-007/README.md).
+- PR and artifacts: [PR #9](https://github.com/ThunderKhan/aftercut/pull/9); [source, verification and screenshots](../evidence/ac-007/README.md).
 - PASS: Locked `npm ci --offline --no-audit --no-fund`, dependency/boundary/secret checks, ESLint, TypeScript, production build, 5 unit tests and 6 Playwright cases. Node 24.24.0, Playwright 1.66.0, Chromium 158; 320/390/768/1440 px checked.
 - PASS: 72/60/40/40 px tested typography; same-origin Inter, real keyboard navigation and focus rings, ≥4.5:1 text contrast, reduced-motion rendering, original home smoke checks.
 - NOT RUN: Cross-browser, hardware phone and screen-reader checks. This is a static design specimen; no generation, persistence or theme switching.
