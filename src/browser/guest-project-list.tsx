@@ -4,16 +4,18 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from "rea
 import Link from "next/link";
 
 import {
-  deleteGuestProject, GuestProjectError, guestStorageMessage, listGuestProjects, renameGuestProject,
+  changeGuestReleaseLanguage, deleteGuestProject, GuestProjectError, guestStorageMessage, listGuestProjects, renameGuestProject,
   reviewGuestProjectDeletion, type GuestDeleteReview, type RenameReview,
 } from "@/browser/guest-project-store";
 import { guestFormatLabel, guestTopic, type GuestProject } from "@/services/guest-project";
+
+import { sampleLanguage, sampleLanguageName } from "@/services/generation/sample-language";
 
 type Outcome =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "loaded"; projects: GuestProject[] };
-type Selection = { kind: "rename" | "delete"; project: GuestProject };
+type Selection = { kind: "rename" | "language" | "delete"; project: GuestProject };
 type DeleteReviewState =
   | { kind: "loading" }
   | { kind: "ready"; review: GuestDeleteReview }
@@ -59,16 +61,21 @@ function EditProjectDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
+  const languageField = useRef<HTMLSelectElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [name, setName] = useState(selection.project.topic);
+  const [language, setLanguage] = useState(selection.project.language);
   const [review, setReview] = useState<RenameReview | null>(null);
   const [deletion, setDeletion] = useState<DeleteReviewState>({ kind: "loading" });
   const [deletionAttempt, setDeletionAttempt] = useState(0);
   const [error, setError] = useState<{ message: string; input: boolean } | null>(null);
   const renaming = selection.kind === "rename";
-  const unchanged = renaming && name.trim() === selection.project.topic;
+  const changingLanguage = selection.kind === "language";
+  const editing = renaming || changingLanguage;
+  const unchanged = renaming ? name.trim() === selection.project.topic
+    : changingLanguage && language === selection.project.language;
 
   useEffect(() => {
     const element = dialog.current;
@@ -76,27 +83,27 @@ function EditProjectDialog({
     const previous = document.activeElement;
     const fallback = fallbackFocus.current;
     element.showModal();
-    (renaming ? firstField.current : cancel.current)?.focus();
+    (renaming ? firstField.current : changingLanguage ? languageField.current : cancel.current)?.focus();
     return () => {
       element.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
       else fallback?.focus();
     };
-  }, [renaming, fallbackFocus]);
+  }, [renaming, changingLanguage, fallbackFocus]);
 
   useEffect(() => {
-    if (review || (!renaming && deletion.kind === "unavailable")) cancel.current?.focus();
-  }, [review, renaming, deletion.kind]);
+    if (review || (!editing && deletion.kind === "unavailable")) cancel.current?.focus();
+  }, [review, editing, deletion.kind]);
 
   useEffect(() => {
-    if (renaming) return;
+    if (editing) return;
     let active = true;
     reviewGuestProjectDeletion(selection.project).then(
       result => { if (active) setDeletion({ kind: "ready", review: result }); },
       error => { if (active) setDeletion(deletionReviewFailure(error)); },
     );
     return () => { active = false; };
-  }, [deletionAttempt, renaming, selection.project]);
+  }, [deletionAttempt, editing, selection.project]);
 
   function retryDeletionReview() {
     setDeletion({ kind: "loading" });
@@ -106,7 +113,7 @@ function EditProjectDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || unchanged || (!renaming && deletion.kind !== "ready")) return;
+    if (busy.current || unchanged || (!editing && deletion.kind !== "ready")) return;
     const next = guestTopic.safeParse(name);
     if (renaming && !next.success) {
       setError({ input: true, message: next.error.issues[0]?.message ?? "Enter a project name." });
@@ -117,8 +124,9 @@ function EditProjectDialog({
     setPending(true);
     setError(null);
     try {
-      if (renaming) {
-        const result = await renameGuestProject(selection.project, name, review);
+      if (editing) {
+        const result = changingLanguage ? await changeGuestReleaseLanguage(selection.project, language, review)
+          : await renameGuestProject(selection.project, name, review);
         if (result.state === "review") {
           setReview(result.review);
           return;
@@ -129,7 +137,7 @@ function EditProjectDialog({
         onSave(null);
       }
     } catch (cause) {
-      if (renaming) {
+      if (editing) {
         setReview(null);
         setError({ input: false, message: guestStorageMessage(cause) });
       } else {
@@ -147,19 +155,19 @@ function EditProjectDialog({
     }
   }
 
-  const savingLabel = renaming ? "Saving…" : "Deleting…";
-  const actionLabel = renaming ? (review ? "Rename anyway" : "Save name") : "Delete draft";
+  const savingLabel = editing ? "Saving…" : "Deleting…";
+  const actionLabel = renaming ? (review ? "Rename anyway" : "Save name") : changingLanguage ? (review ? "Change language anyway" : "Save language") : "Delete draft";
 
   return (
     <dialog
       ref={dialog}
       className="guest-dialog"
       aria-labelledby="guest-dialog-title"
-      aria-describedby={renaming ? undefined : "guest-delete-help"}
+      aria-describedby={editing ? undefined : "guest-delete-help"}
       onCancel={(event) => { event.preventDefault(); if (!busy.current) onClose(); }}
     >
       <form onSubmit={submit} aria-busy={pending} noValidate>
-        <h2 id="guest-dialog-title">{renaming ? "Rename draft" : "Delete draft?"}</h2>
+        <h2 id="guest-dialog-title">{renaming ? "Rename draft" : changingLanguage ? "Change release language" : "Delete draft?"}</h2>
         {renaming ? (
           <div className="studio-field">
             <label htmlFor="guest-project-name">Project name</label>
@@ -186,6 +194,21 @@ function EditProjectDialog({
                 </>
               ) : "This name is also the release topic. If you have a kit, you’ll need to confirm the change."}
             </p>
+          </div>
+        ) : changingLanguage ? (
+          <div className="studio-field">
+            <label htmlFor="guest-release-language">Release language</label>
+            <select id="guest-release-language" ref={languageField} value={language} disabled={pending}
+              aria-describedby="guest-rename-help" onChange={(event) => {
+                const next = sampleLanguage.safeParse(event.currentTarget.value);
+                if (!next.success) return;
+                setLanguage(next.data); setReview(null); setError(null);
+              }}>
+              {sampleLanguage.options.map(value => <option key={value} value={value}>{sampleLanguageName[value]}</option>)}
+            </select>
+            <p id="guest-rename-help" role="status">{review
+              ? "Saved words are kept, but earlier approval and export won’t apply to this brief. Bring authored copy forward and approve it again."
+              : "Changing the language won’t translate your words. If you have saved copy, you’ll be asked to confirm."}</p>
           </div>
         ) : (
           <div id="guest-delete-help">
@@ -215,12 +238,12 @@ function EditProjectDialog({
           >
             Cancel
           </button>
-          {!renaming && deletion.kind === "unavailable" && deletion.mayRetry && (
+          {!editing && deletion.kind === "unavailable" && deletion.mayRetry && (
             <button type="button" className="guest-quiet" onClick={retryDeletionReview}>Review again</button>
           )}
           {!review && (
-            <button type="submit" className={renaming ? "studio-primary" : "guest-danger"}
-              disabled={pending || unchanged || (!renaming && deletion.kind !== "ready")}>
+            <button type="submit" className={editing ? "studio-primary" : "guest-danger"}
+              disabled={pending || unchanged || (!editing && deletion.kind !== "ready")}>
               {pending ? savingLabel : actionLabel}
             </button>
           )}
@@ -272,7 +295,7 @@ export function GuestProjectList() {
       return { kind: "loaded", projects: rows };
     });
     setSelection(null);
-    setNotice(project ? "Draft renamed." : "Draft deleted.");
+    setNotice(project ? (selection.kind === "language" ? "Release language saved." : "Draft renamed.") : "Draft deleted.");
   }
 
   const term = query.normalize("NFC").trim().toLocaleLowerCase();
@@ -335,6 +358,7 @@ export function GuestProjectList() {
                 </div>
                 <div className="guest-actions">
                   <button className="guest-quiet" type="button" aria-label={"Rename " + project.topic} onClick={() => setSelection({ kind: "rename", project })}>Rename</button>
+                  <button className="guest-quiet" type="button" aria-label={"Change release language for " + project.topic} onClick={() => setSelection({ kind: "language", project })}>Change release language</button>
                   <button className="guest-quiet guest-delete-trigger" type="button" aria-label={"Delete " + project.topic} onClick={() => setSelection({ kind: "delete", project })}>Delete</button>
                 </div>
               </li>
