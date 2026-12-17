@@ -5,6 +5,7 @@ import { getSignupConfig } from "@/server/auth/google-signup";
 import { mfaDirectoryReady } from "@/server/auth/mfa-local";
 import { AuthShell } from "../_auth/AuthShell";
 import styles from "../_auth/auth-shell.module.css";
+import { AuthFormPreview } from "../_auth/AuthFormPreview";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
           aria-describedby={enabled ? undefined : "signup-google-state"}>Continue with Google</button>
         {!enabled && <p id="signup-google-state" className={styles.controlNote}>Google sign-up is off here.</p>}
       </form>
+      <AuthFormPreview intent="signup" />
       <p className={styles.existing}>Already have an account? <Link href="/login" prefetch={false}>Log in</Link></p>
     </AuthShell>
   );
