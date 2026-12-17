@@ -57,6 +57,9 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   const [requiresFreshApproval, setRequiresFreshApproval] = useState(false);
   const [clipboard, setClipboard] = useState<string | null>(null);
   const running = useRef(false);
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const exportCopySelect = useRef<HTMLSelectElement>(null);
+  const handoffAfterApproval = useRef(false);
   const feedback = useRef<HTMLTextAreaElement>(null);
   const editingHeading = useRef<HTMLHeadingElement>(null);
   const comparisonHeading = useRef<HTMLHeadingElement>(null);
@@ -114,6 +117,14 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
     if (!needsLatest) setProblem("");
   }
 
+  useEffect(() => {
+    if (busy || !handoffAfterApproval.current) return;
+    handoffAfterApproval.current = false;
+    if (approved && (document.activeElement === document.body || document.activeElement === approveButton.current)) {
+      exportCopySelect.current?.focus();
+    }
+  }, [busy, approved]);
+
   function accept(saved: StoredManualCopy | null, reviewAgain = false) {
     setBase(saved);
     setDraft(editable(saved));
@@ -165,9 +176,11 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
         return;
       }
     }
+    const approveHadFocus = approve && document.activeElement === approveButton.current;
     void operate(async () => {
       const saved = await saveGuestManualCopy(project, base ? manualCopyStamp(base) : null, draft, approve);
       accept(saved);
+      handoffAfterApproval.current = approveHadFocus;
       setNotice(approve ? "Approved this saved revision for copy and download." : "Saved your copy to this browser.");
     }, approve ? "Saving and approving this revision…" : "Saving your draft…");
   }
@@ -391,7 +404,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
           </p>
           <div className={styles.actions}>
             <button type="submit" className="guest-quiet" disabled={!dirty || readOnly || needsLatest}>Save draft</button>
-            <button type="button" className="studio-primary" disabled={Boolean(approved) || readOnly || needsLatest}
+            <button ref={approveButton} type="button" className="studio-primary" disabled={Boolean(approved) || readOnly || needsLatest}
               onClick={() => save(true)}>Approve for export</button>
           </div>
         </section>
@@ -430,7 +443,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
         <div className={styles.actions}>
           <label className={styles.field}>
             <span>What to copy</span>
-            <select disabled={busy || !approved} value={selectedCopy} onChange={event => {
+            <select ref={exportCopySelect} disabled={busy || !approved} value={selectedCopy} onChange={event => {
               const option = copyOptions.find(([field]) => field === event.currentTarget.value);
               if (!option) return;
               setClipboard(null);
