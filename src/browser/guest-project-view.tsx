@@ -6,6 +6,7 @@ import Link from "next/link";
 import { GuestArtworkPanel } from "@/browser/guest-artwork-panel";
 import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestReleaseContext } from "@/browser/guest-project-store";
 import { GuestContextEditor } from "@/browser/guest-context-editor";
+import { GuestEvidenceLens } from "@/browser/guest-evidence-lens";
 import { GuestTextSources } from "@/browser/guest-text-sources";
 import { GuestQuickKit } from "@/browser/quick-kit";
 import { guestFormatLabel, type GuestProject } from "@/services/guest-project";
@@ -98,6 +99,7 @@ export function GuestProjectView({ id }: { id: string }) {
         project={project}
         onProjectChange={updated => setOutcome({ kind: "loaded", project: updated })}
       />
+      <GuestEvidenceLens key={"evidence:" + project.id} project={project} />
       <GuestQuickKit project={project} />
     </div>
   );
