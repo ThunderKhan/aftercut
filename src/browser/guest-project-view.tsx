@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { getGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
+import { getGuestProject, guestStorageMessage, saveGuestReleaseContext } from "@/browser/guest-project-store";
+import { GuestContextEditor } from "@/browser/guest-context-editor";
 import { GuestQuickKit } from "@/browser/quick-kit";
 import { guestFormatLabel, type GuestProject } from "@/services/guest-project";
 
@@ -52,6 +53,19 @@ export function GuestProjectView({ id }: { id: string }) {
         <p className="guest-detail-meta">{guestFormatLabel(project.type)} · Stored only in this browser</p>
         <p className="guest-message">Your brief is saved. This screen does not send it to a model.</p>
       </section>
+      <GuestContextEditor
+        key={project.id}
+        initial={project.releaseContext}
+        save={async (draft) => {
+          try {
+            const updated = await saveGuestReleaseContext(project, draft);
+            setOutcome({ kind: "loaded", project: updated });
+            return updated.releaseContext ? { ok: true, value: updated.releaseContext } : { ok: true };
+          } catch (error) {
+            return { ok: false, message: guestStorageMessage(error) };
+          }
+        }}
+      />
       <GuestQuickKit project={project} />
     </div>
   );

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import "./new/studio-entry.css";
 import "./guest-studio.css";
+import "./guest-context.css";
 
 export default function StudioLayout({ children }: { children: ReactNode }) {
   return children;

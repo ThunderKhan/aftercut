@@ -1,6 +1,10 @@
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit, type QuickSave } from "@/services/generation/quick";
 
+import {
+  normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
+} from "@/services/release-context";
+
 type StorageIssue = "blocked" | "unavailable" | "write" | "unreadable" | "missing" | "stale";
 type StoreName = "projects" | "meta" | "kits";
 const databaseName = "aftercut-guest";
@@ -164,6 +168,33 @@ function changeDraft<T>(
       if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
       finish(update(projects, current, tx));
     });
+  });
+}
+
+// Update sources and the input revision together. Previous kit rows remain
+// untouched; the Quick flow reads them only for an exact input revision.
+export async function saveGuestReleaseContext(project: GuestProject, draft: ReleaseContextDraft): Promise<GuestProject> {
+  const input = releaseContextDraft.parse(draft);
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { releaseContext: previous, sourceIds: previousIds, ...rest } = current;
+    const releaseContext = normalizeReleaseContext(input, previous, () => crypto.randomUUID());
+    if (sameReleaseContext(previous, releaseContext)) return current;
+
+    const priorContextIds = new Set(previous?.sources.map(({ id }) => id));
+    const sourceIds = [
+      ...(previousIds ?? []).filter((id) => !priorContextIds.has(id)),
+      ...releaseContextData(releaseContext).evidence.map(({ id }) => id),
+    ];
+    const updated = guestProject.parse({
+      ...rest,
+      ...(releaseContext ? { releaseContext } : {}),
+      ...(sourceIds.length ? { sourceIds } : {}),
+      revision: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    });
+    destination.put(updated);
+    return updated;
   });
 }
 
