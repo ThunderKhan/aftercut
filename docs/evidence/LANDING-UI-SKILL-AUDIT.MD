@@ -32,6 +32,15 @@ Inventory source: `git ls-tree -r --name-only a6994d11abd5b3aea4990c836a234b87aa
 | `1ed5a9a` | Historical 4/4 landing shell Chromium tests. Footer: both tested glyphs made all nine black, only one lifted, gutter restored fade; software WebGL visible, reduced motion and touch exercised. | Historical result, not a new full suite run. Compared through `a6994d1`: intervening changes were auth-only and its ledger. |
 | `c56a82d` | Historical 28/28 targeted Chromium and actual landing-header/footer dissolve frames. | Not a new auth, production, or field-performance result. |
 
+## Follow-up: browser rerun, visual proof, and public markup
+
+The follow-up pinned `13551fe`, which differs from `aefcc3d` only by this ledger. No application change is implied by the runner diagnostics below.
+
+- **Walkthrough runner:** Default production Turbopack rejected the isolated fixture's dependency symlink outside its project root. The alternative production Webpack attempt was stopped during compilation, before HTTP or Chromium. The warmed Next 16.5.2 Webpack development server served `/` and the unchanged Playwright test ran in Chromium 158. It focused Pause, then timed out waiting for Review at 25 seconds while the Brief was still being typed. A separate live trace kept intersection at 100%, the document visible, playback active and Pause focused through both the test's scroll and an explicit centered scroll. It had typed 20 characters at 26.8 seconds, 35 at 48.0 seconds and 67 at 84.0 seconds. This is a measured timer/render cadence constraint on this local runner, not a visibility-gate or focus-handoff failure. A deterministic browser-clock check still needs proof. The earlier real-time handoff in `7c40dc9` remains separate evidence.
+- **Fresh screenshots:** Inspected fresh Chromium 158 renders at 1440×900 (hero, walkthrough Brief and Titles, footer) and 390×844 (hero). Document widths equaled viewport widths. The hero text, inline YouTube mark, controls, local artwork, and intentional edge poster crop fit at the inspected sizes. Mobile walkthrough/menu capture did not finish, and a Next development overlay appeared in some desktop captures when the capture tool hid the form caret during hydration. This is local presentation evidence, not a whole-page pixel comparison or a native-device/production test.
+- **Structured data:** Local `/` returned HTTP 200 with one `Aftercut` title, one `From brief to release.` H1, and the expected release-kit description. Raw server HTML and hydrated Chromium DOM had no JSON-LD, Microdata, RDFa type markers, or canonical link. [Google's site-name guidance](https://developers.google.com/search/docs/appearance/site-names) requires the canonical public homepage URL for its `WebSite` feature. No verified public origin was configured and deploying is outside this branch review. The public FAQ is still ordinary HTML and [Google no longer shows FAQ rich results](https://developers.google.com/search/updates). No placeholder URL, rich-results guarantee, or external validator was used.
+- **Actual screen reader:** Deferred. The available cloud image had no Orca or speech runtime and the connected Windows desktop was offline. DOM/Chromium keyboard focus cannot establish speech. On Windows, [open Narrator](https://support.microsoft.com/en-us/accessibility/windows/narrator/chapter-1-introducing-narrator) with **Win+Ctrl+Enter** and open the local landing page in Edge. With motion allowed and the walkthrough in view, tab to **Pause walkthrough** without activating it; when Review appears, listen for **Reset** and check that the next Tab continues normally. Also verify Skip to content and that enabling reduced motion suppresses automatic playback.
+
 ## Findings by surface
 
 - **Nav and hero:** true Studio/account/docs links, repeatable anchors, native viewport movement; approved short hero copy and exact local inline YouTube branding preserved. Existing named controls, skip link, keyboard escape handling, reduced-motion and mobile menu source checked.
@@ -53,20 +62,20 @@ Inventory source: `git ls-tree -r --name-only a6994d11abd5b3aea4990c836a234b87aa
 | 07-backend | 16 | 1 | 0 | 15 | 0 |
 | 08-architecture | 6 | 1 | 0 | 5 | 0 |
 | 09-engineering | 15 | 1 | 1 | 13 | 0 |
-| 10-testing | 12 | 5 | 3 | 3 | 1 |
+| 10-testing | 12 | 6 | 3 | 3 | 0 |
 | 11-debugging | 7 | 2 | 1 | 4 | 0 |
 | 12-code-review | 11 | 3 | 1 | 7 | 0 |
 | 13-security | 13 | 4 | 0 | 9 | 0 |
 | 14-database | 5 | 0 | 0 | 5 | 0 |
 | 15-performance | 6 | 4 | 0 | 2 | 0 |
 | 16-accessibility | 5 | 4 | 0 | 0 | 1 |
-| 17-seo | 6 | 3 | 0 | 2 | 1 |
+| 17-seo | 6 | 4 | 0 | 2 | 0 |
 | 18-devops | 12 | 0 | 0 | 12 | 0 |
 | 19-observability | 6 | 0 | 0 | 6 | 0 |
 | 20-documentation | 6 | 1 | 0 | 5 | 0 |
 | 21-product | 11 | 7 | 0 | 4 | 0 |
 | 22-agent-workflows | 11 | 1 | 2 | 8 | 0 |
-| **Total** | **219** | **83** | **8** | **125** | **3** |
+| **Total** | **219** | **85** | **8** | **125** | **1** |
 
 ## Complete per-skill disposition
 
@@ -155,7 +164,7 @@ Basis: Existing landing TS tests and pure browser-facing helpers are in scope. F
 - Equivalent: `test-driven-development`. Overlaps the evaluated red/green regression choice.
 - Excluded: `mutation-testing`, `python-testing-patterns`.
 - Excluded: `coverage-analysis`. Its workflow is fuzzing coverage, not duplicate browser path coverage.
-- Deferred / unverified: `screenshot`. No new standalone screenshot proof was requested; prior captures are kept as historical evidence.
+- Reviewed: `screenshot`. Fresh desktop hero, walkthrough Brief and Titles, and footer plus mobile hero inspected. Mobile walkthrough/menu capture not available; this is not a full visual regression comparison.
 
 ### 11-debugging
 
@@ -203,15 +212,15 @@ Basis: Static asset/lifecycle review only unless actual timings are available. N
 Basis: Source and existing browser evidence for semantics, targets, contrast, keyboard navigation and motion; actual speech/assistive-device results require real AT.
 
 - Reviewed: `accessibility-compliance`, `accessibility`, `better-accessibility`, `wcag-audit-patterns`.
-- Deferred / unverified: `screen-reader-testing`. No real assistive technology was used; DOM/source remains supporting evidence, not speech.
+- Deferred / unverified: `screen-reader-testing`. Actual speech was unavailable in the test environment; use the Windows reproduction above. Browser/DOM evidence is not spoken output.
 
 ### 17-seo
 
-Basis: Review public title, description, H1 and native links in source. No growth campaign, rich results/schema, programmatic pages, deployment or indexation claim.
+Basis: Review the public title, description, H1 and native links in source and local renders, plus the scoped schema decision. No growth campaign, programmatic pages, deployment, rich-results or indexation claim.
 
 - Reviewed: `seo-audit`, `seo`, `site-architecture`.
 - Excluded: `ai-seo`, `programmatic-seo`.
-- Deferred / unverified: `schema`. No approved rich-result/live-domain work; do not invent structured product claims.
+- Reviewed: `schema`. Local raw and hydrated markup reviewed. A deployed canonical origin, rich-result validation and indexation were not tested or claimed.
 
 ### 18-devops
 
