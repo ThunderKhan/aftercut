@@ -132,7 +132,7 @@ export function GuestProjectCreate() {
                   onChange={event => { setTopic(event.currentTarget.value); if (error?.field === "topic") setError(null); }}
                   readOnly={!ready || pending} aria-invalid={error?.field === "topic" || undefined}
                   aria-describedby={error?.field === "topic" ? "studio-topic-help guest-create-error" : "studio-topic-help"}
-                  placeholder={format ? topicHints[format] : "A working title or a short description"} autoComplete="off" />
+                  placeholder={format ? topicHints[format] : "A working title"} autoComplete="off" />
                 <p id="studio-topic-help" className="sr-only">From 1 to {guestTopicLimit} characters.</p>
               </div>
             </div>
@@ -199,12 +199,14 @@ export function GuestProjectCreate() {
           <div className={styles.referenceDetails}>
             <h2 id="studio-reference-title">Optional reference</h2>
             <p dir="auto" className={styles.filename}>{reference.name}</p>
-            <label className={styles.retention}>
-              <input type="checkbox" checked={keepStill} disabled={pending || preparing}
-                onChange={event => setKeepStill(event.currentTarget.checked)} />
-              Keep a resized still with this draft
-            </label>
-            <p className={styles.hint}>{keepStill ? "Only the resized image and its colors will be saved." : "Only colors will be saved."}</p>
+            {previewOpen && <>
+              <label className={styles.retention}>
+                <input type="checkbox" checked={keepStill} disabled={pending || preparing}
+                  onChange={event => setKeepStill(event.currentTarget.checked)} />
+                Keep a resized still with this draft
+              </label>
+              <p className={styles.hint}>{keepStill ? "Only the resized image and its colors will be saved." : "Only colors will be saved."}</p>
+            </>}
           </div>
           <div className={styles.referenceActions}>
             <button type="button" className={styles.control} aria-expanded={previewOpen} aria-controls="studio-reference-image"

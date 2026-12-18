@@ -150,6 +150,7 @@ for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film"
     const input = page.getByRole("textbox", { name: "Release topic" });
     const create = page.getByRole("button", { name: "Write it myself" });
 
+    await expect(create).toBeEnabled();
     await create.press("Enter");
     await expect(input).toHaveAttribute("aria-invalid", "true");
     await expect(input).toBeFocused();

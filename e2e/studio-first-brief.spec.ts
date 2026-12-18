@@ -18,7 +18,7 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     await brief.fill("Private production note. Never transfer this with the release title.");
     const file = page.getByLabel("Reference still");
     await file.setInputFiles({ name: "invalid.png", mimeType: "image/png", buffer: Buffer.from("invalid") });
-    await expect(page.getByRole("alert")).toContainText("PNG or JPEG");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("PNG or JPEG");
     await expect(reference).toHaveCount(0);
     const pixels = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
