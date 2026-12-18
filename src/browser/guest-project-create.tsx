@@ -54,6 +54,7 @@ export function GuestProjectCreate() {
     <div className={styles.createLayout}>
       <section className={styles.createCard} aria-labelledby="studio-brief-title">
         <h2 id="studio-brief-title">Release brief</h2>
+        <p role="status" className="sr-only">{pending ? "Creating your draft in this browser…" : ""}</p>
         <form onSubmit={submit} aria-busy={pending} noValidate>
           <div className="studio-field">
             <label htmlFor="release-topic">Release topic</label>
