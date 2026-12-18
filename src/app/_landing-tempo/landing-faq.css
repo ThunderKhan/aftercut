@@ -155,3 +155,110 @@
 @media (forced-colors: active) {
   .tempo-landing .landing-faq-item > summary:focus-visible { outline-color: Highlight; }
 }
+
+/* The supplied swap reference keeps three slots and changes their paint order
+   immediately, so the outgoing card travels behind the ones coming forward. */
+.tempo-landing .landing-faq-deck {
+  display: none;
+}
+
+@media (min-width: 52rem) {
+  .tempo-landing .landing-faq-deck {
+    display: block;
+    inline-size: min(100%, 20rem);
+    margin-block-start: clamp(.75rem, 2vw, 1.5rem);
+  }
+
+  .tempo-landing .landing-faq-deck-stage {
+    --faq-deck-front: translate3d(0, 0, 0) skewY(5deg);
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 1.46;
+    perspective: 54rem;
+    perspective-origin: 45% 60%;
+  }
+
+  .tempo-landing .landing-faq-deck-card,
+  .tempo-landing .landing-faq-deck-next {
+    position: absolute;
+    inset: 2.125rem auto auto 0;
+    inline-size: calc(100% - 3rem);
+    aspect-ratio: 3 / 2;
+    border-radius: .45rem;
+  }
+
+  .tempo-landing .landing-faq-deck-card {
+    z-index: 3;
+    display: block;
+    overflow: hidden;
+    border: 2px solid #eee7d9;
+    background: #545a54;
+    box-shadow: 0 3px 10px #27201435;
+    pointer-events: none;
+    transform: var(--faq-deck-front);
+  }
+
+  .tempo-landing .landing-faq-deck-card[data-slot="1"] {
+    z-index: 2;
+    transform: translate3d(1.375rem, -1rem, -3.5rem) skewY(5deg);
+  }
+
+  .tempo-landing .landing-faq-deck-card[data-slot="2"] {
+    z-index: 1;
+    transform: translate3d(2.75rem, -2rem, -7rem) skewY(5deg);
+  }
+
+  .tempo-landing .landing-faq-deck-card img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .tempo-landing .landing-faq-deck-next {
+    z-index: 4;
+    display: flex;
+    align-items: end;
+    justify-content: end;
+    padding: .65rem;
+    border: 0;
+    background: transparent;
+    transform: var(--faq-deck-front);
+  }
+
+  .tempo-landing .landing-faq-deck-arrow {
+    display: grid;
+    inline-size: 2rem;
+    aspect-ratio: 1;
+    place-items: center;
+    border: 1px solid #ffedd299;
+    border-radius: 50%;
+    color: #fff7e7;
+    background: #232521e6;
+    transform: skewY(-5deg);
+  }
+
+  .tempo-landing .landing-faq-deck-next:focus-visible .landing-faq-deck-arrow {
+    color: var(--landing-ink);
+    background: var(--landing-surface);
+  }
+}
+
+@media (min-width: 52rem) and (hover: hover) {
+  .tempo-landing .landing-faq-deck-next:hover .landing-faq-deck-arrow {
+    color: var(--landing-ink);
+    background: var(--landing-surface);
+  }
+}
+
+@media (min-width: 52rem) and (prefers-reduced-motion: no-preference) {
+  .tempo-landing[data-paused=false] .landing-faq-deck-card {
+    transition: transform 600ms cubic-bezier(.22, 1, .36, 1);
+  }
+}
+
+@media (forced-colors: active) {
+  .tempo-landing .landing-faq-deck-card,
+  .tempo-landing .landing-faq-deck-arrow { border-color: ButtonText; }
+  .tempo-landing .landing-faq-deck-arrow { color: ButtonText; background: ButtonFace; }
+}
