@@ -8,7 +8,7 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
       modelRequests.push(route.request().url());
       return route.abort();
     });
-    await page.goto("/studio/new");
+    await page.goto("/studio");
     const title = page.getByRole("textbox", { name: "Release topic" });
     const brief = page.getByRole("textbox", { name: "Private creative brief" });
     const reference = page.getByRole("region", { name: "Optional reference" });
@@ -73,7 +73,7 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
       await expect(page.getByRole("checkbox", { name: "Show saved artwork here only" })).toHaveCount(0);
     }
     if (retain) {
-      await page.goto("/studio/new");
+      await page.goto("/studio");
       const recent = page.getByRole("list", { name: "Recent drafts" });
       await expect(recent.getByRole("link", { name: /Ferry rehearsal/ })).toHaveAttribute("target", "_blank");
       await expect(recent).not.toContainText("ferry-still.png");

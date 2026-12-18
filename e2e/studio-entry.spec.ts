@@ -40,12 +40,12 @@ for (const { width, height } of [
       return route.continue();
     });
 
-    await page.goto("/studio/new");
+    await page.goto("/studio");
     const heading = page.getByRole("heading", { level: 1 });
     const input = page.getByRole("textbox", { name: "Release topic" });
     const action = page.getByRole("link", { name: "Back to projects" });
     const skip = page.getByRole("link", { name: "Skip to content" });
-    const brand = page.getByRole("link", { name: "Aftercut Studio projects" });
+    const brand = page.getByRole("link", { name: "Aftercut Studio home" });
     const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
     await expect(heading).toHaveText("What are you making?");
     expect(parseFloat(await heading.evaluate(node => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(32);
@@ -70,7 +70,7 @@ for (const { width, height } of [
     await expect(brand).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(action).toBeFocused();
-    await expect(action).toHaveAttribute("href", "/studio");
+    await expect(action).toHaveAttribute("href", "/studio/projects");
     if (width < 896) {
       const disclosure = page.locator("details > summary").filter({ hasText: /^Workspace$/ });
       await page.keyboard.press("Tab");
@@ -151,7 +151,7 @@ for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film"
   test(`a guest can create a ${format.toLowerCase()} draft and reopen their written release copy`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/studio/new");
+    await page.goto("/studio");
     const input = page.getByRole("textbox", { name: "Release topic" });
     const create = page.getByRole("button", { name: "Write it myself" });
 
@@ -200,15 +200,15 @@ test("a guest brief cannot be sent as an HTML form before the app is ready", asy
     if (request.isNavigationRequest()) navigation.push(request.method() + " " + new URL(request.url()).pathname);
   });
   try {
-    await page.goto("/studio/new");
+    await page.goto("/studio");
     const topic = page.getByRole("textbox", { name: "Release topic" });
     const brief = page.getByRole("textbox", { name: "Private creative brief" });
     await expect(topic).toHaveAttribute("readonly", "");
     await expect(brief).toHaveAttribute("readonly", "");
     await expect(page.getByRole("button", { name: "Write it myself" })).toBeDisabled();
     await topic.press("Enter");
-    await expect(page).toHaveURL(/\/studio\/new$/);
-    expect(navigation).toEqual(["GET /studio/new"]);
+    await expect(page).toHaveURL(/\/studio$/);
+    expect(navigation).toEqual(["GET /studio"]);
   } finally {
     await context.close();
   }

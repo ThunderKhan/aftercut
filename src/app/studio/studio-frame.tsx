@@ -7,10 +7,11 @@ import styles from "./studio-workspace.module.css";
 
 type Surface = "projects" | "new" | "project" | "account" | "generate" | "settings";
 type Destination = "projects" | "account" | "generate" | "settings" | "help" | "login";
-type ProjectExit = ComponentProps<typeof Link>["onNavigate"];
+type NavigationEvent = Parameters<NonNullable<ComponentProps<typeof Link>["onNavigate"]>>[0];
+type ProjectExit = (event: NavigationEvent, href: string) => void;
 
 const destinations = {
-  projects: { label: "Projects", href: "/studio", icon: "M3 5.5h4.5l1.7 2H17v8H3z" },
+  projects: { label: "Projects", href: "/studio/projects", icon: "M3 5.5h4.5l1.7 2H17v8H3z" },
   account: { label: "Account projects", href: "/studio/account", icon: "M6.5 9V7a3.5 3.5 0 0 1 7 0v2M5 9h10v7.5H5z" },
   generate: { label: "Generation", href: "/studio/generate", icon: "M4 6h12M4 10h7M4 14h4m5-2 2 2-2 2" },
   settings: { label: "Settings", href: "/settings", icon: "M3 6h14M3 10h14M3 14h14M7 4v4m6 0v4m-4 0v4" },
@@ -39,14 +40,14 @@ export function StudioGuideLink({ children }: { children: ReactNode }) {
 function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = false, recentDrafts }: {
   surface: Surface;
   hideSettings: boolean;
-  onProjectExit?: ProjectExit;
+  onProjectExit: ProjectExit | undefined;
   newRail?: boolean;
   recentDrafts?: ReactNode;
 }) {
   function entry(key: Destination) {
     if (hideSettings && surface !== "settings" && key === "settings") return null;
     const target = destinations[key];
-    const current = key === surface ? "page" : !newRail && key === "projects" && (surface === "new" || surface === "project") ? "location" : undefined;
+    const current = key === surface ? "page" : key === "projects" && surface === "project" ? "location" : undefined;
     const keepDraftOpen = (surface === "new" || surface === "project") && (key === "account" || key === "generate");
     const separate = !current && (keepDraftOpen || key === "settings" || key === "help" || key === "login");
     return (
@@ -56,7 +57,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
           className={key === "login" ? styles.signIn : styles.navigationLink}
           aria-current={current}
           prefetch={false}
-          {...(key === "projects" && onProjectExit ? { onNavigate: onProjectExit } : {})}
+          {...(key === "projects" && onProjectExit ? { onNavigate: event => onProjectExit(event, target.href) } : {})}
           target={separate ? "_blank" : undefined}
           rel={separate ? "noopener noreferrer" : undefined}
         >
@@ -136,8 +137,8 @@ export function StudioFrame({
     <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined} data-studio-surface={surface}>
       <a className="studio-skip" href="#studio-main">Skip to content</a>
       <header className={styles.appBar} aria-label="Studio toolbar">
-        <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio projects" prefetch={false}
-          {...(onProjectExit ? { onNavigate: onProjectExit } : {})}>
+        <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
+          {...(surface === "project" && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
           <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
           {surface === "new"
             ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
@@ -153,7 +154,7 @@ export function StudioFrame({
           {toolbarStatus && <p className={styles.toolbarStatus}>{toolbarStatus}</p>}
           {surface !== "projects" && <Link className={`guest-quiet ${styles.secondaryAction}`}
             href={actionHref} prefetch={false}
-            {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: onProjectExit } : {})}>
+            {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
             <span aria-hidden="true">←</span> {actionLabel}</Link>}
           <ThemeSwitch />
         </div>

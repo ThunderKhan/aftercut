@@ -1,5 +1,5 @@
 // Reviewed public copy only. This index never reads repository Markdown, app storage or uploads.
-type GuideLink = Readonly<{ href: "/studio/new" | "/studio" | "/#guest-preview" | "/studio/generate"; label: string }>;
+type GuideLink = Readonly<{ href: "/studio" | "/studio/projects" | "/#guest-preview" | "/studio/generate"; label: string }>;
 type Guide = Readonly<{
   id: string;
   title: string;
@@ -21,7 +21,7 @@ export const guides: readonly Guide[] = [
       { title: "Write your own release copy", text: "A new guest draft starts with no generated copy. In Release copy, write a title and a description. Hashtags and YouTube tags are optional. Previously saved guest samples are still in this browser." },
       { title: "Try the Guest Studio preview", text: "The landing page has one small fictional example. It does not create a project, save your edits or call a model." },
     ],
-    link: { href: "/studio/new", label: "Start a guest project" },
+    link: { href: "/studio", label: "Start a guest project" },
   },
   {
     id: "workflow", title: "Review a release",
@@ -33,7 +33,7 @@ export const guides: readonly Guide[] = [
       { title: "Preview before approval", text: "Release Lens shows the selected title and description as you edit. Switch between Desktop and Phone, or choose Show full text to remove clipping. This is an approximation, not a promise about YouTube. If you kept a resized cover, you can show it here without adding it to the export." },
       { title: "Review after a change", text: "Editing approved copy clears approval. An input change can make a saved kit out of date. You can read earlier saved copy, but the older approval does not carry forward. Live Deep analysis is not enabled." },
     ],
-    link: { href: "/studio", label: "Open your projects" },
+    link: { href: "/studio/projects", label: "Open your projects" },
   },
   {
     id: "providers", title: "Providers & BYOK",

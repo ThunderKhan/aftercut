@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 for (const width of [390, 1440]) {
   test(`leaving a dirty release draft from the workspace at ${width}px requires a decision`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/studio/new");
+    await page.goto("/studio");
     const topic = "Studio navigation check";
     const savedTitle = "Saved release title";
     const changedTitle = "Unsaved release title";
@@ -22,7 +22,7 @@ for (const width of [390, 1440]) {
 
     const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
     const keep = dialog.getByRole("button", { name: "Keep editing", exact: true });
-    const brand = page.getByRole("link", { name: "Aftercut Studio projects", exact: true });
+    const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
     const toolbar = page.getByRole("link", { name: "All projects", exact: true });
 
     await brand.press("Enter");
@@ -47,39 +47,45 @@ for (const width of [390, 1440]) {
     await projects.press("Enter");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page).toHaveURL(/\/studio\/projects$/);
     await page.getByRole("link", { name: topic, exact: true }).click();
     await expect(title).toHaveValue(savedTitle);
     await toolbar.press("Enter");
-    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page).toHaveURL(/\/studio\/projects$/);
     await expect(dialog).toHaveCount(0);
+
+    await page.getByRole("link", { name: topic, exact: true }).click();
+    await title.fill(changedTitle);
+    await brand.press("Enter");
+    await expect(keep).toBeFocused();
+    await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page.getByRole("heading", { name: "What are you making?", level: 1 })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Release topic", exact: true })).toHaveValue("");
   });
 }
 
 for (const width of [390, 1440]) {
   test(`an unsaved new brief stays in place unless discarded at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/studio/new");
+    await page.goto("/studio");
     const toolbar = page.getByRole("link", { name: "Back to projects", exact: true });
     const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
     await toolbar.click();
-    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page).toHaveURL(/\/studio\/projects$/);
     await expect(dialog).toHaveCount(0);
     await page.getByRole("link", { name: "New draft", exact: true }).click();
     const topic = page.getByRole("textbox", { name: "Release topic", exact: true });
     const brief = page.getByRole("textbox", { name: "Private creative brief", exact: true });
     await topic.fill("Unsaved title");
     await brief.fill("Private working notes");
-    const brand = page.getByRole("link", { name: "Aftercut Studio projects", exact: true });
+    const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
     const keep = dialog.getByRole("button", { name: "Keep editing", exact: true });
 
     await brand.press("Enter");
-    await expect(keep).toBeFocused();
-    await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(brand).toBeFocused();
     await expect(brief).toHaveValue("Private working notes");
-    await expect(page).toHaveURL(/\/studio\/new$/);
+    await expect(page).toHaveURL(/\/studio$/);
 
     await toolbar.press("Enter");
     await expect(keep).toBeFocused();
@@ -91,7 +97,7 @@ for (const width of [390, 1440]) {
     await page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Projects", exact: true }).press("Enter");
     await expect(keep).toBeFocused();
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page).toHaveURL(/\/studio\/projects$/);
     await page.getByRole("link", { name: "New draft", exact: true }).click();
     await expect(topic).toHaveValue("");
     await expect(brief).toHaveValue("");
@@ -99,7 +105,7 @@ for (const width of [390, 1440]) {
 }
 
 test("a selected still counts as unsaved even when the title is empty", async ({ page }) => {
-  await page.goto("/studio/new");
+  await page.goto("/studio");
   const bits = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 8;

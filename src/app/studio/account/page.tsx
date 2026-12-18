@@ -26,7 +26,7 @@ export default async function AccountProjectsPage({
       surface="account"
       title="Account projects"
       lead="Save draft details to your signed-in account. Guest drafts and generated kits stay separate."
-      actionHref="/studio"
+      actionHref="/studio/projects"
       actionLabel="Browser projects"
     >
       <AccountWorkspace key={initialProject ?? "all"} initialProject={initialProject} />

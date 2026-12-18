@@ -24,10 +24,10 @@ Open [localhost:3002](http://localhost:3002), or the port printed by Next.js. In
 ## What to show
 
 1. Open the [Guest Studio preview](http://localhost:3002/#guest-preview) on the landing page. Review the labeled fictional copy. It does not create a project or save changes.
-2. Choose **Open Studio** (direct path: [/studio/new](http://localhost:3002/studio/new)). Enter a fictional topic, optionally choose a format, and create a local draft. Write a title, description, hashtags and separate YouTube tags yourself. No template fills the draft.
+2. Choose **Open Studio** (direct path: [/studio](http://localhost:3002/studio)). Enter a fictional topic, optionally choose a format, and create a local draft. Write a title, description, hashtags and separate YouTube tags yourself. No template fills the draft.
 3. Approve the current revision, then copy or request **TXT**, **Markdown** and **JSON** downloads. If the clipboard is unavailable, copy the provided text manually. Check the actual files in your downloads; a button click is not proof that the browser saved them.
 4. Open **Private release inputs** to add fictional context, attach UTF-8 TXT/SRT or extract colors from licensed PNG/JPEG. These inputs stay in this browser. Copy or download approved work you want to keep before changing context. The original artwork is never retained; if you opt in, only a resized PNG is kept. No AI analysis is performed.
-5. Reopen the same draft from [/studio](http://localhost:3002/studio). Edit and save a previously approved field: copy and downloads remain unavailable until the current revision is approved. Keep unpublished material out of the recording.
+5. Reopen the same draft from [/studio/projects](http://localhost:3002/studio/projects). Edit and save a previously approved field: copy and downloads remain unavailable until the current revision is approved. Keep unpublished material out of the recording.
 
 Show the exact revision during a recording. Label it **local writing and review**, not live AI or a deployed product. Use a repository link plus recording only if the submission form permits it.
 

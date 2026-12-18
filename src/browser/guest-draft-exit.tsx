@@ -14,6 +14,7 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
   const dialog = useRef<HTMLDialogElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const pendingHref = useRef<string | null>(null);
   const allowDocumentExit = useRef(false);
 
   useEffect(() => {
@@ -27,11 +28,12 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty, guardDocument]);
 
-  function guardExit(event: { preventDefault: () => void }) {
+  function guardExit(event: { preventDefault: () => void }, href: string) {
     const target = dialog.current;
     if (!dirty || !target) return;
     event.preventDefault();
     if (target.open) return;
+    pendingHref.current = href;
     const active = document.activeElement;
     previousFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
     target.returnValue = "";
@@ -46,6 +48,7 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
   function restoreFocus(target: HTMLDialogElement) {
     const active = previousFocus.current;
     previousFocus.current = null;
+    pendingHref.current = null;
     if (target.returnValue === "discard") return;
     if (active?.isConnected) active.focus();
     // A mobile navigation disclosure can collapse while the dialog is open.
@@ -60,9 +63,11 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
       <div className="guest-actions">
         <button ref={keepEditing} type="button" className="studio-primary" onClick={() => dialog.current?.close()}>Keep editing</button>
         <button type="button" className="guest-quiet guest-delete-trigger" onClick={() => {
+          const href = pendingHref.current;
+          if (!href) return;
           allowExit();
           dialog.current?.close("discard");
-          router.push("/studio");
+          router.push(href);
         }}>Discard and leave</button>
       </div>
     </dialog>

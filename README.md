@@ -53,7 +53,7 @@ npm run dev
 ```
 
 Open [localhost:3000](http://localhost:3000). Use **Open Studio** on the
-landing page or go directly to [Guest Studio](http://localhost:3000/studio/new).
+landing page or go directly to [Guest Studio](http://localhost:3000/studio).
 The [guest walkthrough](docs/LOCAL-PREVIEW.MD#what-to-show) needs no account,
 environment variables or provider key. Stop with Ctrl+C.
 

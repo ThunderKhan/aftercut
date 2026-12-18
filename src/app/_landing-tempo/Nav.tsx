@@ -60,7 +60,7 @@ export function Nav() {
         </nav>
         <div className="top-actions">
           <LandingAccessLink className="landing-nav-login" href="/login">Log in</LandingAccessLink>
-          <Link className="btn" href="/studio/new" prefetch={false}>Open Studio</Link>
+          <Link className="btn" href="/studio" prefetch={false}>Open Studio</Link>
         </div>
       </div>
     </header>

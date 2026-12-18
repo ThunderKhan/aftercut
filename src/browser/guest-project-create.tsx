@@ -243,10 +243,10 @@ export function GuestProjectCreate() {
         }
         introEyebrow="New release" toolbarStatus="Not yet saved" title="What are you making?"
         lead="Start with a working title. Add a private brief if you like."
-        actionHref="/studio" actionLabel="Back to projects"
-        onProjectExit={event => {
+        actionHref="/studio/projects" actionLabel="Back to projects"
+        onProjectExit={(event, href) => {
           if (busy.current) event.preventDefault();
-          else draftExit.guardExit(event);
+          else draftExit.guardExit(event, href);
         }}>
         {draftExit.prompt}
         {composer}

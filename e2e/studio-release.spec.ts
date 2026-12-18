@@ -9,7 +9,7 @@ for (const width of [390, 1440]) {
       calls.push(route.request().url());
       return route.abort();
     });
-    await page.goto("/studio");
+    await page.goto("/studio/projects");
     await page.getByRole("link", { name: "New draft" }).click();
     await page.getByLabel("Release topic").fill("Blue Hour");
     const startingBrief = "She watches the last ferry leave. Keep her reason and the final shot out of the public copy.";

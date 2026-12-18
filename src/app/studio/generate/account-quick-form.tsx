@@ -169,7 +169,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
     <StudioFrame compact surface="generate" title={result ? topic : "Generate a release kit"}
       lead={result ? "This kit stays in this tab. Check the copy before exporting." :
         "Prepare the release details, then choose a configured provider for this request."}
-      headingRef={outcomeHeading} actionHref="/studio" actionLabel="Projects">
+      headingRef={outcomeHeading} actionHref="/studio/projects" actionLabel="Projects">
       <div className={styles.layout}>
         <dialog ref={settings} className={styles.settings} aria-labelledby={prefix + "-settings"}
           onClose={() => setShowSettings(false)}>
@@ -212,7 +212,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
               </div>
               <div className={briefCanvas.manualPath}>
                 <p>Prefer to write your own copy?</p>
-                <Link className="guest-text-link" href="/studio/new" target="_blank" rel="noopener noreferrer" prefetch={false}>
+                <Link className="guest-text-link" href="/studio" target="_blank" rel="noopener noreferrer" prefetch={false}>
                   Start a separate browser draft<span className="sr-only"> (opens in a new tab)</span>
                 </Link>
               </div>

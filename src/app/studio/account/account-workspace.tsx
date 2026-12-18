@@ -317,7 +317,7 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
             {access.state === "sign-in" && <Link className="studio-primary" href="/login" prefetch={false} target="_blank" rel="noopener noreferrer">
               Sign in<span className="sr-only"> (opens in a new tab)</span>
             </Link>}
-            <Link href="/studio" className={access.state === "sign-in" ? "guest-quiet" : "studio-primary"} prefetch={false}>Open browser drafts</Link>
+            <Link href="/studio/projects" className={access.state === "sign-in" ? "guest-quiet" : "studio-primary"} prefetch={false}>Open browser drafts</Link>
             <button type="button" className="guest-quiet" disabled={busy !== null}
               onClick={() => void refresh(Boolean(recovery))}>Check account access</button>
           </div>

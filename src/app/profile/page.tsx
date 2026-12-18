@@ -30,7 +30,7 @@ export default async function ProfilePage() {
         )}
         <p className={styles.existing}>
           <Link href="/login" prefetch={false}>Log in</Link>
-          <Link href="/studio/new" prefetch={false}>Start a guest draft</Link>
+          <Link href="/studio" prefetch={false}>Start a guest draft</Link>
         </p>
       </div>
     </main>

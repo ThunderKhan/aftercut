@@ -6,7 +6,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: "reduce" });
 
-    async function expectGuestAccess(scene: string, action: string, destination: string) {
+    async function expectGuestAccess(scene: string, action: string) {
       const signUp = scene === "coast";
       const label = signUp ? "Sign up" : "Sign in";
       await expect(page.getByRole("button", { name: label + " with Google" })).toBeVisible();
@@ -25,7 +25,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
       await page.getByRole("button", { name: "Hide password" }).press("Enter");
       await expect(password).toHaveAttribute("type", "password");
       await expect(page.locator("form input[name]")).toHaveCount(0);
-      await expect(page.getByRole("link", { name: action })).toHaveAttribute("href", destination);
+      await expect(page.getByRole("link", { name: action })).toHaveAttribute("href", "/studio");
       await expect(page.getByRole("link", { name: "Aftercut home" })).toHaveAttribute("href", "/");
       await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/docs#privacy");
       const image = page.locator("picture img");
@@ -38,14 +38,24 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
 
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Sign in to Aftercut" })).toBeVisible();
-    await expectGuestAccess("screening", "Continue as a guest", "/studio");
+    await expectGuestAccess("screening", "Continue as a guest");
 
     await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/signup$/);
-    await expectGuestAccess("coast", "Start a guest draft", "/studio/new");
+    await expectGuestAccess("coast", "Start a guest draft");
 
     await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/login$/);
+    await page.getByRole("link", { name: "Continue as a guest", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page.getByRole("heading", { name: "What are you making?", level: 1 })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
+    await page.getByRole("link", { name: "Start a guest draft", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page.getByRole("heading", { name: "What are you making?", level: 1 })).toBeVisible();
   });
 }
 

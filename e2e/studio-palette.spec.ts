@@ -10,7 +10,7 @@ for (const appearance of ["light", "dark"] as const) {
         window.localStorage.setItem("aftercut.studio.appearance.v1", selected);
       }, appearance);
 
-      await page.goto("/studio/new");
+      await page.goto("/studio");
       const surface = page.locator(".studio-palette");
       const button = page.getByRole("button", { name: "Write it myself" });
       await expect(surface).toHaveAttribute("data-studio-appearance", appearance);

@@ -1,20 +1,12 @@
 import type { Metadata } from "next";
 
-import { GuestProjectList } from "@/browser/guest-project-list";
-import { StudioFrame } from "./studio-frame";
+import { GuestProjectCreate } from "@/browser/guest-project-create";
 
-export const metadata: Metadata = { title: "Projects | Aftercut", description: "Open your guest release drafts." };
+export const metadata: Metadata = {
+  title: "New release | Aftercut",
+  description: "Start a new release draft in your browser.",
+};
 
-export default function StudioPage() {
-  return (
-    <StudioFrame
-      surface="projects"
-      title="Releases"
-      lead="Browser projects"
-      actionHref="/studio/new"
-      actionLabel="New draft"
-    >
-      <GuestProjectList />
-    </StudioFrame>
-  );
+export default function StudioEntry() {
+  return <GuestProjectCreate />;
 }

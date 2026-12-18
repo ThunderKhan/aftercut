@@ -123,6 +123,6 @@ test("modified auth click and Open Studio do not start a landing transition", as
   await loginTab.close();
   await expect(page).toHaveURL(/\/$/);
   await page.locator(".top-actions").getByRole("link", { name: "Open Studio" }).click();
-  await expect(page).toHaveURL(/\/studio\/new$/);
+  await expect(page).toHaveURL(/\/studio$/);
   await expect(page.locator("html")).not.toHaveAttribute("data-landing-transition-starts", /./);
 });

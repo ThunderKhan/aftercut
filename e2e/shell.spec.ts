@@ -230,9 +230,9 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await page.screenshot({ path: testInfo.outputPath(name + ".png"), fullPage: true, animations: "disabled" });
 
     const studio = hero.getByRole("link", { name: "Open Studio", exact: true });
-    await expect(studio).toHaveAttribute("href", "/studio/new");
+    await expect(studio).toHaveAttribute("href", "/studio");
     await studio.press("Enter");
-    await expect(page).toHaveURL(/\/studio\/new$/);
+    await expect(page).toHaveURL(/\/studio$/);
     await expect(page.getByRole("textbox", { name: "Release topic" })).toBeVisible();
   });
 }
@@ -250,7 +250,7 @@ test("sign up offers Google, email and a guest draft without leaving the page on
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByLabel("First name")).toBeFocused();
   await expect(page).toHaveURL(/\/signup$/);
-  await expect(page.getByRole("link", { name: "Start a guest draft", exact: true })).toHaveAttribute("href", "/studio/new");
+  await expect(page.getByRole("link", { name: "Start a guest draft", exact: true })).toHaveAttribute("href", "/studio");
   await expect(page.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
 });
 
