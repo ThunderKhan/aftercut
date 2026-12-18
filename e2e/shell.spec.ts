@@ -263,6 +263,8 @@ test("finishing the landing walkthrough hands keyboard focus to Reset", async ({
   await page.getByRole("link", { name: "See how it works", exact: true }).press("Enter");
 
   const preview = page.getByRole("region", { name: "Guest Studio preview" });
+  // Keep the taller Edit step in the live walkthrough viewport.
+  await preview.scrollIntoViewIfNeeded();
   const pause = preview.getByRole("button", { name: "Pause walkthrough", exact: true });
   await expect(pause).toBeVisible();
   await pause.focus();
