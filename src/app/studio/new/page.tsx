@@ -28,7 +28,7 @@ export default function StudioEntry() {
         introEyebrow="New release"
         toolbarStatus="Not yet saved"
         title="What are you making?"
-        lead="A few lines about your song or film are enough to get started."
+        lead="Start with a working title. Add a private brief if you like."
         actionHref="/studio"
         actionLabel="Back to projects"
       >

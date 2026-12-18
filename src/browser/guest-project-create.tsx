@@ -137,7 +137,7 @@ export function GuestProjectCreate() {
               </div>
             </div>
             {error?.field === "topic" && <p id="guest-create-error" className="guest-error" role="alert">{error.message}</p>}
-            <label className="sr-only" htmlFor="release-private-brief">Private creative brief</label>
+            <label className={styles.briefLabel} htmlFor="release-private-brief">Private creative brief</label>
             <textarea id="release-private-brief" ref={briefInput} rows={5} dir="auto" value={privateBrief}
               onChange={event => { setPrivateBrief(event.currentTarget.value); if (error?.field === "privateBrief") setError(null); }}
               readOnly={!ready || pending} aria-invalid={error?.field === "privateBrief" || undefined}
@@ -188,7 +188,7 @@ export function GuestProjectCreate() {
       <p id="studio-reference-help" className="sr-only">Optional PNG or JPEG. Up to 5 MiB and 12 megapixels.</p>
       <p id="studio-suggestion-help" className="sr-only">Uses a separate account workflow. Sign in and verify a provider first. No draft text or file is sent from here.</p>
       <p className={styles.privacy}>
-        Notes and reference files stay in this browser. Suggestions require a separate account and your approval.
+        Notes and files stay in this browser. Suggest titles opens a new tab without copying your draft.
       </p>
 
       {preparing && <p role="status" className={styles.hint}>Preparing reference on this device…</p>}
@@ -199,17 +199,17 @@ export function GuestProjectCreate() {
           <div className={styles.referenceDetails}>
             <h2 id="studio-reference-title">Optional reference</h2>
             <p dir="auto" className={styles.filename}>{reference.name}</p>
-            {previewOpen && <>
+            <div id="studio-reference-retention" hidden={!previewOpen}>
               <label className={styles.retention}>
                 <input type="checkbox" checked={keepStill} disabled={pending || preparing}
                   onChange={event => setKeepStill(event.currentTarget.checked)} />
                 Keep a resized still with this draft
               </label>
-              <p className={styles.hint}>{keepStill ? "Only the resized image and its colors will be saved." : "Only colors will be saved."}</p>
-            </>}
+            </div>
+            <p className={styles.hint}>{keepStill ? "Only the resized image and its colors will be saved." : "Only colors will be saved."}</p>
           </div>
           <div className={styles.referenceActions}>
-            <button type="button" className={styles.control} aria-expanded={previewOpen} aria-controls="studio-reference-image"
+            <button type="button" className={styles.control} aria-expanded={previewOpen} aria-controls="studio-reference-image studio-reference-retention"
               onClick={() => setPreviewOpen(value => !value)}>{previewOpen ? "Hide reference" : "Show reference"}</button>
             <button type="button" className={styles.suggestions} disabled={pending || preparing} onClick={() => {
               selection.current += 1; setReference(null); setKeepStill(false); setArtworkError("");

@@ -185,12 +185,12 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
             <div className={`${styles.brief} ${briefCanvas.brief}`}>
               <h2 id={prefix + "-draft"}>Release brief</h2>
               <p>This draft stays in this tab. Save a copy of any words you want to keep.</p>
-              <label className={`${styles.field} ${briefCanvas.topic}`}>
-                <span>Public topic</span>
-                <input value={topic} onChange={event => { setTopic(event.currentTarget.value); setConsent(false); }} required maxLength={byokTopicLength}
+              <div className={`${styles.field} ${briefCanvas.topic}`}>
+                <label htmlFor={prefix + "-topic"}>Public topic</label>
+                <input id={prefix + "-topic"} value={topic} onChange={event => { setTopic(event.currentTarget.value); setConsent(false); }} required maxLength={byokTopicLength}
                   autoComplete="off" disabled={pending} aria-describedby={prefix + "-topic-help"} />
                 <small id={prefix + "-topic-help"}>Use a public topic only. Leave out URLs, keys and private notes.</small>
-              </label>
+              </div>
               <div className={`${styles.options} ${briefCanvas.options}`}>
                 <label className={styles.field}>
                   <span>Release format</span>

@@ -40,6 +40,9 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     if (retain) await keep.check();
     await reference.getByRole("button", { name: "Hide reference" }).press("Enter");
     await expect(thumbnail).toHaveCount(0);
+    await expect(keep).toHaveCount(0);
+    await expect(reference).toContainText(retain
+      ? "Only the resized image and its colors will be saved." : "Only colors will be saved.");
     await expect(reference.getByRole("button", { name: "Show reference" })).toBeFocused();
     await reference.getByRole("button", { name: "Show reference" }).press("Enter");
     await expect(thumbnail).toHaveJSProperty("width", 24);
@@ -49,7 +52,9 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     await page.getByRole("link", { name: /Suggest titles/ }).click();
     const suggestions = await pop;
     await expect(suggestions).toHaveURL(/\/studio\/generate$/);
-    await expect(suggestions.getByRole("textbox", { name: /Public topic/ })).toHaveValue("");
+    const publicTopic = suggestions.getByRole("textbox", { name: "Public topic", exact: true });
+    await expect(publicTopic).toHaveValue("");
+    await expect(publicTopic).toHaveAccessibleDescription("Use a public topic only. Leave out URLs, keys and private notes.");
     await suggestions.close();
     await expect(brief).toHaveValue(/Private production/);
     await expect(thumbnail).toHaveJSProperty("width", 24);
