@@ -142,3 +142,64 @@ test("the collapsed desktop rail stays usable at the desktop breakpoint with a s
   expect(await nav.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(896);
 });
+
+test("the collapsed desktop logo reveals the same stationary expand control on hover and keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/studio");
+  await expect(page.getByRole("textbox", { name: "Release prompt" })).toBeEditable();
+  const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
+  const node = await collapse.elementHandle();
+  const box = (await collapse.boundingBox())!;
+  await collapse.click();
+  const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  expect(await expand.evaluate((button, original) => button === original, node)).toBe(true);
+  expect(await expand.boundingBox()).toEqual(box);
+  const mark = expand.locator('img[src="/landing-tempo/aftercut-icon.svg"]');
+  const icon = expand.locator("svg");
+  const hint = expand.getByText("Expand sidebar", { exact: true });
+  await page.mouse.move(500, 350);
+  await expect(mark).toBeVisible();
+  await expect(icon).toBeHidden();
+  await expect(hint).toBeHidden();
+  await expect(page.getByRole("link", { name: "Aftercut Studio home" })).toHaveCount(0);
+
+  await expand.hover();
+  await expect(mark).toBeHidden();
+  await expect(icon).toBeVisible();
+  await expect(hint).toBeVisible();
+  await expect(hint).not.toContainText(/Ctrl|Shift/i);
+
+  await page.mouse.move(500, 350);
+  await page.getByRole("link", { name: "Skip to content" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(expand).toBeFocused();
+  await expect(mark).toBeHidden();
+  await expect(icon).toBeVisible();
+  await expect(hint).toBeVisible();
+  await expand.press("Enter");
+  await expect(collapse).toBeFocused();
+  await expect(page.getByRole("link", { name: "Aftercut Studio home" })).toBeVisible();
+  await expect(collapse.locator("img")).toHaveCount(0);
+  expect(await collapse.evaluate((button, original) => button === original, node)).toBe(true);
+});
+
+test("a touch-only desktop sidebar shows an explicit expand icon without hovering", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL: baseURL ?? "http://127.0.0.1:3100",
+    hasTouch: true, viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    await page.goto("/studio");
+    await expect(page.getByRole("textbox", { name: "Release prompt" })).toBeEditable();
+    expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true);
+    await page.getByRole("button", { name: "Collapse sidebar", exact: true }).tap();
+    const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+    await expect(expand.locator("svg")).toBeVisible();
+    await expect(expand.locator("img")).toBeHidden();
+    await expand.tap();
+    await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

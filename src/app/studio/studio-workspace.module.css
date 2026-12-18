@@ -330,3 +330,50 @@
     transition-delay: 0s;
   }
 }
+
+/* The collapsed brand is the same button, not a separate home link. */
+@media (min-width: 56rem) {
+  .railToggle { position: relative; z-index: 1; }
+  .railToggle > :is(.railToggleMark, .railToggleIcon) { grid-area: 1 / 1; }
+
+  .railToggleHint {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: calc(100% + .375rem);
+    inset-block-start: 50%;
+    visibility: hidden;
+    translate: 0 -50%;
+    inline-size: max-content;
+    pointer-events: none;
+    border: 1px solid var(--studio-rule);
+    border-radius: .5rem;
+    background: var(--studio-raised, var(--studio-paper));
+    color: var(--ink);
+    padding: .35rem .625rem;
+    font-size: .8125rem;
+    font-weight: 550;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .railToggle[aria-expanded="false"] .railToggleIcon { visibility: hidden; }
+  .railToggle[aria-expanded="false"]:focus-visible .railToggleMark { visibility: hidden; }
+  .railToggle[aria-expanded="false"]:focus-visible .railToggleIcon,
+  .railToggle:focus-visible .railToggleHint { visibility: visible; }
+}
+
+@media (min-width: 56rem) and (hover: hover) and (pointer: fine) {
+  .railToggle[aria-expanded="false"]:hover .railToggleMark { visibility: hidden; }
+  .railToggle[aria-expanded="false"]:hover .railToggleIcon,
+  .railToggle:hover .railToggleHint { visibility: visible; }
+}
+
+@media (min-width: 56rem) and ((hover: none) or (pointer: coarse)) {
+  .railToggle[aria-expanded="false"] .railToggleMark { visibility: hidden; }
+  .railToggle[aria-expanded="false"] .railToggleIcon { visibility: visible; }
+}
+
+@media (min-width: 56rem) and (forced-colors: active) {
+  .railToggle[aria-expanded="false"] .railToggleMark { visibility: hidden; }
+  .railToggle[aria-expanded="false"] .railToggleIcon { visibility: visible; }
+}
