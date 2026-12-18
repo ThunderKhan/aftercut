@@ -233,14 +233,14 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(studio).toHaveAttribute("href", "/studio");
     await studio.press("Enter");
     await expect(page).toHaveURL(/\/studio$/);
-    await expect(page.getByRole("textbox", { name: "Release topic" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Release prompt" })).toBeVisible();
   });
 }
 
 test("the retired standalone sample route is not a draft-creation redirect", async ({ page }) => {
   expect((await page.goto("/demo"))?.status()).toBe(404);
   await expect(page).toHaveURL(/\/demo$/);
-  await expect(page.getByRole("textbox", { name: "Release topic" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Release prompt" })).toHaveCount(0);
 });
 
 test("sign up offers Google, email and a guest draft without leaving the page on invalid input", async ({ page }) => {

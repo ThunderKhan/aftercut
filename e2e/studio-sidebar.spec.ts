@@ -10,7 +10,7 @@ for (const { motion, theme } of [
     await page.goto("/studio");
     const toggle = page.getByRole("button", { name: "Collapse sidebar", exact: true });
     const heading = page.getByRole("heading", { name: "What are you releasing?", level: 1 });
-    const brief = page.getByRole("textbox", { name: "Private creative brief", exact: true });
+    const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
     const rail = page.locator("#studio-primary-rail");
     const nav = rail.getByRole("navigation", { name: "Workspace", exact: true });
     const projects = nav.getByRole("link", { name: "Projects", exact: true });
@@ -98,7 +98,7 @@ test("the collapsed desktop rail stays usable at the desktop breakpoint with a s
   await page.setViewportSize({ width: 896, height: 400 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/studio");
-  await expect(page.getByRole("textbox", { name: "Release topic", exact: true })).toBeEnabled();
+  await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeFocused();
   const nav = page.locator("#studio-primary-rail").getByRole("navigation", { name: "Workspace", exact: true });

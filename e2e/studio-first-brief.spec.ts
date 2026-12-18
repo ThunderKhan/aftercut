@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openReleaseReview } from "./local-release";
 
 for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, retain: true }]) {
   test(`first release canvas safely keeps only the chosen reference data at ${width}px`, async ({ page, context }) => {
@@ -9,12 +10,10 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
       return route.abort();
     });
     await page.goto("/studio");
-    const title = page.getByRole("textbox", { name: "Release topic" });
-    const brief = page.getByRole("textbox", { name: "Private creative brief" });
+    const brief = page.getByRole("textbox", { name: "Release prompt" });
     const reference = page.getByRole("region", { name: "Optional reference" });
     await expect(reference).toHaveCount(0);
     await expect(page.locator("[aria-current=step]")).toHaveText(/Brief/);
-    await title.fill("Ferry rehearsal");
     await brief.fill("Private production note. Never transfer this with the release title.");
     const file = page.getByLabel("Reference still");
     await file.setInputFiles({ name: "invalid.png", mimeType: "image/png", buffer: Buffer.from("invalid") });
@@ -35,32 +34,35 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     const thumbnail = reference.getByRole("img", { name: "Selected reference still" });
     await expect(thumbnail).toHaveJSProperty("width", 24);
     await expect(reference).toContainText("ferry-still.png");
-    const keep = reference.getByRole("checkbox", { name: "Keep a resized still with this draft" });
-    await expect(keep).not.toBeChecked();
-    if (retain) await keep.check();
     await reference.getByRole("button", { name: "Hide reference" }).press("Enter");
     await expect(thumbnail).toHaveCount(0);
-    await expect(keep).toHaveCount(0);
-    await expect(reference).toContainText(retain
-      ? "Only the resized image and its colors will be saved." : "Only colors will be saved.");
     await expect(reference.getByRole("button", { name: "Show reference" })).toBeFocused();
     await reference.getByRole("button", { name: "Show reference" }).press("Enter");
     await expect(thumbnail).toHaveJSProperty("width", 24);
-    if (retain) await expect(keep).toBeChecked();
-
-    const pop = page.waitForEvent("popup");
-    await page.getByRole("link", { name: /Suggest titles/ }).click();
-    const suggestions = await pop;
-    await expect(suggestions).toHaveURL(/\/studio\/generate$/);
-    const publicTopic = suggestions.getByRole("textbox", { name: "Public topic", exact: true });
-    await expect(publicTopic).toHaveValue("");
-    await expect(publicTopic).toHaveAccessibleDescription("Use a public topic only. Leave out URLs, keys and private notes.");
-    await suggestions.close();
+    const review = await openReleaseReview(page);
+    await expect(review.getByRole("link", { name: /Sign in/ })).toBeVisible();
+    await expect(review.getByText("Live generation isn’t configured here.", { exact: false })).toBeVisible();
+    await expect(review.getByRole("button", { name: "Send and generate" })).toHaveCount(0);
+    expect(modelRequests).toEqual([]);
+    await review.getByRole("button", { name: "Back to prompt" }).click();
     await expect(brief).toHaveValue(/Private production/);
     await expect(thumbnail).toHaveJSProperty("width", 24);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
-    await page.getByRole("button", { name: "Write it myself" }).click();
+    if (!retain) {
+      await reference.getByRole("button", { name: "Remove reference", exact: true }).click();
+      await expect(reference).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Attach reference" })).toBeFocused();
+      await file.setInputFiles({ name: "ferry-still.png", mimeType: "image/png", buffer: Buffer.from(pixels!, "base64") });
+      await expect(thumbnail).toHaveJSProperty("width", 24);
+    }
+    await openReleaseReview(page);
+    await review.getByText("Write manually", { exact: true }).click();
+    const keep = review.getByRole("checkbox", { name: /Keep a resized still/ });
+    await expect(keep).not.toBeChecked();
+    if (retain) await keep.check();
+    await review.getByRole("textbox", { name: "Draft name (optional)" }).fill("Ferry rehearsal");
+    await review.getByRole("button", { name: "Save local draft" }).click();
     await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/);
     await page.getByRole("button", { name: "Show quick preview" }).click();
     if (retain) {

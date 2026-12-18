@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { saveBrowserDraft } from "./local-release";
 
 for (const width of [390, 1440]) {
   test(`a browser release survives preview, exports only approved fields and reopens at ${width}px`, async ({ page }) => {
@@ -11,11 +12,8 @@ for (const width of [390, 1440]) {
     });
     await page.goto("/studio/projects");
     await page.getByRole("link", { name: "New draft" }).click();
-    await page.getByLabel("Release topic").fill("Blue Hour");
     const startingBrief = "She watches the last ferry leave. Keep her reason and the final shot out of the public copy.";
-    await page.getByRole("textbox", { name: "Private creative brief" }).fill(startingBrief);
-    await page.getByRole("combobox", { name: "Release format" }).selectOption("film");
-    await page.getByRole("button", { name: "Write it myself" }).click();
+    await saveBrowserDraft(page, { title: "Blue Hour", prompt: startingBrief, format: "film" });
 
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const title = page.getByRole("textbox", { name: "Title", exact: true });

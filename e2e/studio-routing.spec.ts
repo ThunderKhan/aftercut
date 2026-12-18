@@ -8,7 +8,7 @@ test("the old new-draft URL redirects once to the canonical Studio composer", as
   expect(response?.request().redirectedFrom()?.redirectedFrom()).toBeNull();
   await expect(page).toHaveURL(/\/studio\?from=bookmark$/);
   await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Release topic", exact: true })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toHaveValue("");
 });
 
 test("Studio's home, browser projects, account projects and settings remain distinct", async ({ page }) => {
@@ -20,7 +20,7 @@ test("Studio's home, browser projects, account projects and settings remain dist
   await open.click();
   await expect(page).toHaveURL(/\/studio$/);
   const heading = page.getByRole("heading", { name: "What are you releasing?", level: 1 });
-  const brief = page.getByRole("textbox", { name: "Private creative brief", exact: true });
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await expect(heading).toBeVisible();
   await brief.fill("Keep this working note open.");
 

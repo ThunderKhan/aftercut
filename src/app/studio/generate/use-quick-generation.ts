@@ -1,0 +1,159 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+
+import { useModelAccess } from "@/app/settings/model-access";
+import { useStudioScheme } from "@/browser/studio-appearance";
+import type { ProviderPickerSelection } from "@/components/inference-identity/ProviderModelPicker";
+import { byokPublicInput, byokRequest, type ByokPublicInput } from "@/services/generation/byok-quick";
+import { resolveProviderIdentity } from "@/services/identity/registry";
+import { releaseResult, type ReleaseResult } from "@/services/release-contract";
+
+export function useQuickGeneration(mayCheckAccess: boolean) {
+  const scheme = useStudioScheme();
+  const prefix = useId();
+  const models = useModelAccess(mayCheckAccess);
+  const { access, vault } = models;
+  const [choice, setChoice] = useState<ProviderPickerSelection | null>(null);
+  const [singleUse, setSingleUse] = useState(false);
+  const [topic, setTopic] = useState("");
+  const [type, setType] = useState("");
+  const [language, setLanguage] = useState<ByokPublicInput["language"]>("en");
+  const [consent, setConsent] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [result, setResult] = useState<Extract<ReleaseResult, { ok: true }> | null>(null);
+  const keyInput = useRef<HTMLInputElement>(null);
+  const connectKeyInput = useCallback((node: HTMLInputElement | null) => { keyInput.current = node; }, []);
+  function clearCredential() {
+    if (keyInput.current) keyInput.current.value = "";
+  }
+  const operation = useRef<AbortController | null>(null);
+
+  const selected = choice && access.state === "ready" ? access.selections.find(row =>
+    row.provider === choice.providerId && row.model === choice.modelId) : undefined;
+  const host = result?.generation.provider ?? selected?.provider;
+  const providerName = host ? resolveProviderIdentity(host, "light").name : "";
+  const account = vault?.kind === "ready" && vault.data.configured ? vault.data : null;
+  const saved = selected && account?.accountStamp && account.availableProviders.includes(selected.provider) ?
+    account.credentials.find(row => row.provider === selected.provider && row.status === "configured" &&
+      account.versions[row.provider] === row.version) : undefined;
+  const usingSaved = Boolean(saved && !singleUse);
+
+  // Never restore a provider key, consent or a prior account grant on navigation.
+  useEffect(() => {
+    function leave() {
+      const active = operation.current;
+      operation.current = null;
+      active?.abort();
+      if (keyInput.current) keyInput.current.value = "";
+      setConsent(false);
+      setPending(false);
+      setChoice(null);
+      setSingleUse(false);
+      if (active) setProblem("The request was interrupted. Check your account before trying again.");
+    }
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      operation.current?.abort();
+    };
+  }, []);
+
+  function choose(next: ProviderPickerSelection | null) {
+    if (keyInput.current) keyInput.current.value = "";
+    setConsent(false);
+    setSingleUse(false);
+    setProblem("");
+    setChoice(next);
+  }
+
+  function checkAccess() {
+    if (operation.current || result) return;
+    choose(null);
+    void models.checkAccess();
+  }
+
+  function resetSelection() {
+    choose(null);
+    models.reset();
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (operation.current || pending || result || access.state !== "ready" || !selected || !consent) return;
+    const input = byokPublicInput.safeParse({ topic, ...(type ? { type } : {}), language });
+    const secretField = keyInput.current;
+    const credential = usingSaved && saved && account?.accountStamp ?
+      { source: "saved", version: saved.version, accountStamp: account.accountStamp } :
+      { source: "once", key: secretField?.value };
+    if (secretField) secretField.value = "";
+    setConsent(false);
+    if (!input.success) {
+      setProblem("Enter a short public topic without credentials, URLs, line breaks or angle brackets.");
+      return;
+    }
+    const parsed = byokRequest.safeParse({
+      schemaVersion: 2, profileRevision: access.profileRevision, consent, input: input.data, selection: selected, credential,
+    });
+    if (!parsed.success) {
+      setProblem("Check the selected provider and key before continuing.");
+      return;
+    }
+
+    const controller = new AbortController();
+    operation.current = controller;
+    setPending(true);
+    setProblem("");
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        mode: "same-origin",
+        credentials: "same-origin",
+        referrerPolicy: "strict-origin",
+        cache: "no-store",
+        redirect: "error",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const parsedResult = releaseResult.safeParse(await response.json());
+      if (controller.signal.aborted) return;
+      if (response.ok && parsedResult.success && parsedResult.data.ok &&
+          parsedResult.data.generation.provider === selected.provider &&
+          parsedResult.data.generation.model === selected.model && parsedResult.data.generation.mode === "quick") {
+        setResult(parsedResult.data);
+        models.reset(true);
+      } else {
+        resetSelection();
+        setProblem(parsedResult.success && !parsedResult.data.ok ? parsedResult.data.message :
+          "No valid provider result was received. Check the request allowance before trying again.");
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        resetSelection();
+        setProblem("The connection ended before a result arrived. The provider may already have received the request.");
+      }
+    } finally {
+      if (operation.current === controller) {
+        operation.current = null;
+        setPending(false);
+      }
+    }
+  }
+
+  function stopWaiting() {
+    operation.current?.abort();
+    operation.current = null;
+    setPending(false);
+    resetSelection();
+    setProblem("Stopped waiting here. The provider may already have received the request; it won’t be repeated automatically.");
+  }
+
+
+  return {
+    scheme, prefix, models, access, selected, providerName, saved, usingSaved, choice,
+    topic, setTopic, type, setType, language, setLanguage, consent, setConsent, pending, problem, result,
+    connectKeyInput, clearCredential, setSingleUse, setProblem, choose, checkAccess, resetSelection, submit, stopWaiting,
+  };
+}

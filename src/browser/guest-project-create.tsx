@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { ProviderKeyManager } from "@/app/settings/provider-settings";
+import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
+import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
 import { prepareArtwork } from "@/browser/prepare-artwork";
 import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
+import { ProviderModelPicker } from "@/components/inference-identity/ProviderModelPicker";
 import { artworkErrorMessage } from "@/services/artwork";
-import { sampleLanguage, sampleLanguageName } from "@/services/generation/sample-language";
+import { byokPublicInput, byokTopicLength } from "@/services/generation/byok-quick";
+import { requestedOutputLanguage } from "@/services/generation/quick-language";
 import { guestProjectDraft, guestProjectFormats, guestTopicLimit, type GuestProject } from "@/services/guest-project";
 import { asReleaseContextDraft, contextScalarFields, releaseContextDraft } from "@/services/release-context";
 
 import styles from "./guest-project-create.module.css";
 
-const topicHints = { song: "Song title or short premise", film: "Film title or short synopsis",
-  "music-video": "Video title or concept", trailer: "Trailer title or release angle" } as const;
-const privateBriefLimit = contextScalarFields[0][2];
+const promptLimit = contextScalarFields[0][2];
 const subscribeReady = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
@@ -46,33 +49,72 @@ function ReferenceStill({ blob }: { blob: Blob }) {
   return <canvas ref={canvas} className={styles.thumbnail} role="img" aria-label="Selected reference still" />;
 }
 
-export function GuestProjectCreate() {
+export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean }) {
   const router = useRouter();
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
-  const [topic, setTopic] = useState("");
-  const [privateBrief, setPrivateBrief] = useState("");
+  const {
+    access: quickAccess, checkAccess: quickCheckAccess, choice: quickChoice, choose: quickChoose,
+    clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, consent: quickConsent, models: quickModels,
+    pending: quickPending, problem: quickProblem, providerName: quickProviderName, resetSelection: quickResetSelection,
+    result: quickResult, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
+    setConsent: quickSetConsent, setLanguage: quickSetLanguage, setProblem: quickSetProblem, setSingleUse: quickSetSingleUse,
+    setTopic: quickSetTopic, setType: quickSetType, stopWaiting: quickStopWaiting, submit: quickSubmit,
+    topic: quickTopic, usingSaved: quickUsingSaved,
+  } = useQuickGeneration(mayCheckAccess);
+  const [prompt, setPrompt] = useState("");
   const [format, setFormat] = useState<NonNullable<GuestProject["type"]> | "">("");
-  const [language, setLanguage] = useState<keyof typeof sampleLanguageName>("en");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<{ message: string; field: "topic" | "privateBrief" | null } | null>(null);
+  const [languageChoice, setLanguageChoice] = useState<"en" | "hi" | "">("");
+  const language = languageChoice || requestedOutputLanguage(prompt);
+  const [manualTitle, setManualTitle] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [reference, setReference] = useState<Reference | null>(null);
   const [previewOpen, setPreviewOpen] = useState(true);
   const [keepStill, setKeepStill] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [artworkError, setArtworkError] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const topicInput = useRef<HTMLInputElement>(null);
   const briefInput = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const attach = useRef<HTMLButtonElement>(null);
+  const arrow = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const settings = useRef<HTMLDialogElement>(null);
+  const reviewTitle = useRef<HTMLHeadingElement>(null);
+  const publicTopic = useRef<HTMLInputElement>(null);
+  const reviewOpener = useRef<HTMLElement | null>(null);
+  const preparedPrompt = useRef<string | null>(null);
   const busy = useRef(false);
   const selection = useRef(0);
   const reading = useRef(false);
   useEffect(() => () => { selection.current += 1; }, []);
+  useEffect(() => {
+    const node = briefInput.current;
+    if (!node || CSS.supports("field-sizing", "content")) return;
+    function size() {
+      if (!node) return;
+      node.style.height = "auto";
+      node.style.height = node.scrollHeight + "px";
+    }
+    size();
+    if (!node.parentElement) return;
+    let width = node.getBoundingClientRect().width;
+    const observer = new ResizeObserver(entries => {
+      const nextWidth = entries[0]?.contentRect.width ?? width;
+      if (nextWidth !== width) { width = nextWidth; size(); }
+    });
+    observer.observe(node.parentElement);
+    return () => observer.disconnect();
+  }, [prompt]);
+  useEffect(() => {
+    if (quickResult) heading.current?.focus();
+  }, [quickResult]);
   const draftExit = useGuestDraftExit({
-    dirty: Boolean(topic.trim() || privateBrief.trim() || format || language !== "en" || reference || preparing),
-    heading, guardDocument: true,
-    description: "Your release details and any selected reference will be lost. Keep editing to save this draft first.",
+    dirty: Boolean(prompt.trim() || manualTitle.trim() || format || languageChoice || reference || preparing),
+    heading, guardDocument: !quickResult,
+    description: "Your release prompt and any selected reference will be lost. Keep editing to save this draft first.",
   });
 
   async function chooseReference(file: File) {
@@ -97,138 +139,66 @@ export function GuestProjectCreate() {
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!ready || busy.current || reading.current) return;
-    const draft = guestProjectDraft.safeParse({ topic, language, ...(format ? { type: format } : {}) });
-    if (!draft.success) {
-      setError({ field: "topic", message: draft.error.issues[0]?.message ?? "Check your project details." });
-      topicInput.current?.focus();
-      return;
+  function review(trigger: HTMLElement) {
+    const next = dialog.current;
+    if (!ready || !next || next.open || busy.current) return;
+    if (preparedPrompt.current !== prompt) {
+      // This is a fresh Studio prompt, never a loaded browser draft. A short
+      // valid candidate is visible and editable before the user explicitly
+      // approves it. Long/private or invalid material isn't sent or truncated.
+      const input = byokPublicInput.safeParse({ topic: prompt, language, ...(format ? { type: format } : {}) });
+      quickSetTopic(input.success ? input.data.topic : "");
+      preparedPrompt.current = prompt;
     }
-    const context = releaseContextDraft.safeParse({ ...asReleaseContextDraft(), brief: privateBrief });
-    if (!context.success) {
-      setError({ field: "privateBrief", message: context.error.issues[0]?.message ?? "Check your creative brief." });
-      briefInput.current?.focus();
+    quickSetType(format);
+    quickSetLanguage(language);
+    quickSetConsent(false);
+    quickSetProblem("");
+    reviewOpener.current = trigger;
+    setReviewOpen(true);
+    next.showModal();
+    if (quickAccess.state === "closed") reviewTitle.current?.focus();
+    else publicTopic.current?.focus();
+  }
+
+  async function saveLocal() {
+    if (!ready || busy.current || reading.current || quickPending) return;
+    const draft = guestProjectDraft.safeParse({ topic: manualTitle.trim() || "Untitled release", language,
+      ...(format ? { type: format } : {}) });
+    const context = releaseContextDraft.safeParse({ ...asReleaseContextDraft(), brief: prompt });
+    if (!draft.success || !context.success) {
+      setError("Check the draft name and release prompt before saving.");
       return;
     }
     busy.current = true;
-    setPending(true);
-    setError(null);
+    setSaving(true);
+    setError("");
     try {
       const project = await createGuestProject(draft.data, context.data.brief,
         reference ? { prepared: reference.prepared, keepImage: keepStill } : undefined);
       draftExit.allowExit();
       router.push("/studio/project/" + project.id);
     } catch (cause) {
-      setError({ field: null, message: guestStorageMessage(cause) });
+      setError(guestStorageMessage(cause));
       busy.current = false;
-      setPending(false);
+      setSaving(false);
     }
   }
 
-  const composer = (
-    <div className={styles.canvas}>
-      <p className="sr-only" role="status">{pending ? "Saving this draft in your browser…" : ""}</p>
-      <section className={styles.composer} aria-labelledby="studio-brief-title">
-        <form method="post" onSubmit={submit} aria-busy={pending} noValidate>
-          {/* This form writes only to IndexedDB. Text and files have no native form names. */}
-          <div className={styles.writing}>
-            <div className={styles.briefTop}>
-              <h2 id="studio-brief-title">Release brief</h2>
-              <div className={styles.topicGroup}>
-                <label htmlFor="release-topic">Release topic</label>
-                <input id="release-topic" ref={topicInput} type="text" required dir="auto" value={topic}
-                  onChange={event => { setTopic(event.currentTarget.value); if (error?.field === "topic") setError(null); }}
-                  readOnly={!ready || pending} aria-invalid={error?.field === "topic" || undefined}
-                  aria-describedby={error?.field === "topic" ? "studio-topic-help guest-create-error" : "studio-topic-help"}
-                  placeholder={format ? topicHints[format] : "A working title"} autoComplete="off" />
-                <p id="studio-topic-help" className="sr-only">From 1 to {guestTopicLimit} characters.</p>
-              </div>
-            </div>
-            {error?.field === "topic" && <p id="guest-create-error" className="guest-error" role="alert">{error.message}</p>}
-            <label className={styles.briefLabel} htmlFor="release-private-brief">Private creative brief</label>
-            <textarea id="release-private-brief" ref={briefInput} rows={5} dir="auto" value={privateBrief}
-              onChange={event => { setPrivateBrief(event.currentTarget.value); if (error?.field === "privateBrief") setError(null); }}
-              readOnly={!ready || pending} aria-invalid={error?.field === "privateBrief" || undefined}
-              aria-describedby={error?.field === "privateBrief" ? "studio-private-brief-help guest-create-error" : "studio-private-brief-help"}
-              placeholder="What’s the story, what tone fits, and what should stay out of the public copy?" autoComplete="off" />
-            <p id="studio-private-brief-help" className={styles.hint}>Optional · {privateBrief.trim().length} / {privateBriefLimit}</p>
-            {error && error.field !== "topic" && <p id="guest-create-error" className="guest-error" role="alert">{error.message}</p>}
-          </div>
-          <div className={styles.toolbar}>
-            <div className={styles.controls}>
-              <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference still"
-                accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={!ready || pending}
-                onChange={event => { const file = event.currentTarget.files?.item(0); event.currentTarget.value = "";
-                  if (file) void chooseReference(file); }} />
-              <button ref={attach} type="button" className={styles.control} onClick={() => fileInput.current?.click()}
-                disabled={!ready || pending} aria-describedby="studio-reference-help">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
-                  <path d="m8 13 5.8-5.8a2 2 0 1 1 2.8 2.8l-7.2 7.2a3.4 3.4 0 0 1-4.8-4.8L13 4a4.6 4.6 0 0 1 6.5 6.5l-8.5 8.5"/>
-                </svg>{reference ? "Replace reference" : "Attach reference"}
-              </button>
-              <label className="sr-only" htmlFor="studio-create-format">Release format</label>
-              <select id="studio-create-format" className={styles.control} value={format} disabled={!ready || pending}
-                onChange={event => {
-                  const chosen = guestProjectFormats.find(([id]) => id === event.currentTarget.value);
-                  setFormat(chosen?.[0] ?? "");
-                }}>
-                <option value="">Release format</option>
-                {guestProjectFormats.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-              </select>
-              <label className="sr-only" htmlFor="studio-create-language">Release language</label>
-              <select id="studio-create-language" className={styles.control} value={language} disabled={!ready || pending}
-                onChange={event => setLanguage(event.currentTarget.value === "hi" ? "hi" : "en")}>
-                {sampleLanguage.options.map(code => <option key={code} value={code}>{sampleLanguageName[code]}</option>)}
-              </select>
-            </div>
-            <div className={styles.submit}>
-              <Link className={styles.suggestions} href="/studio/generate" target="_blank" rel="noopener noreferrer"
-                prefetch={false} aria-describedby="studio-suggestion-help">
-                Suggest titles<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span>
-              </Link>
-              <button className="studio-primary" type="submit" disabled={!ready || pending || preparing}>
-                {pending ? "Saving draft…" : "Write it myself"} <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          </div>
-        </form>
-      </section>
-      <p id="studio-reference-help" className="sr-only">Optional PNG or JPEG. Up to 5 MiB and 12 megapixels.</p>
-      <p id="studio-suggestion-help" className="sr-only">Uses a separate account workflow. Sign in and verify a provider first. No draft text or file is sent from here.</p>
-      <p className={styles.privacy}>
-        Notes and files stay in this browser. Suggest titles opens a new tab without copying your draft.
-      </p>
+  const enabled = quickAccess.state !== "closed" || mayCheckAccess;
+  const picker = (compact = false) => quickAccess.state === "ready"
+    ? <ProviderModelPicker providers={quickModels.groups} selection={quickChoice} onChange={quickChoose}
+        theme={quickScheme} disabled={quickPending || saving} compact={compact} />
+    : null;
 
-      {preparing && <p role="status" className={styles.hint}>Preparing reference on this device…</p>}
-      {artworkError && <p role="alert" className="guest-error">{artworkError}</p>}
-      {reference && (
-        <section className={styles.reference} aria-labelledby="studio-reference-title">
-          <div id="studio-reference-image" hidden={!previewOpen}>{previewOpen && <ReferenceStill blob={reference.prepared.resized} />}</div>
-          <div className={styles.referenceDetails}>
-            <h2 id="studio-reference-title">Optional reference</h2>
-            <p dir="auto" className={styles.filename}>{reference.name}</p>
-            <div id="studio-reference-retention" hidden={!previewOpen}>
-              <label className={styles.retention}>
-                <input type="checkbox" checked={keepStill} disabled={pending || preparing}
-                  onChange={event => setKeepStill(event.currentTarget.checked)} />
-                Keep a resized still with this draft
-              </label>
-            </div>
-            <p className={styles.hint}>{keepStill ? "Only the resized image and its colors will be saved." : "Only colors will be saved."}</p>
-          </div>
-          <div className={styles.referenceActions}>
-            <button type="button" className={styles.control} aria-expanded={previewOpen} aria-controls="studio-reference-image studio-reference-retention"
-              onClick={() => setPreviewOpen(value => !value)}>{previewOpen ? "Hide reference" : "Show reference"}</button>
-            <button type="button" className={styles.suggestions} disabled={pending || preparing} onClick={() => {
-              selection.current += 1; setReference(null); setKeepStill(false); setArtworkError("");
-              attach.current?.focus();
-            }}>Remove</button>
-          </div>
-        </section>
-      )}
-    </div>
+  if (quickResult) return (
+    <StudioFrame compact surface="generate" title={quickTopic} lead="This kit stays in this tab. Check the copy before exporting."
+      headingRef={heading} actionHref="/studio/projects" actionLabel="Projects">
+      <AccountQuickReview key={quickResult.kit.id} kit={quickResult.kit} />
+      <p><Link className="guest-text-link" href="/studio" prefetch={false} target="_blank" rel="noopener noreferrer">
+        Start another release (opens in a new tab)
+      </Link></p>
+    </StudioFrame>
   );
 
   return (
@@ -243,11 +213,207 @@ export function GuestProjectCreate() {
         }
         title="What are you releasing?"
         onProjectExit={(event, href) => {
-          if (busy.current) event.preventDefault();
+          if (busy.current || quickPending) event.preventDefault();
           else draftExit.guardExit(event, href);
         }}>
         {draftExit.prompt}
-        {composer}
+
+        <section className={styles.composer} aria-labelledby="studio-brief-title">
+          <h2 id="studio-brief-title" className="sr-only">Release brief</h2>
+          {reference && (
+            <section className={styles.reference} aria-label="Optional reference">
+              <div id="studio-reference-image" hidden={!previewOpen}>{previewOpen && <ReferenceStill blob={reference.prepared.resized} />}</div>
+              <p dir="auto" className={styles.filename}>{reference.name}</p>
+              <button type="button" className={styles.quiet} aria-expanded={previewOpen} aria-controls="studio-reference-image"
+                aria-label={previewOpen ? "Hide reference" : "Show reference"}
+                title={previewOpen ? "Hide reference" : "Show reference"} onClick={() => setPreviewOpen(value => !value)}>
+                {previewOpen ? "Hide" : "Show"}
+              </button>
+              <button type="button" className={styles.iconButton} aria-label="Remove reference" title="Remove reference"
+                disabled={preparing} onClick={() => {
+                  selection.current += 1; setReference(null); setKeepStill(false); setArtworkError("");
+                  attach.current?.focus();
+                }}>
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor"
+                  strokeWidth="1.5" strokeLinecap="round"><path d="m5.5 5.5 9 9m0-9-9 9" /></svg>
+              </button>
+            </section>
+          )}
+          <div className={styles.writing}>
+            <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
+            <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={prompt} autoComplete="off"
+              maxLength={promptLimit} readOnly={!ready} aria-describedby="studio-prompt-guidance"
+              onChange={event => { setPrompt(event.currentTarget.value); setError(""); }}
+              placeholder="Describe your release…" />
+            <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
+          </div>
+          <div className={styles.toolbar}>
+            <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference still"
+              accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={!ready || preparing}
+              onChange={event => { const file = event.currentTarget.files?.item(0); event.currentTarget.value = "";
+                if (file) void chooseReference(file); }} />
+            <button ref={attach} type="button" className={styles.attach} onClick={() => fileInput.current?.click()}
+              disabled={!ready || preparing} aria-label={reference ? "Replace reference" : "Attach reference"}
+              title={reference ? "Replace reference" : "Attach reference"} aria-describedby="studio-reference-help">
+              <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor"
+                strokeWidth="1.5" strokeLinecap="round"><path d="M10 4.5v11m-5.5-5.5h11" /></svg>
+            </button>
+            <div className={styles.generationControls}>
+              <span className={styles.mode} title="Quick makes a release kit from a short public topic. Deep is not available yet.">Quick</span>
+              {quickAccess.state === "ready" && !reviewOpen ? <div className={styles.inlinePicker}>{picker(true)}</div> : (
+                <button type="button" className={styles.modelButton} aria-haspopup="dialog"
+                  disabled={!ready} onClick={event => review(event.currentTarget)}>
+                  Choose model<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
+                    strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
+                </button>
+              )}
+            </div>
+            <button ref={arrow} type="button" className={styles.generate} aria-haspopup="dialog"
+              disabled={!ready || preparing} aria-label="Generate release kit" title="Generate release kit"
+              onClick={event => review(event.currentTarget)}>
+              <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
+            </button>
+          </div>
+          <p id="studio-reference-help" className="sr-only">Optional private PNG or JPEG. Up to 5 MiB and 12 megapixels.</p>
+          {preparing && <p role="status" className={styles.feedback}>Preparing reference on this device…</p>}
+          {artworkError && <p role="alert" className={styles.feedback}>{artworkError}</p>}
+        </section>
+
+        <dialog ref={dialog} className={styles.review} aria-labelledby="studio-send-title"
+          onCancel={event => { if (saving || quickPending) event.preventDefault(); }}
+          onClose={() => {
+            setReviewOpen(false);
+            quickSetConsent(false);
+            quickClearCredential();
+            const opener = reviewOpener.current;
+            requestAnimationFrame(() => {
+              if (opener?.isConnected) opener.focus();
+              else arrow.current?.focus();
+            });
+          }}>
+          <div className={styles.dialogHeader}>
+            <h2 id="studio-send-title" ref={reviewTitle} tabIndex={-1}>Review before generating</h2>
+            <button type="button" className={styles.quiet} disabled={saving || quickPending}
+              onClick={() => dialog.current?.close()}>Back to prompt</button>
+          </div>
+          <p role="status" className={styles.muted}>{quickPending ? "Waiting for " + quickProviderName + "…" : quickModels.message}</p>
+          {(!enabled || quickAccess.state === "sign-in") && (
+            <div className={styles.dialogLinks}>
+              <Link href="/login" target="_blank" rel="noopener noreferrer" prefetch={false}>Sign in (opens in a new tab)</Link>
+              {!mayCheckAccess && <a href="https://github.com/ThunderKhan/aftercut/blob/main/docs/BYOK-OWNER-PREVIEW.MD"
+                target="_blank" rel="noopener noreferrer">Owner setup (opens in a new tab)</a>}
+            </div>
+          )}
+          <form className={styles.reviewForm} method="post" onSubmit={event => void quickSubmit(event)}>
+            {enabled && (
+              <>
+                <label className={styles.field}>
+                  <span>Public topic</span>
+                  <input ref={publicTopic} value={quickTopic} maxLength={byokTopicLength} autoComplete="off"
+                    required disabled={quickPending} aria-describedby="studio-public-topic-help"
+                    onChange={event => { quickSetTopic(event.currentTarget.value); quickSetConsent(false); }} />
+                  <small id="studio-public-topic-help">Only send text you’re comfortable sharing. Shorten to one public line, up to 280 characters. Files and saved private drafts aren’t sent.</small>
+                </label>
+                <div className={styles.dialogLinks}>
+                  {mayCheckAccess && <button className="guest-quiet" type="button" onClick={quickCheckAccess}
+                    disabled={quickAccess.state === "checking" || quickPending}>
+                    {quickAccess.state === "ready" ? "Refresh access" : "Check account access"}
+                  </button>}
+                  <button className="guest-quiet" type="button" aria-haspopup="dialog" disabled={quickPending} onClick={() => {
+                    quickClearCredential();
+                    quickSetConsent(false);
+                    setSettingsOpen(true);
+                    settings.current?.showModal();
+                  }}>Provider settings</button>
+                </div>
+                {reviewOpen && picker()}
+              </>
+            )}
+            {!enabled && <p><Link href="/settings" target="_blank" rel="noopener noreferrer" prefetch={false}>
+              Settings (opens in a new tab)
+            </Link></p>}
+            <details className={styles.options}>
+              <summary>Release options</summary>
+              <div className={styles.optionsGrid}>
+                <label className={styles.field}>
+                  <span>Release format</span>
+                  <select value={format} disabled={saving || quickPending} onChange={event => {
+                    const chosen = guestProjectFormats.find(([id]) => id === event.currentTarget.value);
+                    setFormat(chosen?.[0] ?? ""); quickSetType(chosen?.[0] ?? ""); quickSetConsent(false);
+                  }}>
+                    <option value="">No format</option>
+                    {guestProjectFormats.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Output language</span>
+                  <select value={languageChoice} disabled={saving || quickPending} onChange={event => {
+                    const chosen = event.currentTarget.value === "hi" ? "hi" : event.currentTarget.value === "en" ? "en" : "";
+                    setLanguageChoice(chosen); quickSetLanguage(chosen || requestedOutputLanguage(prompt)); quickSetConsent(false);
+                  }}>
+                    <option value="">From prompt ({requestedOutputLanguage(prompt) === "hi" ? "Hindi" : "English"})</option>
+                    <option value="en">English</option><option value="hi">Hindi</option>
+                  </select>
+                </label>
+              </div>
+            </details>
+            {quickSelected && !quickPending && <>
+              {quickSaved && <label className={styles.check}>
+                <input type="checkbox" checked={quickUsingSaved} onChange={event => {
+                  quickClearCredential();
+                  quickSetSingleUse(!event.currentTarget.checked); quickSetConsent(false); quickSetProblem("");
+                }} />
+                <span>Use my saved {quickProviderName} key (fingerprint <code>{quickSaved.fingerprint}</code>)</span>
+              </label>}
+              {!quickUsingSaved && <label className={styles.field}>
+                <span>{quickProviderName} key for this request</span>
+                <input type="password" ref={quickConnectKeyInput} autoComplete="off" spellCheck={false}
+                  autoCapitalize="none" maxLength={256} required onChange={() => quickSetConsent(false)} />
+              </label>}
+              <p className={styles.muted}>Aftercut can’t verify your billing plan. Failed attempts count too.</p>
+              <label className={styles.check}>
+                <input type="checkbox" checked={quickConsent} onChange={event => quickSetConsent(event.currentTarget.checked)} />
+                <span>Send this public topic, format and language to {quickProviderName} once using {quickSelected.model}. I’ve checked the provider’s free allowance and data terms.</span>
+              </label>
+              <button type="submit" className="studio-primary" disabled={!quickConsent || saving}>Send and generate</button>
+            </>}
+            {quickPending && <button type="button" className="guest-quiet" onClick={quickStopWaiting}>Stop waiting</button>}
+            {quickProblem && <p className="guest-error" role="alert">{quickProblem}</p>}
+          </form>
+          {!quickPending && (
+            <details className={styles.options}>
+              <summary>Write manually</summary>
+              <div className={styles.manual}>
+                <p className={styles.muted}>Save a browser draft without sending the prompt or reference to a provider.</p>
+                <label className={styles.field}>
+                  <span>Draft name (optional)</span>
+                  <input value={manualTitle} maxLength={guestTopicLimit} autoComplete="off" disabled={saving}
+                    onChange={event => setManualTitle(event.currentTarget.value)} placeholder="Untitled release" />
+                </label>
+                {reference && (
+                  <label className={styles.check}>
+                    <input type="checkbox" checked={keepStill} disabled={saving || preparing}
+                      onChange={event => setKeepStill(event.currentTarget.checked)} />
+                    <span>Keep a resized still with this draft. Otherwise, only its colors are saved.</span>
+                  </label>
+                )}
+                <button type="button" className="guest-quiet" onClick={() => void saveLocal()} disabled={saving || preparing}>
+                  {saving ? "Saving draft…" : "Save local draft"}
+                </button>
+                {error && <p className="guest-error" role="alert">{error}</p>}
+              </div>
+            </details>
+          )}
+        </dialog>
+        <dialog ref={settings} className={styles.review} aria-labelledby="studio-provider-settings"
+          onClose={() => setSettingsOpen(false)}>
+          <div className={styles.dialogHeader}>
+            <h2 id="studio-provider-settings">Settings</h2>
+            <button type="button" className={styles.quiet} onClick={() => settings.current?.close()}>Back to review</button>
+          </div>
+          {settingsOpen && <ProviderKeyManager models={quickModels} checkAccess={quickCheckAccess} onKeysChanging={quickResetSelection} inStudio />}
+        </dialog>
       </StudioFrame>
     </div>
   );

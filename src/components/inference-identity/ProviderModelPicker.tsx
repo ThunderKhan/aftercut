@@ -27,6 +27,7 @@ type PickerProps = Readonly<{
   selection: ProviderPickerSelection | null;
   onChange: (selection: ProviderPickerSelection) => void;
   disabled?: boolean;
+  compact?: boolean;
   theme?: IdentityTheme;
 }>;
 
@@ -60,7 +61,7 @@ export function InferenceProviderMark({ hostId, label, theme = "light" }: {
   );
 }
 
-export function ProviderModelPicker({ providers, selection, onChange, disabled, theme = "light" }: PickerProps) {
+export function ProviderModelPicker({ providers, selection, onChange, disabled, compact = false, theme = "light" }: PickerProps) {
   const base = useId();
   const disclosure = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
@@ -87,7 +88,7 @@ export function ProviderModelPicker({ providers, selection, onChange, disabled, 
   const chosenIdentity = selection ? resolveInferenceIdentity(selection.providerId, selection.modelId, theme).model : null;
   const triggerLabel = chosenIdentity && chosenIdentity.name !== "Unknown model" ? chosenIdentity.name : chosen?.label ?? "Choose a model";
   return (
-    <fieldset className={styles.picker} disabled={disabled} aria-describedby={base + "-help"} data-identity-theme={theme}>
+    <fieldset className={styles.picker} disabled={disabled} aria-describedby={base + "-help"} data-identity-theme={theme} data-compact={compact || undefined}>
       <legend className="sr-only">Provider and model</legend>
       <p className="sr-only" id={base + "-help"}>
         Choose a model for this request. A listing doesn’t confirm your access, quota or price.

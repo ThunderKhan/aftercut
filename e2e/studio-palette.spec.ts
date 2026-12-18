@@ -12,7 +12,7 @@ for (const appearance of ["light", "dark"] as const) {
 
       await page.goto("/studio");
       const surface = page.locator(".studio-palette");
-      const button = page.getByRole("button", { name: "Write it myself" });
+      const button = page.getByRole("button", { name: "Generate release kit" });
       await expect(surface).toHaveAttribute("data-studio-appearance", appearance);
       await expect(surface).toHaveCSS("color-scheme", appearance);
       await expect(surface).toHaveCSS("background-color", appearance === "light" ? "rgb(252, 252, 252)" : "rgb(0, 0, 0)");

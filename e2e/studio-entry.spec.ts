@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { saveBrowserDraft } from "./local-release";
 
 async function contrast(
   label: Locator,
@@ -42,7 +43,7 @@ for (const { width, height } of [
 
     await page.goto("/studio");
     const heading = page.getByRole("heading", { level: 1 });
-    const input = page.getByRole("textbox", { name: "Release topic" });
+    const input = page.getByRole("textbox", { name: "Release prompt" });
     const steps = page.getByRole("list", { name: "Release progress", exact: true });
     const skip = page.getByRole("link", { name: "Skip to content" });
     const brand = page.getByRole("link", { name: "Aftercut Studio home" });
@@ -64,8 +65,8 @@ for (const { width, height } of [
     expect(progressBox.y + progressBox.height).toBeLessThan((await heading.boundingBox())!.y);
     if (width >= 896) expect(progressBox.y).toBeLessThan(60);
     await expect(heading).toBeVisible();
-    await expect(input).toHaveCSS("font-size", "16px");
-    await expect(page.getByRole("button", { name: "Write it myself" })).toHaveCSS("transition-duration", "0s");
+    expect(parseFloat(await input.evaluate(node => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
+    await expect(page.getByRole("button", { name: "Generate release kit" })).toHaveCSS("transition-duration", "0s");
 
     const fonts = await page.evaluate(async () => {
       await document.fonts.ready;
@@ -110,7 +111,7 @@ for (const { width, height } of [
     await expect(input).toBeFocused();
     await expect(input).toHaveCSS("outline-style", "solid");
     await expect(input).toHaveCSS("outline-width", "3px");
-    await expect(input).toHaveCSS("outline-offset", "3px");
+    await expect(input).toHaveCSS("outline-offset", "4px");
     const inputBox = await input.boundingBox();
     expect(inputBox).not.toBeNull();
     expect(inputBox!.x).toBeGreaterThan(6);
@@ -128,22 +129,16 @@ for (const { width, height } of [
 
     const shell = page.locator(".studio-entry");
     const brief = page.getByRole("region", { name: "Release brief" });
-    const format = brief.getByRole("combobox", { name: "Release format" });
     for (const [label, surface, pseudo] of [
       [heading, shell],
-      [brief.getByRole("heading", { name: "Release brief" }), brief],
-      [brief.getByText("Release topic", { exact: true }), brief],
-      [format, format],
-      [input, input, "::placeholder"],
+      [input, brief, "::placeholder"],
     ] as Array<[Locator, Locator, string?]>) {
       expect(await contrast(label, surface, pseudo)).toBeGreaterThanOrEqual(4.5);
     }
 
-    await expect(format).toHaveValue("");
-    await format.selectOption("song");
-    await expect(input).toHaveAttribute("placeholder", "Song title or short premise");
-    await format.selectOption("film");
-    await expect(input).toHaveAttribute("placeholder", "Film title or short synopsis");
+    await expect(input).toHaveAttribute("placeholder", "Describe your release…");
+    await expect(brief.getByRole("textbox")).toHaveCount(1);
+    await expect(brief.getByRole("combobox")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Optional reference" })).toHaveCount(0);
 
     if (width === 390 || width === 1440) {
@@ -163,22 +158,8 @@ for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film"
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/studio");
-    const input = page.getByRole("textbox", { name: "Release topic" });
-    const create = page.getByRole("button", { name: "Write it myself" });
+    await saveBrowserDraft(page, { title: topic, prompt: "An offline creative note.", format: format.toLowerCase() });
 
-    await expect(create).toBeEnabled();
-    await create.press("Enter");
-    await expect(input).toHaveAttribute("aria-invalid", "true");
-    await expect(input).toBeFocused();
-    const validation = page.locator("#guest-create-error");
-    await expect(validation).toHaveAttribute("role", "alert");
-    await expect(validation).toHaveText("Enter a release topic.");
-    await input.fill(topic);
-    await expect(input).not.toHaveAttribute("aria-invalid", "true");
-    await page.getByRole("combobox", { name: "Release format" }).selectOption(format.toLowerCase());
-    await create.press("Enter");
-
-    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
     await expect(page.getByText(`${format} release`, { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Release copy", exact: true })).toBeVisible();
@@ -212,12 +193,10 @@ test("a guest brief cannot be sent as an HTML form before the app is ready", asy
   });
   try {
     await page.goto("/studio");
-    const topic = page.getByRole("textbox", { name: "Release topic" });
-    const brief = page.getByRole("textbox", { name: "Private creative brief" });
-    await expect(topic).toHaveAttribute("readonly", "");
-    await expect(brief).toHaveAttribute("readonly", "");
-    await expect(page.getByRole("button", { name: "Write it myself" })).toBeDisabled();
-    await topic.press("Enter");
+    const prompt = page.getByRole("textbox", { name: "Release prompt" });
+    await expect(prompt).toHaveAttribute("readonly", "");
+    await expect(page.getByRole("button", { name: "Generate release kit" })).toBeDisabled();
+    await prompt.press("Enter");
     await expect(page).toHaveURL(/\/studio$/);
     expect(navigation).toEqual(["GET /studio"]);
   } finally {

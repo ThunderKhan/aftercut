@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { saveBrowserDraft } from "./local-release";
 
 for (const width of [390, 1440]) {
   test(`leaving a dirty release draft from the workspace at ${width}px requires a decision`, async ({ page }) => {
@@ -7,8 +8,7 @@ for (const width of [390, 1440]) {
     const topic = "Studio navigation check";
     const savedTitle = "Saved release title";
     const changedTitle = "Unsaved release title";
-    await page.getByRole("textbox", { name: "Release topic" }).fill(topic);
-    await page.getByRole("button", { name: "Write it myself" }).click();
+    await saveBrowserDraft(page, { title: topic, prompt: "Working copy test." });
     await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
     const projectUrl = page.url();
     const title = page.getByRole("textbox", { name: "Title", exact: true });
@@ -61,7 +61,7 @@ for (const width of [390, 1440]) {
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/studio$/);
     await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Release topic", exact: true })).toHaveValue("");
+    await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toHaveValue("");
   });
 }
 
@@ -83,9 +83,7 @@ for (const width of [390, 1440]) {
     await expect(page).toHaveURL(/\/studio\/projects$/);
     await expect(dialog).toHaveCount(0);
     await page.getByRole("link", { name: "New draft", exact: true }).click();
-    const topic = page.getByRole("textbox", { name: "Release topic", exact: true });
-    const brief = page.getByRole("textbox", { name: "Private creative brief", exact: true });
-    await topic.fill("Unsaved title");
+    const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
     await brief.fill("Private working notes");
     const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
     const keep = dialog.getByRole("button", { name: "Keep editing", exact: true });
@@ -100,14 +98,13 @@ for (const width of [390, 1440]) {
     await expect(keep).toBeFocused();
     await keep.press("Enter");
     await expect(projects).toBeFocused();
-    await expect(topic).toHaveValue("Unsaved title");
+    await expect(brief).toHaveValue("Private working notes");
 
     await projects.press("Enter");
     await expect(keep).toBeFocused();
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/studio\/projects$/);
     await page.getByRole("link", { name: "New draft", exact: true }).click();
-    await expect(topic).toHaveValue("");
     await expect(brief).toHaveValue("");
   });
 }
@@ -132,5 +129,5 @@ test("a selected still counts as unsaved even when the title is empty", async ({
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect(page.getByText("local-still.png", { exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Release topic", exact: true })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toHaveValue("");
 });
