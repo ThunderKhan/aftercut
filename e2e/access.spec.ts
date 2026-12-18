@@ -7,7 +7,21 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
     await page.emulateMedia({ reducedMotion: "reduce" });
 
     async function expectGuestAccess(scene: string, action: string, destination: string) {
-      await expect(page.locator("form")).toHaveCount(0);
+      const signUp = scene === "coast";
+      const label = signUp ? "Sign up" : "Sign in";
+      await expect(page.getByRole("button", { name: label + " with Google" })).toBeVisible();
+      await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+      await expect(page.getByLabel("Email", { exact: true })).toHaveAttribute("type", "email");
+      await expect(page.getByLabel("First name")).toHaveCount(signUp ? 1 : 0);
+      await expect(page.getByLabel("Last name")).toHaveCount(signUp ? 1 : 0);
+      const password = page.getByLabel("Password", { exact: true });
+      await expect(password).toHaveAttribute("autocomplete", signUp ? "new-password" : "current-password");
+      await expect(password).toHaveAttribute("type", "password");
+      await page.getByRole("button", { name: "Show password" }).press("Enter");
+      await expect(password).toHaveAttribute("type", "text");
+      await page.getByRole("button", { name: "Hide password" }).press("Enter");
+      await expect(password).toHaveAttribute("type", "password");
+      await expect(page.locator("form input[name]")).toHaveCount(0);
       await expect(page.getByRole("link", { name: action })).toHaveAttribute("href", destination);
       await expect(page.getByRole("link", { name: "Aftercut home" })).toHaveAttribute("href", "/");
       await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/docs#privacy");

@@ -36,3 +36,14 @@ export function getPreviewAuth(): PreviewAuth | null {
   if (email === "on" && !emailRecipient) return null;
   return { origin: previewOrigin, supabaseUrl, key, google: google === "on", emailRecipient };
 }
+
+// Registration can create an identity before a callback. Require a separate,
+// explicitly approved email-only project with email confirmation enabled.
+export function getPasswordAuth() {
+  const auth = getPreviewAuth();
+  if (!auth?.emailRecipient || auth.google ||
+      process.env.AFTERCUT_PASSWORD_AUTH_PREVIEW !== "approved-email-only-v1" ||
+      process.env.AFTERCUT_PASSWORD_AUTH_PROJECT !== auth.supabaseUrl ||
+      process.env.AFTERCUT_GOOGLE_SIGNUP_PROJECT === auth.supabaseUrl) return null;
+  return { ...auth, emailRecipient: auth.emailRecipient };
+}

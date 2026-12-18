@@ -5,10 +5,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { type PreviewAuth } from "./config";
 
 export const loginNotices = {
-  unavailable: "Account sign-in is unavailable. Your browser drafts are still here.",
-  "email-requested": "If this is the configured preview address, check your inbox for a sign-in link.",
+  "email-requested": "If the address matches your account, check your inbox for a sign-in link.",
+  "confirm-email": "If you receive a confirmation email, open the link in this browser within 20 minutes. Already confirmed? Sign in below.",
   "email-failed": "The link could not be requested. You can still continue as a guest.",
-  "sign-in-failed": "Sign-in did not complete. You can try again or continue as a guest.",
+  "sign-in-failed": "We couldn’t sign you in. Try again or continue as a guest.",
   "signed-out": "Signed out of this browser. Your local drafts are unchanged.",
   "sign-out-unconfirmed": "Signed out of this browser. Server revocation could not be confirmed.",
 } as const;
@@ -55,10 +55,15 @@ export function readCallbackValue(request: NextRequest, field: "code" | "token_h
 }
 
 export async function readEmailParameter(request: NextRequest): Promise<string | undefined> {
+  const values = (await readAuthForm(request))?.getAll("email");
+  return values?.length === 1 ? values[0] : undefined;
+}
+
+export async function readAuthForm(request: NextRequest, limit = 1024) {
   const contentType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
   if (contentType !== "application/x-www-form-urlencoded" || !request.body) return undefined;
 
-  const bytes = new Uint8Array(1024);
+  const bytes = new Uint8Array(limit);
   const reader = request.body.getReader();
   let length = 0;
   try {
@@ -72,9 +77,8 @@ export async function readEmailParameter(request: NextRequest): Promise<string |
       bytes.set(value, length);
       length += value.byteLength;
     }
-    const values = new URLSearchParams(new TextDecoder("utf-8", { fatal: true })
-      .decode(bytes.subarray(0, length))).getAll("email");
-    return values.length === 1 ? values[0] : undefined;
+    return new URLSearchParams(new TextDecoder("utf-8", { fatal: true })
+      .decode(bytes.subarray(0, length)));
   } catch {
     return undefined;
   } finally {
