@@ -14,13 +14,24 @@ for (const { motion, theme } of [
     const rail = page.locator("#studio-primary-rail");
     const nav = rail.getByRole("navigation", { name: "Workspace", exact: true });
     const projects = nav.getByRole("link", { name: "Projects", exact: true });
+    const settings = nav.getByRole("link", { name: /^Settings/ });
+    const projectIcon = projects.locator("svg");
+    const settingsIcon = settings.locator("svg");
+    const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
     const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
     await brief.fill("Unsaved private working notes");
     await expect(toggle).toHaveAttribute("aria-controls", "studio-primary-rail");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(brand).toBeVisible();
     await expect(nav.getByText("Workspace", { exact: true })).toHaveCount(0);
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
-    const openToggle = await toggle.boundingBox();
+    const openToggle = (await toggle.boundingBox())!;
+    const openBrand = (await brand.boundingBox())!;
+    const openProjects = (await projectIcon.boundingBox())!;
+    const openSettings = (await settingsIcon.boundingBox())!;
+    expect(openToggle.x + openToggle.width).toBeLessThan(openBrand.x);
+    expect(Math.abs((openToggle.y + openToggle.height / 2) - (openBrand.y + openBrand.height / 2))).toBeLessThan(1);
+    expect(Math.abs(openProjects.x - openSettings.x)).toBeLessThan(1);
     const openRail = await rail.boundingBox();
     const startX = (await heading.boundingBox())!.x;
 
@@ -38,7 +49,16 @@ for (const { motion, theme } of [
           moving.pause();
           const duration = Number(moving.effect!.getTiming().duration);
           moving.currentTime = duration / 2;
-          el.setAttribute("data-test-travel", JSON.stringify({ duration, width: el.getBoundingClientRect().width }));
+          const label = el.querySelector('a[href="/studio/projects"] > span')!;
+          const fade = label.getAnimations().find(animation => animation instanceof CSSTransition &&
+            animation.transitionProperty === "opacity");
+          if (fade) { fade.pause(); fade.currentTime = Number(fade.effect!.getTiming().duration) / 2; }
+          const icon = el.querySelector('a[href="/studio/projects"] svg')!.getBoundingClientRect();
+          el.setAttribute("data-test-travel", JSON.stringify({
+            duration, width: el.getBoundingClientRect().width, opacity: Number(getComputedStyle(label).opacity),
+            projectX: icon.x, projectY: icon.y,
+          }));
+          fade?.play();
           moving.play();
         }
         shell.addEventListener("transitionrun", sample);
@@ -50,20 +70,33 @@ for (const { motion, theme } of [
     await expect(expand).toBeFocused();
     await expect(expand).toHaveAttribute("aria-expanded", "false");
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeHidden();
+    await expect(brand).toHaveCount(0);
     await expect(projects).toHaveAttribute("href", "/studio/projects");
     if (motion === "no-preference") {
       await expect(rail).toHaveAttribute("data-test-travel", /./);
-      const travel = JSON.parse((await rail.getAttribute("data-test-travel"))!) as { duration: number; width: number };
+      const travel = JSON.parse((await rail.getAttribute("data-test-travel"))!) as {
+        duration: number; width: number; opacity: number; projectX: number; projectY: number;
+      };
       expect(travel.duration).toBeGreaterThan(0);
       expect(travel.width).toBeLessThan(openRail!.width);
       expect(travel.width).toBeGreaterThan(72);
+      expect(travel.opacity).toBeGreaterThan(0);
+      expect(travel.opacity).toBeLessThan(1);
+      expect(Math.abs(travel.projectX - openProjects.x)).toBeLessThan(1);
+      expect(Math.abs(travel.projectY - openProjects.y)).toBeLessThan(1);
     } else {
       expect(await rail.evaluate(el => el.closest<HTMLElement>(".studio-entry")!.getAnimations().length)).toBe(0);
+      await expect(projects.locator("span").first()).toHaveCSS("opacity", "0");
     }
     await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBeLessThanOrEqual(72);
     const closedToggle = await expand.boundingBox();
-    expect(Math.abs(closedToggle!.x - openToggle!.x)).toBeLessThan(1);
-    expect(Math.abs(closedToggle!.y - openToggle!.y)).toBeLessThan(1);
+    expect(Math.abs(closedToggle!.x - openToggle.x)).toBeLessThan(1);
+    expect(Math.abs(closedToggle!.y - openToggle.y)).toBeLessThan(1);
+    for (const [icon, open] of [[projectIcon, openProjects], [settingsIcon, openSettings]] as const) {
+      const closed = (await icon.boundingBox())!;
+      expect(Math.abs(closed.x - open.x)).toBeLessThan(1);
+      expect(Math.abs(closed.y - open.y)).toBeLessThan(1);
+    }
     expect((await heading.boundingBox())!.x).toBeLessThan(startX);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
     await expect(brief).toHaveValue("Unsaved private working notes");
@@ -76,6 +109,7 @@ for (const { motion, theme } of [
     await expand.press("Space");
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(brand).toBeVisible();
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
     await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBe(Math.round(openRail!.width));
   });
@@ -104,6 +138,7 @@ test("the collapsed desktop rail stays usable at the desktop breakpoint with a s
   const nav = page.locator("#studio-primary-rail").getByRole("navigation", { name: "Workspace", exact: true });
   const projects = nav.getByRole("link", { name: "Projects", exact: true });
   await expect(projects).toHaveCSS("min-block-size", "44px");
+  expect((await projects.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   expect(await nav.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(896);
 });

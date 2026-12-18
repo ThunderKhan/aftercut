@@ -57,6 +57,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
           href={target.href}
           className={key === "login" ? styles.signIn : styles.navigationLink}
           aria-current={current}
+          aria-label={newRail ? target.label + (separate ? " (opens in a new tab)" : "") : undefined}
           title={newRail ? target.label : undefined}
           prefetch={false}
           {...(key === "projects" && onProjectExit ? { onNavigate: event => onProjectExit(event, target.href) } : {})}
@@ -66,7 +67,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45"
             strokeLinecap="round" strokeLinejoin="round"><path d={target.icon} /></svg>
           <span className={newRail ? styles.railLabel : undefined}>
-            {target.label}{separate && <span className="sr-only"> (opens in a new tab)</span>}
+            {target.label}{separate && !newRail && <span className="sr-only"> (opens in a new tab)</span>}
           </span>
         </Link>
       </li>
@@ -95,7 +96,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
           <ul role="list">{(["account", "generate", "settings", "help"] as const).map(entry)}</ul>
           <div className={styles.guestFoot}>
             <span aria-hidden="true" className={styles.guestMark}>G</span>
-            <div><p>Guest Studio</p><p className={styles.guestFootNote}>Browser drafts</p></div>
+            <div className={styles.guestLabel}><p>Guest Studio</p><p className={styles.guestFootNote}>Browser drafts</p></div>
           </div>
           <ul role="list">{entry("login")}</ul>
         </div>
@@ -186,8 +187,10 @@ export function StudioFrame({
       <aside className={styles.rail}>
         {isComposer ? (
           <div className={styles.newRailContent}>
-            <div className={styles.composerRailBrand}>{brand}</div>
-            <StudioRailToggle controls="studio-primary-rail" />
+            <div className={styles.composerRailHeader}>
+              <StudioRailToggle controls="studio-primary-rail" />
+              {brand}
+            </div>
             <div id="studio-primary-rail">
               <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit}
                 newRail recentDrafts={recentDrafts} />

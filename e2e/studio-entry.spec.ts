@@ -79,8 +79,8 @@ for (const { width, height } of [
     await page.keyboard.press("Tab");
     await expect(skip).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(brand).toBeFocused();
     if (width < 896) {
+      await expect(brand).toBeFocused();
       const disclosure = page.locator("details > summary").filter({ hasText: /^Workspace$/ });
       await page.keyboard.press("Tab");
       await expect(disclosure).toBeFocused();
@@ -95,8 +95,9 @@ for (const { width, height } of [
       await page.keyboard.press("Enter");
       await expect(navigation).not.toBeVisible();
     } else {
-      await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(brand).toBeFocused();
       await expect(navigation).toBeVisible();
       const projects = navigation.getByRole("link", { name: "Projects", exact: true });
       await expect(projects).toHaveAttribute("href", "/studio/projects");

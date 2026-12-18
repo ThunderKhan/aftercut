@@ -115,6 +115,9 @@
   .shell[data-studio-surface="new"] {
     grid-template: "rail canvas" 1fr / var(--rail-size) minmax(0,1fr);
     --rail-size: clamp(11.75rem, 13vw, 14rem);
+    --new-rail-header: 3.875rem;
+    --new-rail-inset: .625rem;
+    --new-rail-icon-track: 2.625rem;
     --new-rail-paper: color-mix(in srgb, var(--studio-paper) 37%, var(--canvas));
   }
 
@@ -125,20 +128,26 @@
 
   .shell[data-studio-surface="new"] main.canvas { padding-block-start: clamp(1.25rem, 2vw, 1.875rem); }
 
-  .composerRailBrand {
-    display: flex;
-    align-items: flex-start;
+  .composerRailHeader {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0,1fr);
+    align-items: center;
+    gap: .375rem;
     min-inline-size: 0;
-    min-block-size: 4.5rem;
-    padding-block-start: .5rem;
+    block-size: var(--new-rail-header);
+    padding-inline: var(--new-rail-inset) .375rem;
   }
 
-  .composerRailBrand .brand {
+  .composerRailHeader .brand {
     min-inline-size: 0;
-    padding-inline: 1.125rem .5rem;
+    max-inline-size: 100%;
+    padding-inline: 0;
+    overflow: hidden;
+    gap: .375rem;
+    font-size: 1.28rem;
   }
 
-  .shell[data-studio-surface="new"] .brand img { flex: none; }
+  .composerRailHeader .brand img { flex: none; width: 1.55rem; }
 
   .newBrandLabel {
     display: flex;
@@ -162,6 +171,7 @@
   .newNavigationTop,
   .newNavigationBottom {
     display: grid;
+    grid-template-columns: minmax(0,1fr);
     min-inline-size: 0;
     gap: .875rem;
   }
@@ -173,6 +183,8 @@
   .newNavigation .navigationLabel {
     margin-block-end: .25rem;
     padding-inline: .5rem;
+    overflow: hidden;
+    white-space: nowrap;
     color: var(--muted);
     font-size: .6875rem;
     font-weight: 650;
@@ -181,21 +193,27 @@
   }
 
   .newNavigation :is(.navigationLink, .signIn) {
+    display: grid;
+    grid-template-columns: var(--new-rail-icon-track) minmax(0,1fr);
     min-block-size: 2.75rem;
-    gap: .5rem;
-    padding: .375rem .5rem;
+    gap: .25rem;
+    padding: .375rem 0;
   }
 
   .newNavigation :is(.navigationLink, .signIn) svg {
-    flex: none;
+    justify-self: center;
   }
 
   .newNavigation .navigationLink[aria-current="page"] {
     border-color: var(--studio-link);
   }
 
+  .recentSection { min-inline-size: 0; }
+
   .recentCopy {
+    position: relative;
     display: grid;
+    overflow: hidden;
     min-inline-size: 0;
     gap: .125rem;
     overflow-wrap: anywhere;
@@ -208,23 +226,31 @@
     line-height: 1.35;
   }
 
-  .recentEmpty {
-    padding-inline: .625rem;
+  .recentEmpty, .recentCopy > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+
+  .recentEmpty { padding-inline: .625rem; }
 
   .guestFoot {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: var(--new-rail-icon-track) minmax(0, 1fr);
     align-items: center;
-    gap: .5rem;
-    padding: .5rem .5rem 0;
+    gap: .3125rem;
+    min-block-size: 3.25rem;
+    padding: .375rem 0;
     border-block-start: 1px solid var(--studio-rule);
     font-size: .875rem;
     font-weight: 600;
   }
 
+  .guestLabel { min-inline-size: 0; overflow: hidden; white-space: nowrap; }
+
   .guestMark {
     display: grid;
+    justify-self: center;
     inline-size: 1.75rem;
     block-size: 1.75rem;
     place-items: center;
@@ -256,7 +282,6 @@
     place-items: center;
     inline-size: 2.75rem;
     block-size: 2.75rem;
-    margin-inline-start: .8125rem;
     border-radius: .6rem;
     color: var(--muted);
   }
@@ -268,10 +293,11 @@
 
   .shell[data-studio-surface="new"] .newNavigation {
     position: static;
-    min-block-size: calc(100svh - 7.625rem);
-    max-block-size: calc(100svh - 7.625rem);
+    min-block-size: calc(100svh - var(--new-rail-header));
+    max-block-size: calc(100svh - var(--new-rail-header));
     gap: 1rem;
-    padding: .375rem .8125rem .75rem;
+    padding: .375rem .375rem .75rem var(--new-rail-inset);
+    scrollbar-width: thin;
   }
 
   .railLabel {
@@ -281,34 +307,26 @@
     white-space: nowrap;
   }
 
-  .shell[data-studio-surface="new"]:has(.railToggle[aria-expanded="false"]) :is(.newBrandLabel, .recentSection, .guestFoot) {
-    display: none;
+  .newRailContent:has(.railToggle[aria-expanded="false"]) :is(.recentSection, .composerRailHeader .brand) {
+    visibility: hidden;
   }
 
-  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigation {
-    padding-inline: .375rem;
-    scrollbar-width: thin;
-  }
-
-  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigation :is(.navigationLink, .signIn) {
-    justify-content: center;
-    margin-inline: auto;
-    inline-size: 2.75rem;
-    padding-inline: 0;
-  }
-
-  .newRailContent:has(.railToggle[aria-expanded="false"]) .railLabel {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .newRailContent:has(.railToggle[aria-expanded="false"]) :is(.railLabel, .guestLabel, .composerRailHeader .brand) {
+    opacity: 0;
   }
 }
 
 @media (min-width: 56rem) and (prefers-reduced-motion: no-preference) {
-  /* These tracks reserve real space for the rail so the canvas stays centered. */
+  /* The rail reflows the canvas, but the left icon track never changes. */
   .shell[data-studio-surface="new"] {
-    transition: grid-template-columns 220ms cubic-bezier(.32,.72,0,1);
+    transition: grid-template-columns 220ms cubic-bezier(.77,0,.175,1);
+  }
+
+  .newRailContent :is(.railLabel, .guestLabel, .composerRailHeader .brand) {
+    transition: opacity 150ms ease-out 45ms;
+  }
+
+  .newRailContent:has(.railToggle[aria-expanded="false"]) :is(.railLabel, .guestLabel, .composerRailHeader .brand) {
+    transition-delay: 0s;
   }
 }
