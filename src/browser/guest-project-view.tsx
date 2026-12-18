@@ -14,6 +14,7 @@ import { GuestReleaseWorkspace } from "@/browser/quick-kit";
 import { releaseLanguage } from "@/browser/guest-release-language";
 import type { GuestProject } from "@/services/guest-project";
 
+import { ReleaseSteps, type GuestStage } from "./release-steps";
 import styles from "./guest-project-workflow.module.css";
 
 type Outcome =
@@ -21,7 +22,9 @@ type Outcome =
   | { kind: "error"; message: string }
   | { kind: "loaded"; project: GuestProject | null };
 
-export function GuestProjectView({ id }: { id: string }) {
+export function GuestProjectView({ id, initialStage }: { id: string; initialStage: GuestStage }) {
+  const [stage, setStage] = useState(initialStage);
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -51,6 +54,16 @@ export function GuestProjectView({ id }: { id: string }) {
     if (projectId && document.activeElement === document.body) heading.current?.focus();
   }, [projectId]);
 
+  useEffect(() => {
+    if (stage === "brief" && privateInputs.current) privateInputs.current.open = true;
+  }, [stage, projectId]);
+
+  function navigate(value: GuestStage) {
+    if (busy) return;
+    setStage(value);
+    requestAnimationFrame(() => document.getElementById(value === "brief" ? "studio-private-inputs" : "studio-release-copy")?.focus());
+  }
+
   if (!project) {
     return (
       <StudioFrame title="Release project" lead="Drafts are stored in this browser." actionHref="/studio" actionLabel="All projects" compact>
@@ -76,7 +89,7 @@ export function GuestProjectView({ id }: { id: string }) {
 
   function applyInputChange(updated: GuestProject) {
     if (updated.revision !== project?.revision) {
-      setInputNotice("Private inputs saved. Earlier copy is kept; review it again before approval.");
+      setInputNotice("Private inputs saved to this browser.");
     }
     setOutcome({ kind: "loaded", project: updated });
   }
@@ -118,99 +131,106 @@ export function GuestProjectView({ id }: { id: string }) {
           }}>Discard and leave</button>
         </div>
       </dialog>
-      <nav className={styles.projectNav} aria-label="This release">
-        <a href="#release-kit">Release copy</a>
-        <a href="#studio-private-inputs" onClick={event => {
-          if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && privateInputs.current) {
-            privateInputs.current.open = true;
-          }
-        }}>Private brief</a>
-        <a href="#studio-project-details">Project details</a>
-      </nav>
-      <div className={styles.projectGrid}>
-        <div className={styles.main}>
-          <p role="status" className={inputNotice ? "guest-message" : "sr-only"}>{inputNotice}</p>
-          <GuestReleaseWorkspace project={project} onDirtyChange={setManualDirty} onLegacyDirtyChange={setLegacyDirty} />
-          <details ref={privateInputs} className="guest-context studio-brief">
-            <summary id="studio-private-inputs" className="guest-workflow-target">
-              <strong>Private release inputs</strong>
-            </summary>
-            <p className="guest-context-note">
-              Context, text files and artwork stay in this browser. They do not fill in or leave with your public copy.
-              Changing the brief keeps earlier words but requires fresh review before export.
-            </p>
-            {draftDirty && <p className="guest-context-note">Save your unsaved release copy before changing the brief.</p>}
-            <fieldset className="min-w-0" disabled={draftDirty}>
-              <legend className="sr-only">Edit private release inputs</legend>
-              <GuestContextEditor
-                key={"context:" + project.id}
-                initial={project.releaseContext}
-                save={async (draft) => {
-                  try {
-                    const updated = await saveGuestReleaseContext(project, draft);
-                    applyInputChange(updated);
-                    return updated.releaseContext ? { ok: true, value: updated.releaseContext } : { ok: true };
-                  } catch (error) {
-                    return { ok: false, message: guestStorageMessage(error) };
-                  }
-                }}
-              />
-              <GuestTextSources
-                key={"text:" + project.id}
-                sources={project.textSources ?? []}
-                attach={async (prepared, retention) => {
-                  try {
-                    const result = await attachGuestTextSource(project, prepared, retention);
-                    if (result.state === "limit") return { ok: false, message: "Remove a saved text source before attaching another." };
-                    if (result.state === "duplicate") return { ok: false, message: "That exact file is already attached." };
-                    if (result.state !== "saved") return { ok: false, message: "Could not attach this copy." };
-                    applyInputChange(result.project);
-                    return { ok: true };
-                  } catch (error) {
-                    return { ok: false, message: guestStorageMessage(error) };
-                  }
-                }}
-                remove={async (sourceId) => {
-                  try {
-                    const updated = await removeGuestTextSource(project, sourceId);
-                    applyInputChange(updated);
-                    return { ok: true };
-                  } catch (error) {
-                    return { ok: false, message: guestStorageMessage(error) };
-                  }
-                }}
-              />
-              <GuestArtworkPanel
-                key={"artwork:" + project.id}
-                project={project}
-                onProjectChange={applyInputChange}
-              />
-              <GuestEvidenceLens key={"evidence:" + project.id} project={project} />
-            </fieldset>
-          </details>
-        </div>
-        <aside className={styles.rail} aria-labelledby="studio-project-details">
-          <h2 id="studio-project-details" tabIndex={-1}>Project details</h2>
-          <dl>
-            <div><dt>Draft storage</dt><dd>This browser</dd></div>
-            <div><dt>Draft language</dt><dd>{project.language === "en" ? "English" : project.language === "hi" ? "Hindi" : project.language}</dd></div>
-            <div><dt>Private text files</dt><dd>{project.textSources?.length ?? 0}</dd></div>
-            <div><dt>Artwork</dt><dd>{project.artwork ? "Saved details" : "None"}</dd></div>
-          </dl>
-          <h2>Account Studio</h2>
-          <p>Use your provider after setup. You can also review and copy only the topic, format and language to your account. Nothing moves automatically.</p>
-          <div className={styles.railLinks}>
-            <Link className="guest-text-link" href="/studio/generate" prefetch={false}
-              target="_blank" rel="noopener noreferrer">
-              Open account generation<span className="sr-only"> (opens in a new tab)</span>
-            </Link>
-            <Link className="guest-text-link" href={"/studio/project/" + project.id + "/copy"} prefetch={false}
-              target="_blank" rel="noopener noreferrer">
-              Copy draft details to account<span className="sr-only"> (opens in a new tab)</span>
-            </Link>
-          </div>
-        </aside>
+      <ReleaseSteps steps={["brief", "copy", "preview", "review"]} current={stage} onChange={navigate} disabled={busy} />
+      <p role="status" className={inputNotice && stage === "brief" ? "guest-message" : "sr-only"}>{stage === "brief" && inputNotice}</p>
+      <div hidden={stage === "brief"}>
+        <GuestReleaseWorkspace project={project} stage={stage} setStage={setStage} onBusyChange={setBusy}
+          onDirtyChange={setManualDirty} onLegacyDirtyChange={setLegacyDirty} />
       </div>
+      <section hidden={stage !== "brief"} aria-label="Brief and artwork">
+        <div className={styles.projectGrid}>
+          <div className={styles.main}>
+            <details ref={privateInputs} className="guest-context studio-brief">
+              <summary id="studio-private-inputs" className="guest-workflow-target">
+                <strong>Private release inputs</strong>
+              </summary>
+              <p className="guest-context-note">
+                Notes and artwork stay in this browser. Saving changes keeps your copy and requires a new review before export.
+              </p>
+              {draftDirty && <p className="guest-context-note">Save your unsaved release copy before changing the brief.</p>}
+              <fieldset className={styles.inputs} disabled={draftDirty || busy}>
+                <legend className="sr-only">Edit private release inputs</legend>
+                <GuestContextEditor
+                  key={"context:" + project.id}
+                  initial={project.releaseContext}
+                  save={async (draft) => {
+                    setBusy(true);
+                    try {
+                      const updated = await saveGuestReleaseContext(project, draft);
+                      applyInputChange(updated);
+                      return updated.releaseContext ? { ok: true, value: updated.releaseContext } : { ok: true };
+                    } catch (error) {
+                      return { ok: false, message: guestStorageMessage(error) };
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+                <GuestTextSources
+                  key={"text:" + project.id}
+                  sources={project.textSources ?? []}
+                  attach={async (prepared, retention) => {
+                    setBusy(true);
+                    try {
+                      const result = await attachGuestTextSource(project, prepared, retention);
+                      if (result.state === "limit") return { ok: false, message: "Remove a saved text source before attaching another." };
+                      if (result.state === "duplicate") return { ok: false, message: "That exact file is already attached." };
+                      if (result.state !== "saved") return { ok: false, message: "Could not attach this copy." };
+                      applyInputChange(result.project);
+                      return { ok: true };
+                    } catch (error) {
+                      return { ok: false, message: guestStorageMessage(error) };
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  remove={async (sourceId) => {
+                    setBusy(true);
+                    try {
+                      const updated = await removeGuestTextSource(project, sourceId);
+                      applyInputChange(updated);
+                      return { ok: true };
+                    } catch (error) {
+                      return { ok: false, message: guestStorageMessage(error) };
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+                <GuestArtworkPanel
+                  key={"artwork:" + project.id}
+                  project={project}
+                  onProjectChange={applyInputChange}
+                  onBusyChange={setBusy}
+                />
+                <GuestEvidenceLens key={"evidence:" + project.id} project={project} />
+              </fieldset>
+            </details>
+          </div>
+          <aside className={styles.rail} aria-labelledby="studio-project-details">
+            <button type="button" className="studio-primary" disabled={busy} onClick={() => navigate("copy")}>Edit release copy →</button>
+            <h2 id="studio-project-details" tabIndex={-1}>Project details</h2>
+            <dl>
+              <div><dt>Draft storage</dt><dd>This browser</dd></div>
+              <div><dt>Draft language</dt><dd>{project.language === "en" ? "English" : project.language === "hi" ? "Hindi" : project.language}</dd></div>
+              <div><dt>Private text files</dt><dd>{project.textSources?.length ?? 0}</dd></div>
+              <div><dt>Artwork</dt><dd>{project.artwork ? "Saved details" : "None"}</dd></div>
+            </dl>
+            <h2>Account Studio</h2>
+            <p>Use your provider after setup. You can also review and copy only the topic, format and language to your account. Nothing moves automatically.</p>
+            <div className={styles.railLinks}>
+              <Link className="guest-text-link" href="/studio/generate" prefetch={false}
+                target="_blank" rel="noopener noreferrer">
+                Open account generation<span className="sr-only"> (opens in a new tab)</span>
+              </Link>
+              <Link className="guest-text-link" href={"/studio/project/" + project.id + "/copy"} prefetch={false}
+                target="_blank" rel="noopener noreferrer">
+                Copy draft details to account<span className="sr-only"> (opens in a new tab)</span>
+              </Link>
+            </div>
+          </aside>
+        </div>
+      </section>
     </StudioFrame>
   );
 }

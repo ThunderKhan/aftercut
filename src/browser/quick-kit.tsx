@@ -7,6 +7,7 @@ import { GuestManualRelease } from "@/browser/guest-manual-release";
 import { getGuestReleaseWorkspace, guestStorageMessage } from "@/browser/guest-project-store";
 import type { GuestProject } from "@/services/guest-project";
 
+import type { GuestStage } from "./release-steps";
 import styles from "./guest-project-workflow.module.css";
 
 type Workspace = Awaited<ReturnType<typeof getGuestReleaseWorkspace>>;
@@ -15,20 +16,20 @@ type State =
   | { status: "unavailable"; message: string; preserved: Workspace | null }
   | { status: "ready"; value: Workspace; revision: string };
 
-export function GuestReleaseWorkspace({ project, onDirtyChange, onLegacyDirtyChange }: {
+type Props = {
   project: GuestProject;
+  stage: GuestStage;
+  setStage: (value: GuestStage) => void;
+  onBusyChange: (busy: boolean) => void;
   onDirtyChange: (dirty: boolean) => void;
   onLegacyDirtyChange: (dirty: boolean) => void;
-}) {
-  return <ReleaseWorkspace key={project.id} project={project} onDirtyChange={onDirtyChange}
-    onLegacyDirtyChange={onLegacyDirtyChange} />;
+};
+
+export function GuestReleaseWorkspace(props: Props) {
+  return <ReleaseWorkspace key={props.project.id} {...props} />;
 }
 
-function ReleaseWorkspace({ project, onDirtyChange, onLegacyDirtyChange }: {
-  project: GuestProject;
-  onDirtyChange: (dirty: boolean) => void;
-  onLegacyDirtyChange: (dirty: boolean) => void;
-}) {
+function ReleaseWorkspace({ project, stage, setStage, onBusyChange, onDirtyChange, onLegacyDirtyChange }: Props) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -53,8 +54,9 @@ function ReleaseWorkspace({ project, onDirtyChange, onLegacyDirtyChange }: {
 
   return (
     <section id="release-kit" className={styles.workbench} aria-labelledby="studio-release-copy" tabIndex={-1}>
-      <h2 id="studio-release-copy" tabIndex={-1} ref={heading}>Release copy</h2>
-      <p className={styles.note}>Write it here by hand. This workspace doesn’t generate or send anything to a provider.</p>
+      <h2 id="studio-release-copy" tabIndex={-1} ref={heading}>
+        {stage === "review" ? "Review & export" : stage === "preview" ? "Preview" : "Release copy"}
+      </h2>
       {state.status === "loading" && <p role="status" className={styles.note}>Opening saved copy…</p>}
       {state.status === "unavailable" && (
         <div className={styles.decision}>
@@ -65,9 +67,10 @@ function ReleaseWorkspace({ project, onDirtyChange, onLegacyDirtyChange }: {
           }}>Try opening saved copy again</button>
         </div>
       )}
-      {workspace && <GuestManualRelease project={project} initial={workspace.manual} onDirtyChange={onDirtyChange} />}
+      {workspace && <GuestManualRelease project={project} initial={workspace.manual} onDirtyChange={onDirtyChange}
+        stage={stage} setStage={setStage} onBusyChange={onBusyChange} />}
       {legacy && (legacy.kit || legacy.previous) && (
-        <details className={styles.legacy}>
+        <details hidden={stage !== "copy"} className={styles.legacy}>
           <summary>Previously saved template</summary>
           {legacy.kit ? <>
             <p className={styles.note}>This sample was created by the old local template flow. It has no provider output and stays separate from your authored copy.</p>

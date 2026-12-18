@@ -15,7 +15,7 @@ export default function StudioEntry() {
       compact
       surface="new"
       title="New browser draft"
-      lead="Start with a working title. You can shape the release copy after saving the draft."
+      lead="Start with a working title or a few words about your release."
       actionHref="/studio"
       actionLabel="Back to projects"
     >

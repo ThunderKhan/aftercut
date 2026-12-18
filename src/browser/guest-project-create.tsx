@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
@@ -16,6 +18,7 @@ const topicHints = {
   trailer: "Trailer title or release angle",
 } as const;
 
+const stills = { song: "velocity", film: "peak", "music-video": "pulse", trailer: "wave" } as const;
 const formatOptions = [...guestProjectFormats, ["", "Still deciding"] as const];
 
 export function GuestProjectCreate() {
@@ -52,6 +55,7 @@ export function GuestProjectCreate() {
 
   return (
     <div className={styles.createLayout}>
+      <p className="sr-only" role="status">{pending ? "Creating a browser draft…" : ""}</p>
       <section className={styles.createCard} aria-labelledby="studio-brief-title">
         <h2 id="studio-brief-title">Release brief</h2>
         <form onSubmit={submit} aria-busy={pending} noValidate>
@@ -104,18 +108,30 @@ export function GuestProjectCreate() {
           <div className="guest-actions">
             <button className="studio-primary" type="submit" disabled={pending}>{pending ? "Saving draft…" : "Create local draft"}</button>
           </div>
-          <p className="guest-setup-note">This draft stays in this browser. Saving it doesn’t call a provider or publish anything.</p>
+          <p className="guest-setup-note">Write your own copy here. No sign-in or provider needed.</p>
         </form>
       </section>
 
       <aside className={styles.createSummary} aria-labelledby="studio-draft-summary">
+        <Image loading="eager" className={styles.study} src={`/landing-tempo/media/${format ? stills[format] : "form"}.webp`}
+          width={720} height={405} alt="" unoptimized />
         <h2 id="studio-draft-summary">Draft details</h2>
+        {topic.trim() && <p className={styles.workingTitle} dir="auto">{topic}</p>}
         <dl>
           <div><dt>Format</dt><dd>{formatOptions.find(([id]) => id === format)?.[1] ?? "Still deciding"}</dd></div>
           <div><dt>Language</dt><dd>{sampleLanguageName[language]}</dd></div>
           <div><dt>Storage</dt><dd>This browser</dd></div>
         </dl>
-        <p>Saved drafts appear under Projects.</p>
+        <p>Find this release under Projects. Your private notes and artwork can be added after creation.</p>
+        <div className={styles.accountEntry}>
+          <h2>Want five title options?</h2>
+          <p>Use a verified provider in a separate account session. Your browser draft stays here.</p>
+          <Link href="/studio/generate" prefetch={false} target="_blank" rel="noopener noreferrer">
+            Open account generation <svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" fill="none" aria-hidden="true">
+              <path d="M3 13L13 3M4 3h9v9" strokeWidth="1.5" />
+            </svg><span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+        </div>
       </aside>
     </div>
   );

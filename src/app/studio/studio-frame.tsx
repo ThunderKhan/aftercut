@@ -1,5 +1,7 @@
 import type { ComponentProps, ReactNode, Ref } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { ThemeSwitch } from "./theme-switch";
 
 import styles from "./studio-workspace.module.css";
 
@@ -17,11 +19,11 @@ const destinations = {
 } satisfies Record<Destination, { label: string; href: string; icon: string }>;
 
 const labels: Record<Surface, string> = {
-  projects: "Projects",
+  projects: "This browser",
   new: "New draft",
   project: "Release draft",
   account: "Account projects",
-  generate: "Generation",
+  generate: "Account generation",
   settings: "Settings",
 };
 
@@ -71,7 +73,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit }: {
         <ul role="list">{(["projects", "account", "generate"] as const).map(entry)}</ul>
       </div>
       <div className={styles.navigationGroup}>
-        <p aria-hidden="true" className={styles.navigationLabel}>Preferences and access</p>
+        <p aria-hidden="true" className={styles.navigationLabel}>Studio</p>
         <ul role="list">{(["settings", "help", "login"] as const).map(entry)}</ul>
       </div>
     </nav>
@@ -98,18 +100,21 @@ export function StudioFrame({
       <header className={styles.appBar} aria-label="Studio toolbar">
         <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio projects" prefetch={false}
           {...(onProjectExit ? { onNavigate: onProjectExit } : {})}>
-          <span>Aftercut<span aria-hidden="true" className={styles.brandDot}>.</span></span>
+          <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
+          <span>Aftercut</span>
         </Link>
         <div className={styles.toolbar}>
           <div className={styles.breadcrumbs}>
             <ol role="list" aria-label="Current workspace location">
               <li><span>Studio</span></li>
-              <li><span aria-hidden="true" className={styles.divider}>/</span><span aria-current="page">{labels[surface]}</span></li>
+              <li><span aria-hidden="true">›</span><span aria-current="page">{labels[surface]}</span></li>
             </ol>
           </div>
-          <Link className={surface === "projects" ? "studio-primary" : `guest-quiet ${styles.secondaryAction}`}
+          {surface !== "projects" && <Link className={`guest-quiet ${styles.secondaryAction}`}
             href={actionHref} prefetch={false}
-            {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: onProjectExit } : {})}>{actionLabel}</Link>
+            {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: onProjectExit } : {})}>
+            <span aria-hidden="true">←</span> {actionLabel}</Link>}
+          <ThemeSwitch />
         </div>
         <details className={styles.mobileNavigation}>
           <summary>
@@ -127,8 +132,14 @@ export function StudioFrame({
       </aside>
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         <div className={`studio-intro ${styles.intro}`}>
-          <h1 className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
-          <p className={`studio-lead ${styles.lead}`}>{lead}</p>
+          <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+          {surface === "projects" && <Link className="studio-primary" href={actionHref} prefetch={false}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path d="M8 2v12M2 8h12" />
+            </svg>
+            {actionLabel}
+          </Link>}
+          {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
         </div>
         {children}
       </main>
