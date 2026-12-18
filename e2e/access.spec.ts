@@ -18,7 +18,9 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
       if (signUp) await expect(password).toHaveAttribute("autocomplete", "new-password");
       else await expect(password).toHaveAttribute("autocomplete", "current-password");
       await expect(password).toHaveAttribute("type", "password");
-      await page.getByRole("button", { name: "Show password" }).press("Enter");
+      const show = page.getByRole("button", { name: "Show password" });
+      await expect(show).toBeVisible();
+      await show.press("Enter");
       await expect(password).toHaveAttribute("type", "text");
       await page.getByRole("button", { name: "Hide password" }).press("Enter");
       await expect(password).toHaveAttribute("type", "password");

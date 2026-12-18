@@ -186,6 +186,7 @@
 .password input { padding-inline-end: 3.5rem; }
 /* Keep Edge's native eye until the custom reveal control is hydrated. */
 .fields[novalidate] .password input::-ms-reveal { display: none; }
+.fields:not([novalidate]) .reveal { visibility: hidden; }
 
 .field input[aria-invalid="true"] { border-color: var(--studio-error); }
 
