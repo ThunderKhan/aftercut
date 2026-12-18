@@ -177,7 +177,7 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
             {renderError("password")}
           </div>
         )}
-        <div className={styles.visuallyHidden} role="status">{announcement || message}</div>
+        <div className={styles.visuallyHidden} role="status">{message || announcement}</div>
         {message && <p className={styles.hint}>{message}</p>}
         <button type="submit" className={styles.primary}>
           {linkOnly ? "Request sign-in link" : action}

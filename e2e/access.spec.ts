@@ -70,6 +70,11 @@ for (const signUp of [false, true]) {
     await expect(signUp ? first : email).toBeFocused();
     await expect(email).toHaveAccessibleDescription("Enter your email address.");
     await expect(password).toHaveAccessibleDescription("Enter your password.");
+    // A new guidance action must replace a field announcement already in the live region.
+    await (signUp ? first : email).press("Enter");
+    await expect(form.getByRole("status")).toHaveText(signUp ? "Enter your first name." : "Enter your email address.");
+    await page.getByRole("button", { name: signUp ? "Sign up with Google" : "Sign in with Google", exact: true }).click();
+    await expect(form.getByRole("status")).toHaveText("Continue as a guest to open Studio.");
     if (signUp) {
       await expect(first).toHaveAccessibleDescription("Enter your first name.");
       await expect(last).toHaveAccessibleDescription("Enter your last name.");
