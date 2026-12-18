@@ -5,6 +5,7 @@ import { getPreviewAuth } from "@/server/auth/config";
 import { sameOwnerOrigin, verifyPermanentOwner } from "@/server/auth/verified-owner";
 import { readBoundedJson } from "@/server/byok/json-body";
 import { getByokProfile, matchesByokKey, profileFresh } from "@/server/byok/profile";
+import { discoverOpenRouterFreeCandidates } from "@/server/byok/openrouter-free-catalog";
 import { catalogListsQualifiedModel } from "@/server/byok/model-catalog";
 import { readOwnedCredential } from "@/server/credentials/vault";
 import { credentialAccountStamp, credentialExpectedVersion } from "@/services/credentials/contract";
@@ -21,8 +22,8 @@ const body = z.strictObject({
 });
 const nextRefresh = new Map<string, number>();
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
-function reply(state: "listed" | "unavailable", status = 200) {
-  return NextResponse.json({ schemaVersion: 1, state }, { status, headers: privacy });
+function reply(state: "listed" | "unavailable", status = 200, candidates: readonly string[] | null = null) {
+  return NextResponse.json({ schemaVersion: 1, state, candidates }, { status, headers: privacy });
 }
 function reserveRefresh(owner: string, provider: string) {
   const now = Date.now();
@@ -51,9 +52,10 @@ export async function POST(request: NextRequest) {
   const stored = await readOwnedCredential(owner, selection.provider, version, accountStamp);
   if (!stored || !matchesByokKey(grant, stored.key) || !profileFresh(profile) || request.signal.aborted ||
       (await getByokProfile())?.revision !== profileRevision) return owner.apply(reply("unavailable", 409));
-  const listed = await catalogListsQualifiedModel({
+  const [listed, candidates] = await Promise.all([catalogListsQualifiedModel({
     provider: selection.provider, model: selection.model, key: stored.key, ...(grant.openRouter ? { endpoint: grant.openRouter.endpoint } : {}),
-  }, request.signal);
+  }, request.signal), selection.provider === "openrouter"
+    ? discoverOpenRouterFreeCandidates(stored.key, request.signal) : Promise.resolve(null)]);
   const unchanged = !request.signal.aborted && profileFresh(profile) && (await getByokProfile())?.revision === profileRevision;
-  return owner.apply(reply(listed && unchanged ? "listed" : "unavailable"));
+  return owner.apply(reply(listed && unchanged ? "listed" : "unavailable", 200, unchanged ? candidates : null));
 }
