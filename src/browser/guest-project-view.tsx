@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { GuestArtworkPanel } from "@/browser/guest-artwork-panel";
 import { GuestContextEditor } from "@/browser/guest-context-editor";
+import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { GuestEvidenceLens } from "@/browser/guest-evidence-lens";
 import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestReleaseContext } from "@/browser/guest-project-store";
 import { GuestTextSources } from "@/browser/guest-text-sources";
@@ -25,18 +25,18 @@ type Outcome =
 export function GuestProjectView({ id, initialStage }: { id: string; initialStage: GuestStage }) {
   const [stage, setStage] = useState(initialStage);
   const [busy, setBusy] = useState(false);
-  const router = useRouter();
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const privateInputs = useRef<HTMLDetailsElement>(null);
-  const exitDialog = useRef<HTMLDialogElement>(null);
-  const keepEditing = useRef<HTMLButtonElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
   const [inputNotice, setInputNotice] = useState("");
   const [manualDirty, setManualDirty] = useState(false);
   const [legacyDirty, setLegacyDirty] = useState(false);
   const draftDirty = manualDirty || legacyDirty;
+  const draftExit = useGuestDraftExit({
+    dirty: draftDirty, heading,
+    description: "Your unsaved release copy will be lost. Keep editing to save your draft before leaving.",
+  });
   const project = outcome.kind === "loaded" ? outcome.project : null;
   const projectId = project?.id;
 
@@ -94,43 +94,10 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
     setOutcome({ kind: "loaded", project: updated });
   }
 
-  function protectProjectExit(event: { preventDefault: () => void }) {
-    const dialog = exitDialog.current;
-    if (!draftDirty || !dialog) return;
-    event.preventDefault();
-    if (dialog.open) return;
-    const active = document.activeElement;
-    previousFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
-    dialog.returnValue = "";
-    dialog.showModal();
-    keepEditing.current?.focus();
-  }
-
-  function returnFromExit(dialog: HTMLDialogElement) {
-    const active = previousFocus.current;
-    previousFocus.current = null;
-    if (dialog.returnValue !== "discard") {
-      if (active?.isConnected) active.focus();
-      // The mobile navigation can collapse while this dialog is open.
-      if (document.activeElement !== active) heading.current?.focus();
-    }
-  }
-
   return (
     <StudioFrame title={project.topic} lead={releaseLanguage(project.type).desk}
-      actionHref="/studio" actionLabel="All projects" compact headingRef={heading} onProjectExit={protectProjectExit}>
-      <dialog ref={exitDialog} className="guest-dialog" aria-labelledby="guest-exit-title" aria-describedby="guest-exit-help"
-        onClose={event => returnFromExit(event.currentTarget)}>
-        <h2 id="guest-exit-title">Leave without saving?</h2>
-        <p id="guest-exit-help" className="guest-detail-meta">Your unsaved release copy will be lost. Keep editing to save your draft before leaving.</p>
-        <div className="guest-actions">
-          <button ref={keepEditing} type="button" className="studio-primary" onClick={() => exitDialog.current?.close()}>Keep editing</button>
-          <button type="button" className="guest-quiet guest-delete-trigger" onClick={() => {
-            exitDialog.current?.close("discard");
-            router.push("/studio");
-          }}>Discard and leave</button>
-        </div>
-      </dialog>
+      actionHref="/studio" actionLabel="All projects" compact headingRef={heading} onProjectExit={draftExit.guardExit}>
+      {draftExit.prompt}
       <ReleaseSteps steps={["brief", "copy", "preview", "review"]} current={stage} onChange={navigate} disabled={busy} />
       <p role="status" className={inputNotice && stage === "brief" ? "guest-message" : "sr-only"}>{stage === "brief" && inputNotice}</p>
       <div hidden={stage === "brief"}>

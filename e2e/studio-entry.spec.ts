@@ -103,7 +103,12 @@ for (const { width, height } of [
 
     await input.fill("Night Ferry");
     await expect(input).toHaveValue("Night Ferry");
-    await page.reload();
+    const exitPrompt = page.waitForEvent("dialog");
+    const reload = page.reload();
+    const confirmation = await exitPrompt;
+    expect(confirmation.type()).toBe("beforeunload");
+    await confirmation.accept();
+    await reload;
     await expect(input).toHaveValue("");
 
     const shell = page.locator(".studio-entry");

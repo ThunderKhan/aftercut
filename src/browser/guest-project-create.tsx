@@ -4,8 +4,11 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { StudioFrame } from "@/app/studio/studio-frame";
+import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
 import { prepareArtwork } from "@/browser/prepare-artwork";
+import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
 import { artworkErrorMessage } from "@/services/artwork";
 import { sampleLanguage, sampleLanguageName } from "@/services/generation/sample-language";
 import { guestProjectDraft, guestProjectFormats, guestTopicLimit, type GuestProject } from "@/services/guest-project";
@@ -57,6 +60,7 @@ export function GuestProjectCreate() {
   const [keepStill, setKeepStill] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [artworkError, setArtworkError] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
   const topicInput = useRef<HTMLInputElement>(null);
   const briefInput = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -65,6 +69,11 @@ export function GuestProjectCreate() {
   const selection = useRef(0);
   const reading = useRef(false);
   useEffect(() => () => { selection.current += 1; }, []);
+  const draftExit = useGuestDraftExit({
+    dirty: Boolean(topic.trim() || privateBrief.trim() || format || language !== "en" || reference || preparing),
+    heading, guardDocument: true,
+    description: "Your release details and any selected reference will be lost. Keep editing to save this draft first.",
+  });
 
   async function chooseReference(file: File) {
     const version = ++selection.current;
@@ -109,6 +118,7 @@ export function GuestProjectCreate() {
     try {
       const project = await createGuestProject(draft.data, context.data.brief,
         reference ? { prepared: reference.prepared, keepImage: keepStill } : undefined);
+      draftExit.allowExit();
       router.push("/studio/project/" + project.id);
     } catch (cause) {
       setError({ field: null, message: guestStorageMessage(cause) });
@@ -117,7 +127,7 @@ export function GuestProjectCreate() {
     }
   }
 
-  return (
+  const composer = (
     <div className={styles.canvas}>
       <p className="sr-only" role="status">{pending ? "Saving this draft in your browser…" : ""}</p>
       <section className={styles.composer} aria-labelledby="studio-brief-title">
@@ -218,6 +228,29 @@ export function GuestProjectCreate() {
           </div>
         </section>
       )}
+    </div>
+  );
+
+  return (
+    <div className={styles.surface}>
+      <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
+        beforeIntro={
+          <ol className={styles.steps} aria-label="Release progress" role="list">
+            <li aria-current="step"><span aria-hidden="true">01</span>Brief</li>
+            <li><span aria-hidden="true">02</span>Titles &amp; copy</li>
+            <li><span aria-hidden="true">03</span>Review &amp; export</li>
+          </ol>
+        }
+        introEyebrow="New release" toolbarStatus="Not yet saved" title="What are you making?"
+        lead="Start with a working title. Add a private brief if you like."
+        actionHref="/studio" actionLabel="Back to projects"
+        onProjectExit={event => {
+          if (busy.current) event.preventDefault();
+          else draftExit.guardExit(event);
+        }}>
+        {draftExit.prompt}
+        {composer}
+      </StudioFrame>
     </div>
   );
 }
