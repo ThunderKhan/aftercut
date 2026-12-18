@@ -15,8 +15,13 @@ test("FAQ art stays still until used, cycles manually, and leaves the questions 
   await next.scrollIntoViewIfNeeded();
   await expect(next).toBeVisible();
   const headingBounds = (await heading.boundingBox())!;
-  expect((await next.boundingBox())!.y).toBeGreaterThan(headingBounds.y + headingBounds.height);
-  expect((await next.boundingBox())!.x).toBeLessThan((await questions.boundingBox())!.x);
+  const front = (await next.boundingBox())!;
+  expect(front.y).toBeGreaterThan(headingBounds.y + headingBounds.height);
+  expect(front.width).toBeGreaterThan(300);
+  expect(front.x + front.width).toBeLessThan((await questions.boundingBox())!.x);
+  await expect(next.locator("*")).toHaveCount(0);
+  await expect(next).toHaveCSS("cursor", "pointer");
+  await expect(next).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
   const images = faq.locator("picture img");
   await expect(images).toHaveCount(3);
@@ -28,7 +33,7 @@ test("FAQ art stays still until used, cycles manually, and leaves the questions 
   await page.clock.fastForward(12_000);
   await expect(status).toHaveText("Ferry at blue hour. Artwork 1 of 3.");
   const listStart = await questions.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
-  await next.click();
+  await next.click({ position: { x: 32, y: 32 } });
   await expect(status).toHaveText("Lighthouse in fog. Artwork 2 of 3.");
   await expect(faq.locator('picture[data-slot="0"] source')).toHaveAttribute("srcset", /lighthouse\.webp$/);
   await expect(faq.locator('picture[data-slot="2"] source')).toHaveAttribute("srcset", /ferry\.webp$/);
@@ -40,6 +45,8 @@ test("FAQ art stays still until used, cycles manually, and leaves the questions 
   await next.press("Enter");
   await expect(status).toHaveText("Ferry at blue hour. Artwork 1 of 3.");
   await expect(next).toBeFocused();
+  await expect(next).toHaveCSS("outline-style", "solid");
+  await expect(next).toHaveCSS("outline-width", "3px");
   expect(await questions.evaluate(element => element.getBoundingClientRect().top + window.scrollY)).toBe(listStart);
 
   await faq.getByText("Do I need an account?", { exact: true }).click();
@@ -67,6 +74,33 @@ for (const mode of ["page pause", "reduced motion"] as const) {
     }))).toEqual({ running: 0, duration: "0s" });
   });
 }
+
+test("the larger deck fits at the desktop breakpoint and retains a forced-colors focus ring", async ({ page }) => {
+  await page.setViewportSize({ width: 832, height: 850 });
+  await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+  await page.goto("/");
+  const faq = page.locator("#faq");
+  const next = faq.getByRole("button", { name: "Show next artwork" });
+  await next.scrollIntoViewIfNeeded();
+  await expect(next).toHaveCSS("background-color", /^rgba\(\d+, \d+, \d+, 0\)$/);
+  const questionsLeft = (await faq.locator(".landing-faq-list").boundingBox())!.x;
+  const cardsRight = await faq.locator("picture").evaluateAll(nodes =>
+    Math.max(...nodes.map(node => node.getBoundingClientRect().right)),
+  );
+  expect(cardsRight).toBeLessThan(questionsLeft);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(832);
+
+  await next.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(next).toBeFocused();
+  await expect(next).toHaveCSS("outline-style", "solid");
+  await expect(next).toHaveCSS("outline-width", "3px");
+  expect(await next.evaluate(element => element.matches(":focus-visible"))).toBe(true);
+
+  await page.setViewportSize({ width: 831, height: 850 });
+  await expect(next).toHaveCount(0);
+  await expect(faq.locator("details")).toHaveCount(5);
+});
 
 test("a phone keeps all FAQ questions and never downloads the decorative paintings", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

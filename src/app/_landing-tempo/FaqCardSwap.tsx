@@ -2,8 +2,6 @@
 
 import { useId, useState } from "react";
 
-import { ArrowRight } from "./icons";
-
 // Original Aftercut artwork generated for this deck. These are local, pre-sized
 // WebPs; the desktop sources never download in the single-column FAQ layout.
 const artworks = [
@@ -39,9 +37,7 @@ export function FaqCardSwap() {
           aria-label="Show next artwork"
           aria-describedby={descriptionId}
           onClick={() => setFront(index => (index + 1) % count)}
-        >
-          <span className="landing-faq-deck-arrow" aria-hidden="true"><ArrowRight size={16} /></span>
-        </button>
+        />
       </div>
       <span id={descriptionId} className="sr-only" role="status" aria-atomic="true">
         {`${current.title}. Artwork ${front + 1} of ${count}.`}
