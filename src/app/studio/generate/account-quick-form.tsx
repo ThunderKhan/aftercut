@@ -25,23 +25,20 @@ const statusCopy: Record<Access["state"], string> = {
   checking: "Checking account access…",
   closed: "Live generation isn’t configured here. You can still edit the release details above.",
   "sign-in": "Sign in to the authorized account and complete verification before connecting a key.",
-  ready: "Choose an available model. The account allowance covers one attempt per UTC day across all providers.",
+  ready: "Choose a model verified in your saved-key catalog. The account allowance covers one generation attempt per UTC day.",
   spent: "The local allowance has been used, has expired, or is unavailable. You can keep editing.",
 };
 
 function pickerGroups(access: Access): ProviderPickerGroup[] {
-  return providerCatalog.map(row => ({
-    id: row.id,
-    label: row.displayName,
-    ...(row.billing === "priced" ? { note: "Priced model. Disabled for this preview." } : {}),
-    models: row.models.map(model => ({
-      id: model.id,
-      label: model.displayName,
-      availability: row.billing === "priced" ? "unavailable" :
-        access.state === "ready" && access.selections.some(allowed =>
-          allowed.provider === row.id && allowed.model === model.id) ? "selectable" : "setup-required",
-    })),
-  }));
+  return providerCatalog.filter(row => row.id === "groq" || row.id === "google" || row.id === "openrouter").map(row => {
+    const models = access.state === "ready" ? access.selections.filter(pair => pair.provider === row.id).map(pair => ({
+      id: pair.model,
+      label: row.models.find(model => model.id === pair.model)?.displayName ?? pair.model,
+      availability: "selectable" as const,
+    })) : [];
+    return { id: row.id, label: row.displayName, models,
+      ...(models.length ? {} : { note: "No verified free model available. Check your saved key and refresh access." }) };
+  });
 }
 
 export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }) {
@@ -130,8 +127,34 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
       const data = status.data;
       const keys = data.state === "ready" ? await readKeyStatus(controller.signal) : null;
       if (controller.signal.aborted) return;
+      if (data.state !== "ready") {
+        setVault(keys);
+        setAccess(data);
+        return;
+      }
+      const savedKeys = keys?.kind === "ready" ? keys.data : null;
+      const selections = await Promise.all(data.selections.map(async selection => {
+        const credential = savedKeys?.credentials.find(row => row.provider === selection.provider && row.status === "configured");
+        if (!credential || !savedKeys?.accountStamp || !savedKeys.availableProviders.includes(selection.provider)) return null;
+        try {
+          const result = await fetch("/api/generate/models", {
+            method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
+            headers: { "Content-Type": "application/json" }, signal: controller.signal,
+            body: JSON.stringify({ selection, profileRevision: data.profileRevision, version: credential.version, accountStamp: savedKeys.accountStamp }),
+          });
+          const catalog: unknown = await result.json();
+          return result.ok && catalog && typeof catalog === "object" &&
+            "schemaVersion" in catalog && catalog.schemaVersion === 1 &&
+            "state" in catalog && catalog.state === "listed" ? selection : null;
+        } catch {
+          return null;
+        }
+      }));
+      if (controller.signal.aborted) return;
       setVault(keys);
-      setAccess(data);
+      const available = selections.filter(value => value !== null);
+      setAccess({ ...data, selections: available });
+      if (!available.length) setProblem("No approved model could be verified in your saved-key catalogs. Check your keys in Settings and refresh.");
     } catch {
       if (!controller.signal.aborted) {
         setAccess({ state: "closed" });
