@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 
 import styles from "./access.module.css";
 
@@ -14,14 +15,93 @@ type AccessFormProps = {
   emailLink?: boolean;
 };
 
+// Keep native required/type checks until React hydrates the form.
+function enableInlineValidation(form: HTMLFormElement | null) {
+  if (form) form.noValidate = true;
+}
+
+function fieldError(input: HTMLInputElement) {
+  switch (input.dataset.accessField) {
+    case "firstName": return input.value.trim() ? "" : "Enter your first name.";
+    case "lastName": return input.value.trim() ? "" : "Enter your last name.";
+    case "email": return !input.value ? "Enter your email address."
+      : input.validity.typeMismatch ? "Enter a valid email address." : "";
+    case "password": return !input.value ? "Enter your password."
+      : input.value.length < input.minLength ? "Use at least 8 characters." : "";
+    default: return "";
+  }
+}
+
 export function AccessForm({ mode, google, password, emailLink }: AccessFormProps) {
   const [visible, setVisible] = useState(false);
   const [useLink, setUseLink] = useState(false);
   const [message, setMessage] = useState("");
+  const [announcement, setAnnouncement] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const prefix = useId();
   const signUp = mode === "signup";
   const action = signUp ? "Sign up" : "Sign in";
   const linkOnly = !signUp && emailLink && useLink;
   const destination = linkOnly ? "/auth/email" : password ? "/auth/password" : undefined;
+
+  function errorId(field: string) {
+    return prefix + "-" + field + "-error";
+  }
+
+  function fieldState(field: string) {
+    return {
+      "data-access-field": field,
+      "aria-invalid": errors[field] ? true : undefined,
+      "aria-describedby": errors[field] ? errorId(field) : undefined,
+    };
+  }
+
+  function renderError(field: string) {
+    return errors[field] && <p id={errorId(field)} className={styles.fieldError}>{errors[field]}</p>;
+  }
+
+  function handleInput(event: FormEvent<HTMLFormElement>) {
+    setMessage("");
+    setAnnouncement("");
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    const field = input.dataset.accessField;
+    if (!field || !errors[field]) return;
+    const issue = fieldError(input);
+    setErrors(current => ({ ...current, [field]: issue }));
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    const next: Record<string, string> = {};
+    let first: HTMLInputElement | undefined;
+    for (const input of event.currentTarget.querySelectorAll<HTMLInputElement>("input[data-access-field]")) {
+      const issue = fieldError(input);
+      const field = input.dataset.accessField;
+      if (!issue || !field) continue;
+      next[field] = issue;
+      first ??= input;
+    }
+    if (first) {
+      event.preventDefault();
+      const alreadyFocused = document.activeElement === first;
+      const firstIssue = fieldError(first);
+      // Associate the inline description before moving focus.
+      flushSync(() => {
+        setErrors(next);
+        setMessage("");
+        setAnnouncement(alreadyFocused ? firstIssue : "");
+      });
+      first.focus();
+      return;
+    }
+    setErrors({});
+    setAnnouncement("");
+    if (destination) return;
+    event.preventDefault();
+    setMessage(google ? "Use Google to continue." : emailLink
+      ? "Request a sign-in link to continue."
+      : "No details were sent. You can continue as a guest.");
+  }
 
   return (
     <div className={styles.actions}>
@@ -43,55 +123,61 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
       {/* An unconfigured form stays local, including before hydration. Only
           the password endpoint receives named password or profile fields. */}
       <form className={styles.fields} method={destination ? "post" : "dialog"} action={destination}
-        onInput={() => setMessage("")}
-        onSubmit={event => {
-          if (destination) return;
-          event.preventDefault();
-          setMessage(google ? "Use Google to continue." : emailLink
-            ? "Request a sign-in link to continue."
-            : "No details were sent. You can continue as a guest.");
-        }}>
+        ref={enableInlineValidation} onInput={handleInput} onSubmit={handleSubmit}>
         {password && !linkOnly && <input name="mode" type="hidden" value={mode} />}
         {signUp && (
           <div className={styles.names}>
-            <label className={styles.field}>
-              <input name={password ? "firstName" : undefined} autoComplete="given-name"
-                type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
-              <span>First name</span>
-            </label>
-            <label className={styles.field}>
-              <input name={password ? "lastName" : undefined} autoComplete="family-name"
-                type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
-              <span>Last name</span>
-            </label>
+            <div>
+              <label className={styles.field}>
+                <input {...fieldState("firstName")} name={password ? "firstName" : undefined} autoComplete="given-name"
+                  type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
+                <span>First name</span>
+              </label>
+              {renderError("firstName")}
+            </div>
+            <div>
+              <label className={styles.field}>
+                <input {...fieldState("lastName")} name={password ? "lastName" : undefined} autoComplete="family-name"
+                  type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
+                <span>Last name</span>
+              </label>
+              {renderError("lastName")}
+            </div>
           </div>
         )}
-        <label className={styles.field}>
-          <input name={destination ? "email" : undefined} type="email" autoComplete="email"
-            autoCapitalize="none" spellCheck={false} placeholder=" " required maxLength={254} />
-          <span>Email</span>
-        </label>
+        <div>
+          <label className={styles.field}>
+            <input {...fieldState("email")} name={destination ? "email" : undefined} type="email" autoComplete="email"
+              autoCapitalize="none" spellCheck={false} placeholder=" " required maxLength={254} />
+            <span>Email</span>
+          </label>
+          {renderError("email")}
+        </div>
         {linkOnly ? (
           <p className={styles.hint}>Open the link in this browser within 20 minutes.</p>
         ) : (
-          <div className={styles.password}>
-            <label className={styles.field}>
-              <input name={password ? "password" : undefined} type={visible ? "text" : "password"}
-                autoComplete={signUp ? signupAutofillHint : signinAutofillHint} autoCapitalize="none"
-                spellCheck={false} placeholder=" " required minLength={signUp ? 8 : 1} maxLength={256} />
-              <span>Password</span>
-            </label>
-            <button type="button" className={styles.reveal} aria-label={visible ? "Hide password" : "Show password"}
-              onClick={() => setVisible(!visible)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-                <circle cx="12" cy="12" r="3" />
-                {visible && <path d="M3 3l18 18" />}
-              </svg>
-            </button>
+          <div>
+            <div className={styles.password}>
+              <label className={styles.field}>
+                <input {...fieldState("password")} name={password ? "password" : undefined} type={visible ? "text" : "password"}
+                  autoComplete={signUp ? signupAutofillHint : signinAutofillHint} autoCapitalize="none"
+                  spellCheck={false} placeholder=" " required minLength={signUp ? 8 : 1} maxLength={256} />
+                <span>Password</span>
+              </label>
+              <button type="button" className={styles.reveal} aria-label={visible ? "Hide password" : "Show password"}
+                onClick={() => setVisible(!visible)}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  {visible && <path d="M3 3l18 18" />}
+                </svg>
+              </button>
+            </div>
+            {renderError("password")}
           </div>
         )}
+        <div className={styles.visuallyHidden} role="status">{announcement}</div>
         {message && <p className={styles.feedback} role="alert">{message}</p>}
         <button type="submit" className={styles.primary}>
           {linkOnly ? "Request sign-in link" : action}
@@ -101,6 +187,8 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
         <button type="button" className={styles.toggle} onClick={() => {
           setMessage("");
           setVisible(false);
+          setAnnouncement("");
+          setErrors({});
           setUseLink(!useLink);
         }}>
           {linkOnly ? "Use a password" : "Email me a sign-in link"}
