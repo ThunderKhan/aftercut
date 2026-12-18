@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { LandingAccessLink } from "../_access/access-navigation";
 import { X } from "./icons";
 import "./landing-navigation.css";
 
@@ -55,10 +56,10 @@ export function Nav() {
             }
           }}>How it works</a>
           <Link href="/docs" prefetch={false}>Docs</Link>
-          <Link href="/login" className="mobile-login" prefetch={false}>Log in</Link>
+          <LandingAccessLink href="/login" className="mobile-login">Log in</LandingAccessLink>
         </nav>
         <div className="top-actions">
-          <Link className="landing-nav-login" href="/login" prefetch={false}>Log in</Link>
+          <LandingAccessLink className="landing-nav-login" href="/login">Log in</LandingAccessLink>
           <Link className="btn" href="/studio/new" prefetch={false}>Open Studio</Link>
         </div>
       </div>

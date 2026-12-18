@@ -1,5 +1,6 @@
 .page {
   --access-border: #aba8a3;
+  --access-field-border: #8f8982;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto auto;
@@ -77,7 +78,6 @@
 }
 
 .notice,
-.feedback,
 .hint {
   color: var(--secondary);
   font-size: .875rem;
@@ -87,7 +87,7 @@
 }
 
 .notice { margin-block-start: 1rem; }
-.notice[role="alert"], .feedback { color: var(--studio-error); }
+.notice[role="alert"] { color: var(--studio-error); }
 
 .actions {
   margin-block-start: clamp(1.5rem, 3.5svh, 2.125rem);
@@ -157,7 +157,7 @@
   min-inline-size: 0;
   min-block-size: 3.625rem;
   padding: 1.375rem 1rem .375rem;
-  border: 1px solid var(--access-border);
+  border: 1px solid var(--access-field-border);
   border-radius: .75rem;
   background: var(--studio-paper);
   font-size: 1rem;
@@ -184,6 +184,27 @@
 
 .field input:focus + span { color: var(--studio-link); }
 .password input { padding-inline-end: 3.5rem; }
+/* Keep Edge's native eye until the custom reveal control is hydrated. */
+.fields[novalidate] .password input::-ms-reveal { display: none; }
+.fields:not([novalidate]) .reveal { visibility: hidden; }
+
+.field input[aria-invalid="true"] { border-color: var(--studio-error); }
+
+.fieldError {
+  margin-block-start: .375rem;
+  color: var(--studio-error);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.visuallyHidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 .reveal {
   position: absolute;
@@ -281,6 +302,37 @@
   .fields { gap: .75rem; }
 }
 
+/* Reserve space for the controls first. The artwork may shrink; the form
+   must still be reachable with large text or a short on-screen keyboard. */
+.login {
+  block-size: 100svh;
+  min-block-size: min-content;
+}
+
+@media (width < 56rem), (aspect-ratio < 1/1) {
+  .login {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .login .still {
+    aspect-ratio: auto;
+    align-self: stretch;
+    min-block-size: 0;
+    max-block-size: 22.5rem;
+  }
+}
+
+@media (max-height: 50rem) {
+  .login { padding-block: .5rem; }
+  .login :is(.header, .footer) { margin-block: 0; }
+  .login .entry { padding-block: .625rem; }
+  .login .actions { margin-block-start: .875rem; }
+  .login .divider { margin-block: .625rem; }
+  .login .fields { gap: .625rem; }
+  .login :is(.primary, .guest, .toggle) { margin-block-start: .25rem; }
+  .login .utility { margin-block-start: .5rem; padding-block-start: .25rem; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .field span { transition: transform 140ms ease-out, color 140ms ease-out; }
   .actions :is(.primary, .google) {
@@ -291,7 +343,8 @@
 
 @media (forced-colors: active) {
   .still { display: none; }
-  .page {
+  .page,
+  .login {
     grid-template-areas: "header" "entry" "footer";
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;

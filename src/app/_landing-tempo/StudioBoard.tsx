@@ -96,10 +96,13 @@ function Brief({ copy, change, next }: {
 export function StudioBoard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [held, setHeld] = useState(false);
+  const [pauseFocused, setPauseFocused] = useState(false);
+  const [hasEditedText, setHasEditedText] = useState(false);
   const root = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const pointer = useRef<HTMLSpanElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const resetControl = useRef<HTMLButtonElement>(null);
   const focusStep = useRef(false);
   const { paused } = useMotion();
   const visible = useVisible(root, 0.42);
@@ -128,6 +131,13 @@ export function StudioBoard() {
     }, action.delay);
     return () => clearTimeout(timer);
   }, [active, action, cue]);
+
+  useLayoutEffect(() => {
+    if (!automatic && pauseFocused) {
+      // Hand off focus before removing a no-longer-relevant pause control.
+      resetControl.current?.focus({ preventScroll: true });
+    }
+  }, [automatic, pauseFocused]);
 
   useLayoutEffect(() => {
     if (!focusStep.current) return;
@@ -162,6 +172,8 @@ export function StudioBoard() {
   }
 
   function change(patch: Partial<Preview>) {
+    if (patch.topic !== undefined || patch.title !== undefined || patch.description !== undefined ||
+        patch.hashtag !== undefined || patch.tags !== undefined) setHasEditedText(true);
     setBoard(current => takeOver(current ?? start, patch));
   }
 
@@ -171,6 +183,7 @@ export function StudioBoard() {
   }
 
   function reset() {
+    setHasEditedText(false);
     setHeld(false);
     setBoard(null);
     focusStep.current = stage !== "Brief";
@@ -178,7 +191,8 @@ export function StudioBoard() {
   }
 
   return (
-    <section ref={root} aria-label="Guest Studio preview" className={styles.studio}>
+    <section ref={root} aria-label="Guest Studio preview" className={styles.studio}
+      data-private-preview={hasEditedText || undefined}>
       <header className={styles.header}>
         <p className={styles.identity}>
           <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={24} height={24} />Studio preview
@@ -188,13 +202,14 @@ export function StudioBoard() {
           Step {step} of {stages.length} · {stage}
         </h3>
         <div className={styles.controls}>
-          {automatic && (
+          {(automatic || pauseFocused) && (
             <button type="button" onClick={() => setHeld(value => !value)}
+              onFocus={() => setPauseFocused(true)} onBlur={() => setPauseFocused(false)}
               aria-label={held ? "Resume walkthrough" : "Pause walkthrough"} title={held ? "Resume walkthrough" : "Pause walkthrough"}>
               {held ? <Play size={16} /> : <Pause size={16} />}
             </button>
           )}
-          <button type="button" onClick={reset}><RotateCcw size={16} />Reset</button>
+          <button type="button" ref={resetControl} onClick={reset}><RotateCcw size={16} />Reset</button>
         </div>
       </header>
       <div ref={workspace} className={styles.workspace} data-stage={stage}

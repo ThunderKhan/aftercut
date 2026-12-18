@@ -18,7 +18,9 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
       if (signUp) await expect(password).toHaveAttribute("autocomplete", "new-password");
       else await expect(password).toHaveAttribute("autocomplete", "current-password");
       await expect(password).toHaveAttribute("type", "password");
-      await page.getByRole("button", { name: "Show password" }).press("Enter");
+      const show = page.getByRole("button", { name: "Show password" });
+      await expect(show).toBeVisible();
+      await show.press("Enter");
       await expect(password).toHaveAttribute("type", "text");
       await page.getByRole("button", { name: "Hide password" }).press("Enter");
       await expect(password).toHaveAttribute("type", "password");
@@ -46,3 +48,203 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
     await expect(page).toHaveURL(/\/login$/);
   });
 }
+
+for (const signUp of [false, true]) {
+  test(`inline validation on ${signUp ? "signup" : "login"}`, async ({ page }) => {
+    await page.goto(signUp ? "/signup" : "/login");
+    const email = page.getByLabel("Email", { exact: true });
+    const password = page.getByLabel("Password", { exact: true });
+    const first = page.getByLabel("First name", { exact: true });
+    const last = page.getByLabel("Last name", { exact: true });
+    const submit = page.getByRole("button", { name: signUp ? "Sign up" : "Sign in", exact: true });
+    const requests: string[] = [];
+    page.on("request", request => {
+      if (request.method() === "POST") requests.push(request.url());
+    });
+
+    const form = email.locator("xpath=ancestor::form");
+    await expect(form).toHaveJSProperty("noValidate", true);
+    await expect(email).toHaveCSS("border-top-color", "rgb(143, 137, 130)");
+    await email.fill("not-an-email");
+    await expect(email).not.toHaveAttribute("aria-invalid", "true");
+    await email.clear();
+    await submit.click();
+    await expect(signUp ? first : email).toBeFocused();
+    await expect(email).toHaveAccessibleDescription("Enter your email address.");
+    await expect(password).toHaveAccessibleDescription("Enter your password.");
+    // A new guidance action must replace a field announcement already in the live region.
+    await (signUp ? first : email).press("Enter");
+    await expect(form.getByRole("status")).toHaveText(signUp ? "Enter your first name." : "Enter your email address.");
+    await page.getByRole("button", { name: signUp ? "Sign up with Google" : "Sign in with Google", exact: true }).click();
+    await expect(form.getByRole("status")).toHaveText("Continue as a guest to open Studio.");
+    if (signUp) {
+      await expect(first).toHaveAccessibleDescription("Enter your first name.");
+      await expect(last).toHaveAccessibleDescription("Enter your last name.");
+      await first.fill(" ");
+      await expect(first).toHaveAttribute("aria-invalid", "true");
+      await first.fill("Ari");
+      await last.fill("Example");
+      await expect(first).not.toHaveAttribute("aria-invalid", "true");
+      await password.fill("short");
+      await expect(password).toHaveAccessibleDescription("Use at least 8 characters.");
+    }
+
+    await email.fill("not-an-email");
+    await expect(email).toHaveAccessibleDescription("Enter a valid email address.");
+    await email.fill("ari@example.com");
+    await expect(email).not.toHaveAttribute("aria-invalid", "true");
+    await expect(email).not.toHaveAttribute("aria-describedby");
+    await password.fill("example value");
+    await expect(password).not.toHaveAttribute("aria-invalid", "true");
+    await submit.click();
+    const guidance = "No details were sent. You can continue as a guest.";
+    await expect(form.locator("p").filter({ hasText: guidance })).toBeVisible();
+    await expect(form.getByRole("status")).toHaveText(guidance);
+    await expect(form.getByRole("alert")).toHaveCount(0);
+    expect(requests).toEqual([]);
+  });
+}
+
+for (const viewport of [
+  { width: 1366, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 976, height: 882 },
+  { width: 780, height: 680 },
+  { width: 768, height: 1024 },
+]) {
+  test(`sign-in fits at ${viewport.width}×${viewport.height}, including empty-field errors`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/login");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const email = page.getByLabel("Email", { exact: true });
+    const footer = page.getByRole("link", { name: "Privacy" });
+    async function expectFit() {
+      await expect.poll(() => page.evaluate(() => {
+        const root = document.documentElement;
+        return Math.max(root.scrollHeight - root.clientHeight, root.scrollWidth - root.clientWidth);
+      })).toBeLessThanOrEqual(1);
+      await expect(footer).toBeInViewport({ ratio: 1 });
+    }
+    await expectFit();
+    await expect(email.locator("xpath=ancestor::form")).toHaveJSProperty("noValidate", true);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(email).toBeFocused();
+    await expect(page.getByText("Enter your password.", { exact: true })).toBeVisible();
+    await expectFit();
+  });
+}
+
+test("sign-in stays reachable in a short viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 420 });
+  await page.goto("/login");
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(submit.locator("xpath=ancestor::form")).toHaveJSProperty("noValidate", true);
+  await submit.click();
+  await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
+  const footer = page.getByRole("link", { name: "Privacy" });
+  await footer.focus();
+  await expect(footer).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
+});
+
+test.describe("account switch cover", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      if (typeof document.startViewTransition === "function") {
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (...args) => {
+          const root = document.documentElement;
+          root.dataset.authCoverStarts = String(Number(root.dataset.authCoverStarts ?? 0) + 1);
+          return start(...args);
+        };
+      }
+      window.addEventListener("animationstart", event => {
+        if (event.animationName !== "aftercut-auth-cover-rise" ||
+            event.pseudoElement !== "::view-transition-new(root)") return;
+        const cover = document.getAnimations().find(item =>
+          item instanceof CSSAnimation && item.animationName === event.animationName);
+        const endTime = Number(cover?.effect?.getComputedTiming().endTime);
+        if (!cover || !Number.isFinite(endTime) || endTime <= 0) return;
+        const root = document.documentElement;
+        const outgoing = getComputedStyle(root, "::view-transition-old(root)");
+        const oldVisible = outgoing.opacity === "1" && outgoing.transform === "none" &&
+          outgoing.animationName === "none" && outgoing.zIndex === "0";
+        cover.pause();
+        cover.currentTime = 0;
+        const incoming = getComputedStyle(root, "::view-transition-new(root)");
+        const start = new DOMMatrixReadOnly(incoming.transform).m42;
+        const newAbove = incoming.zIndex === "1" && incoming.opacity === "1";
+        cover.currentTime = endTime / 4;
+        const middle = new DOMMatrixReadOnly(getComputedStyle(root, "::view-transition-new(root)").transform).m42;
+        const fit = location.pathname !== "/login" ||
+          (root.scrollHeight <= root.clientHeight + 1 && root.scrollWidth <= root.clientWidth + 1);
+        const covered = Math.abs(start - window.innerHeight) <= 1 && middle > 0 && middle < start &&
+          oldVisible && newAbove && fit;
+        root.dataset.authCoverTrace = (root.dataset.authCoverTrace ?? "") +
+          `${location.pathname}:${covered ? "cover" : "unexpected"};`;
+        cover.finish();
+      });
+    });
+  });
+
+  test("both account links raise the incoming page over the entire previous view", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/login");
+    await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
+    const root = page.locator("html");
+    let trace = "";
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole("link", { name: "Sign up", exact: true }).click();
+      await expect(page).toHaveURL(/\/signup$/);
+      trace += "/signup:cover;";
+      await expect(root).toHaveAttribute("data-auth-cover-trace", trace);
+      await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
+      await expect(page).toHaveURL(/\/login$/);
+      trace += "/login:cover;";
+      await expect(root).toHaveAttribute("data-auth-cover-trace", trace);
+    }
+    await page.goBack();
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+    await expect(root).toHaveAttribute("data-auth-cover-trace", trace);
+    await expect(root).toHaveAttribute("data-auth-cover-starts", "4");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+    await expect(root).not.toHaveAttribute("data-auth-cover-starts", /./);
+  });
+
+  for (const fallback of ["reduced motion", "unsupported browser", "populated fields"] as const) {
+    test(`switch links navigate without snapshots for ${fallback}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: fallback === "reduced motion" ? "reduce" : "no-preference" });
+      if (fallback === "unsupported browser") {
+        await page.addInitScript(() => { Object.defineProperty(document, "startViewTransition", { value: undefined }); });
+      }
+      await page.goto("/login");
+      await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
+      if (fallback === "populated fields") {
+        await page.getByLabel("Email", { exact: true }).fill("ari@example.com");
+      }
+      await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
+      await expect(page).toHaveURL(/\/signup$/);
+      await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+      await expect(page.locator("html")).not.toHaveAttribute("data-auth-cover-starts", /./);
+      if (fallback === "populated fields") {
+        await expect(page.getByLabel("Email", { exact: true })).toHaveValue("");
+      }
+    });
+  }
+});
+
+test("opening the sign-up link in a new tab keeps the original page", async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/login");
+  await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
+  const popup = context.waitForEvent("page");
+  await page.getByRole("link", { name: "Sign up", exact: true }).click({ modifiers: ["ControlOrMeta"] });
+  const signup = await popup;
+  await expect(signup).toHaveURL(/\/signup$/);
+  await expect(signup.getByRole("heading", { name: "Create an account" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});

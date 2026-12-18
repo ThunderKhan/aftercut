@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AccessSwitchLink } from "./access-navigation";
 import styles from "./access.module.css";
 
 type AccessPageProps = {
@@ -14,15 +15,15 @@ export function AccessPage({ mode, children }: AccessPageProps) {
   const still = signUp ? "coast" : "screening";
 
   return (
-    <div className={styles.page}>
+    <div className={signUp ? styles.page : `${styles.page} ${styles.login}`} data-auth-page={signUp ? "/signup" : "/login"}>
       <header className={styles.header}>
         <Link className={styles.brand} href="/" aria-label="Aftercut home" prefetch={false}>
           <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} />
           Aftercut
         </Link>
-        <Link className={styles.switchLink} href={signUp ? "/login" : "/signup"} prefetch={false}>
+        <AccessSwitchLink href={signUp ? "/login" : "/signup"}>
           {signUp ? "Log in" : "Sign up"}
-        </Link>
+        </AccessSwitchLink>
       </header>
 
       <main className={styles.entry} id="main" aria-labelledby="access-title">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LandingAccessLink } from "../_access/access-navigation";
 import { FooterShader } from "./FooterShader";
 import "./landing-navigation.css";
 
@@ -15,13 +16,11 @@ export function Footer() {
     <footer className="landing-footer">
       <section className="wrap landing-footer-content">
         <h2>Ready to release?</h2>
-        <Link className="btn light" href="/signup" prefetch={false}>
-          Sign up
-        </Link>
+        <LandingAccessLink className="btn light" href="/signup">Sign up</LandingAccessLink>
         <nav className="landing-footer-links" aria-label="Footer">
-          {links.map(([label, href]) => (
-            <Link key={href} href={href} prefetch={false}>{label}</Link>
-          ))}
+          {links.map(([label, href]) => href === "/login"
+            ? <LandingAccessLink key={href} href={href}>{label}</LandingAccessLink>
+            : <Link key={href} href={href} prefetch={false}>{label}</Link>)}
         </nav>
       </section>
       <span className="landing-footer-display-frame">

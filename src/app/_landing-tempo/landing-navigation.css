@@ -135,18 +135,17 @@
   mask-image: linear-gradient(#000 24%, transparent 85%);
 }
 @media (hover: hover) and (pointer: fine) {
-  .tempo-landing .landing-footer-letter:hover > span {
+  .tempo-landing .landing-footer-display:has(> .landing-footer-letter:hover) > .landing-footer-letter > span {
     color: black;
     opacity: 1;
     mask-image: none;
   }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .tempo-landing[data-paused=false] .landing-footer-letter > span {
     transition: transform .2s var(--ease), opacity .15s;
   }
   .tempo-landing[data-paused=false] .landing-footer-letter:hover > span { transform: translateY(-.045em); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tempo-landing .landing-footer-letter:hover > span { transform: none; }
 }
 .tempo-landing #guest-preview { scroll-margin-block-start: 6rem; }
 

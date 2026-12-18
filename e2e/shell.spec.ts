@@ -185,10 +185,41 @@ for (const [name, width, height] of [["phone", 375, 812], ["desktop", 1440, 900]
     await expect(wordmark.locator("button, a, [tabindex]")).toHaveCount(0);
     if (!reduced) {
       const letters = wordmark.locator(".landing-footer-letter");
+      const state = () => letters.evaluateAll(nodes => {
+        const glyphs = nodes.map(node => getComputedStyle(node.firstElementChild!));
+        return {
+          solid: glyphs.every(style =>
+            style.opacity === "1" && style.color === "rgb(0, 0, 0)" && style.maskImage === "none"),
+          faded: glyphs.every(style => style.opacity === "0.15" && style.maskImage !== "none"),
+          lifted: glyphs.flatMap((style, index) =>
+            new DOMMatrixReadOnly(style.transform === "none" ? undefined : style.transform).m42 < -.1 ? [index] : []),
+        };
+      });
       await letters.nth(2).hover();
-      await expect(letters.nth(2).locator("span")).toHaveCSS("opacity", "1");
-      await expect(letters.nth(2).locator("span")).toHaveCSS("color", "rgb(0, 0, 0)");
-      await expect(letters.nth(1).locator("span")).not.toHaveCSS("opacity", "1");
+      await expect.poll(state).toEqual({ solid: true, faded: false, lifted: [2] });
+      await letters.nth(5).hover();
+      await expect.poll(state).toEqual({ solid: true, faded: false, lifted: [5] });
+
+      // Move just outside the first letter while still inside the wordmark row.
+      const markBox = await wordmark.boundingBox();
+      const firstBox = await letters.first().boundingBox();
+      const letterBox = await letters.nth(5).boundingBox();
+      if (!markBox || !firstBox || !letterBox) throw new Error("Footer wordmark boxes are missing");
+      expect(firstBox.x).toBeGreaterThan(markBox.x + 2);
+      const gutter = { x: (markBox.x + firstBox.x) / 2, y: letterBox.y + letterBox.height / 2 };
+      expect(await page.evaluate(({ x, y }) =>
+        Boolean(document.elementFromPoint(x, y)?.closest(".landing-footer-display")), gutter)).toBe(true);
+      expect(await page.evaluate(({ x, y }) =>
+        Boolean(document.elementFromPoint(x, y)?.closest(".landing-footer-letter")), gutter)).toBe(false);
+      await page.mouse.move(gutter.x, gutter.y);
+      await expect.poll(state).toEqual({ solid: false, faded: true, lifted: [] });
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await letters.nth(2).hover();
+      await expect.poll(state).toEqual({ solid: true, faded: false, lifted: [] });
+      await footer.getByRole("heading", { name: "Ready to release?" }).hover();
+      await expect.poll(state).toEqual({ solid: false, faded: true, lifted: [] });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
     }
     await expect(page.locator('a[href="/demo"]')).toHaveCount(0);
     expect(apiRequests).toEqual([]);
@@ -221,4 +252,25 @@ test("sign up offers Google, email and a guest draft without leaving the page on
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByRole("link", { name: "Start a guest draft", exact: true })).toHaveAttribute("href", "/studio/new");
   await expect(page.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
+});
+
+test("finishing the landing walkthrough hands keyboard focus to Reset", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".tempo-landing")).toHaveAttribute("data-paused", "false", { timeout: 45_000 });
+  await page.getByRole("link", { name: "See how it works", exact: true }).press("Enter");
+
+  const preview = page.getByRole("region", { name: "Guest Studio preview" });
+  // Keep the taller Edit step in the live walkthrough viewport.
+  await preview.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  const pause = preview.getByRole("button", { name: "Pause walkthrough", exact: true });
+  await expect(pause).toBeVisible();
+  await pause.focus();
+  await expect(pause).toBeFocused();
+  await expect(preview.getByRole("heading", { name: "Step 4 of 4 · Review", exact: true }))
+    .toBeVisible({ timeout: 135_000 });
+  await expect(pause).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: "Reset", exact: true })).toBeFocused();
 });

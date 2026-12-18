@@ -97,3 +97,62 @@ body {
   .kit svg { transition: rotate 180ms ease-out; }
   .kit summary { transition: background-color 180ms ease; }
 }
+
+/* Aftercut auth switch: keep the outgoing frame still as the new page covers it. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(aftercut-auth-cover)::view-transition {
+    overflow: clip;
+  }
+
+  :root:active-view-transition-type(aftercut-auth-cover)::view-transition-group(root) {
+    animation: none;
+  }
+
+  :root:active-view-transition-type(aftercut-auth-cover)::view-transition-old(root),
+  :root:active-view-transition-type(aftercut-auth-cover)::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  :root:active-view-transition-type(aftercut-auth-cover)::view-transition-old(root) {
+    z-index: 0;
+  }
+
+  :root:active-view-transition-type(aftercut-auth-cover)::view-transition-new(root) {
+    z-index: 1;
+    animation: aftercut-auth-cover-rise 420ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+}
+
+@keyframes aftercut-auth-cover-rise {
+  from { transform: translateY(100dvh); }
+  to { transform: translateY(0); }
+}
+
+/* A flat dissolve from the current landing frame, distinct from the auth cover. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(aftercut-landing-dissolve)::view-transition {
+    overflow: clip;
+  }
+
+  :root:active-view-transition-type(aftercut-landing-dissolve)::view-transition-group(root),
+  :root:active-view-transition-type(aftercut-landing-dissolve)::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  :root:active-view-transition-type(aftercut-landing-dissolve)::view-transition-old(root) {
+    z-index: 0;
+  }
+
+  :root:active-view-transition-type(aftercut-landing-dissolve)::view-transition-new(root) {
+    z-index: 1;
+    mix-blend-mode: normal;
+    animation: aftercut-landing-dissolve 240ms ease-in-out both;
+  }
+}
+
+@keyframes aftercut-landing-dissolve {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
