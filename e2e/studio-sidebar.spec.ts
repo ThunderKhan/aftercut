@@ -15,6 +15,8 @@ for (const { motion, theme } of [
     const nav = rail.getByRole("navigation", { name: "Workspace", exact: true });
     const projects = nav.getByRole("link", { name: "Projects", exact: true });
     const settings = nav.getByRole("link", { name: /^Settings/ });
+    const current = nav.locator('[aria-current="page"]').filter({ hasText: "New release" });
+    const currentIcon = current.locator("svg");
     const projectIcon = projects.locator("svg");
     const settingsIcon = settings.locator("svg");
     const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
@@ -27,6 +29,9 @@ for (const { motion, theme } of [
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
     const openToggle = (await toggle.boundingBox())!;
     const openBrand = (await brand.boundingBox())!;
+    const openCurrent = (await currentIcon.boundingBox())!;
+    const openCurrentHeight = (await current.boundingBox())!.height;
+    await expect(current).toHaveCSS("border-top-color", theme === "dark" ? "rgb(255, 172, 120)" : "rgb(163, 51, 0)");
     const openProjects = (await projectIcon.boundingBox())!;
     const openSettings = (await settingsIcon.boundingBox())!;
     expect(openToggle.x + openToggle.width).toBeLessThan(openBrand.x);
@@ -89,6 +94,17 @@ for (const { motion, theme } of [
       await expect(projects.locator("span").first()).toHaveCSS("opacity", "0");
     }
     await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBeLessThanOrEqual(72);
+    await expect(current).toBeVisible();
+    await expect(current).toHaveAttribute("aria-current", "page");
+    await expect(current).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await expect(currentIcon).toHaveCSS("color", theme === "dark" ? "rgb(237, 237, 237)" : "rgb(13, 13, 13)");
+    const currentFill = await current.evaluate(element => {
+      const fill = getComputedStyle(element, "::before");
+      return { background: fill.backgroundColor, radius: fill.borderRadius, width: fill.inlineSize };
+    });
+    expect(currentFill).toEqual({ background: theme === "dark" ? "rgb(26, 26, 26)" : "rgb(239, 239, 239)", radius: "50%", width: "32px" });
+    expect(await currentIcon.boundingBox()).toEqual(openCurrent);
+    expect((await current.boundingBox())!.height).toBe(openCurrentHeight);
     const closedToggle = await expand.boundingBox();
     expect(Math.abs(closedToggle!.x - openToggle.x)).toBeLessThan(1);
     expect(Math.abs(closedToggle!.y - openToggle.y)).toBeLessThan(1);
@@ -111,6 +127,7 @@ for (const { motion, theme } of [
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(brand).toBeVisible();
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
+    await expect(current).toHaveCSS("border-top-color", theme === "dark" ? "rgb(255, 172, 120)" : "rgb(163, 51, 0)");
     await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBe(Math.round(openRail!.width));
   });
 }

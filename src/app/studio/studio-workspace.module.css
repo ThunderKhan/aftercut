@@ -307,6 +307,32 @@
     white-space: nowrap;
   }
 
+  /* Keep the current page legible without turning the icon-only rail into a CTA. */
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"] {
+    position: relative;
+    isolation: isolate;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"]::before {
+    position: absolute;
+    z-index: -1;
+    inset-block-start: 50%;
+    inset-inline-start: calc((var(--new-rail-icon-track) - 2rem) / 2);
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 50%;
+    background: var(--studio-selection, var(--studio-paper));
+    transform: translateY(-50%);
+    content: "";
+  }
+
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"] > svg {
+    color: var(--ink);
+  }
+
   .newRailContent:has(.railToggle[aria-expanded="false"]) :is(.recentSection, .composerRailHeader .brand) {
     visibility: hidden;
   }
@@ -374,6 +400,9 @@
 }
 
 @media (min-width: 56rem) and (forced-colors: active) {
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"]::before {
+    border: 1px solid CanvasText;
+  }
   .railToggle[aria-expanded="false"] .railToggleMark { visibility: hidden; }
   .railToggle[aria-expanded="false"] .railToggleIcon { visibility: visible; }
 }
