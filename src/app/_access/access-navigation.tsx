@@ -1,64 +1,98 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 
 import styles from "./access.module.css";
 
 type AccessPath = "/login" | "/signup";
 
-let pendingEntry: { href: AccessPath; expiresAt: number } | undefined;
-
-function clearPendingEntry() {
-  pendingEntry = undefined;
-  window.removeEventListener("popstate", clearPendingEntry);
-}
+let activeCover: ViewTransition | undefined;
 
 export function AccessSwitchLink({ href, children }: { href: AccessPath; children: ReactNode }) {
+  const router = useRouter();
+
   return (
-    <Link className={styles.switchLink} href={href} prefetch={false} onNavigate={() => {
-      // Only same-tab App Router navigation gets an entrance; no URL or history state changes.
-      pendingEntry = { href, expiresAt: performance.now() + 5_000 };
-      window.addEventListener("popstate", clearPendingEntry, { once: true });
+    <Link className={styles.switchLink} href={href} prefetch={false} onNavigate={event => {
+      const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+      const source = document.querySelector<HTMLElement>("[data-auth-page]");
+      if (!source || !motion.matches || typeof document.startViewTransition !== "function" ||
+          !CSS.supports("selector(:active-view-transition-type(aftercut-auth-cover))")) return;
+      // Never retain a snapshot of entered credentials or personal details.
+      if (Array.from(source.querySelectorAll<HTMLInputElement>("input[data-access-field]"))
+        .some(input => input.value !== "")) return;
+
+      event.preventDefault();
+      if (activeCover) return;
+
+      let release: (() => void) | undefined;
+      let historyInterrupted = false;
+      let cover: ViewTransition;
+      try {
+        cover = document.startViewTransition({
+          types: ["aftercut-auth-cover"],
+          update: () => new Promise<void>(resolve => {
+            if (historyInterrupted) {
+              resolve();
+              return;
+            }
+            const done = () => {
+              observer.disconnect();
+              release = undefined;
+              resolve();
+            };
+            const observer = new MutationObserver(() => {
+              const page = document.querySelector<HTMLElement>("[data-auth-page]");
+              if (page?.dataset.authPage === href) done();
+              else if (location.pathname !== href && location.pathname !== source.dataset.authPage) {
+                done();
+                cover.skipTransition();
+              }
+            });
+            release = done;
+            observer.observe(document.body, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["data-auth-page"],
+            });
+            try {
+              router.push(href);
+            } catch {
+              done();
+              cover.skipTransition();
+              location.assign(href);
+            }
+          }),
+        });
+      } catch {
+        router.push(href);
+        return;
+      }
+      activeCover = cover;
+
+      const skip = () => {
+        release?.();
+        cover.skipTransition();
+      };
+      const cancelForHistory = () => {
+        historyInterrupted = true;
+        skip();
+      };
+      const clean = () => {
+        release?.();
+        motion.removeEventListener("change", skip);
+        window.removeEventListener("popstate", cancelForHistory);
+        if (activeCover === cover) activeCover = undefined;
+      };
+      motion.addEventListener("change", skip);
+      window.addEventListener("popstate", cancelForHistory);
+      // Native interruption or timeout must not leave observers or navigation waiting.
+      void cover.ready.catch(() => { release?.(); });
+      void cover.finished.then(clean, clean);
     }}>
       {children}
     </Link>
-  );
-}
-
-export function AccessEntry({ href, children }: { href: AccessPath; children: ReactNode }) {
-  const content = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const panel = content.current;
-    if (!panel || !pendingEntry) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
-    const stop = () => { delete panel.dataset.authEntryMotion; };
-    // Start before the next paint; cleanup can cancel a rehearsal mount in development.
-    const frame = requestAnimationFrame(() => {
-      const entry = pendingEntry;
-      clearPendingEntry();
-      if (entry?.href !== href || entry.expiresAt < performance.now() ||
-          !motion.matches || panel.contains(document.activeElement)) return;
-      panel.dataset.authEntryMotion = href === "/signup" ? "up" : "down";
-    });
-    motion.addEventListener("change", stop);
-    return () => {
-      cancelAnimationFrame(frame);
-      motion.removeEventListener("change", stop);
-      stop();
-    };
-  }, [href]);
-
-  return (
-    <main className={styles.entry} id="main" aria-labelledby="access-title">
-      <div className={styles.entryContent} ref={content}
-        onAnimationEnd={event => {
-          if (event.target === event.currentTarget) delete event.currentTarget.dataset.authEntryMotion;
-        }}
-        onFocusCapture={event => { delete event.currentTarget.dataset.authEntryMotion; }}>
-        {children}
-      </div>
-    </main>
   );
 }

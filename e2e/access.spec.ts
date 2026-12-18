@@ -136,66 +136,86 @@ test("sign-in stays reachable in a short viewport", async ({ page }) => {
     .toBeLessThanOrEqual(320);
 });
 
-test.describe("account switch motion", () => {
+test.describe("account switch cover", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.addEventListener("animationstart", event => {
-        const panel = event.target;
-        if (!(panel instanceof HTMLElement) || !panel.dataset.authEntryMotion) return;
-        const animation = panel.getAnimations().find(item =>
+        if (event.animationName !== "aftercut-auth-cover-rise" ||
+            event.pseudoElement !== "::view-transition-new(root)") return;
+        const cover = document.getAnimations().find(item =>
           item instanceof CSSAnimation && item.animationName === event.animationName);
-        const effect = animation?.effect;
-        if (!(effect instanceof KeyframeEffect)) return;
-        const offset = effect.getKeyframes()[0]?.transform;
-        if (typeof offset !== "string") return;
+        if (!cover?.effect) return;
         const root = document.documentElement;
-        root.dataset.authMotionTrace = (root.dataset.authMotionTrace ?? "") +
-          `${new DOMMatrixReadOnly(offset).m42};`;
+        const outgoing = getComputedStyle(root, "::view-transition-old(root)");
+        const oldVisible = outgoing.opacity === "1" && outgoing.transform === "none" &&
+          outgoing.animationName === "none" && outgoing.zIndex === "0";
+        cover.pause();
+        cover.currentTime = 0;
+        const incoming = getComputedStyle(root, "::view-transition-new(root)");
+        const start = new DOMMatrixReadOnly(incoming.transform).m42;
+        const newAbove = incoming.zIndex === "1" && incoming.opacity === "1";
+        cover.currentTime = cover.effect.getComputedTiming().endTime / 4;
+        const middle = new DOMMatrixReadOnly(getComputedStyle(root, "::view-transition-new(root)").transform).m42;
+        const fit = location.pathname !== "/login" ||
+          (root.scrollHeight <= root.clientHeight + 1 && root.scrollWidth <= root.clientWidth + 1);
+        const covered = Math.abs(start - window.innerHeight) <= 1 && middle > 0 && middle < start &&
+          oldVisible && newAbove && fit;
+        root.dataset.authCoverTrace = (root.dataset.authCoverTrace ?? "") +
+          `${location.pathname}:${covered ? "cover" : "unexpected"};`;
+        cover.finish();
       });
     });
   });
 
-  test("switch links slide in opposite directions without replaying on history or reload", async ({ page }) => {
+  test("both account links raise the incoming page over the entire previous view", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/login");
-    const root = page.locator("html");
     await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
-    await page.getByRole("link", { name: "Sign up", exact: true }).click();
-    await expect(page).toHaveURL(/\/signup$/);
-    await expect(root).toHaveAttribute("data-auth-motion-trace", "24;");
-    await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(root).toHaveAttribute("data-auth-motion-trace", "24;-24;");
+    const root = page.locator("html");
+    let trace = "";
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole("link", { name: "Sign up", exact: true }).click();
+      await expect(page).toHaveURL(/\/signup$/);
+      trace += "/signup:cover;";
+      await expect(root).toHaveAttribute("data-auth-cover-trace", trace);
+      await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
+      await expect(page).toHaveURL(/\/login$/);
+      trace += "/login:cover;";
+      await expect(root).toHaveAttribute("data-auth-cover-trace", trace);
+    }
     await page.goBack();
     await expect(page).toHaveURL(/\/signup$/);
     await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
-    await page.evaluate(() => new Promise<void>(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    await expect(root).toHaveAttribute("data-auth-motion-trace", "24;-24;");
+    await expect(root).toHaveAttribute("data-auth-cover-trace", trace);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
-    await expect(page.locator("[data-auth-entry-motion]")).toHaveCount(0);
-    await expect(root).not.toHaveAttribute("data-auth-motion-trace", /./);
+    await expect(root).not.toHaveAttribute("data-auth-cover-trace", /./);
   });
 
-  test("switch links still navigate with reduced motion", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/login");
-    await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
-    await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/signup$/);
-    await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
-    await expect(page.locator("[data-auth-entry-motion]")).toHaveCount(0);
-    await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole("heading", { name: "Sign in to Aftercut" })).toBeVisible();
-    await expect(page.locator("[data-auth-entry-motion]")).toHaveCount(0);
-    await expect(page.locator("html")).not.toHaveAttribute("data-auth-motion-trace", /./);
-  });
+  for (const fallback of ["reduced motion", "unsupported browser", "populated fields"] as const) {
+    test(`switch links navigate without snapshots for ${fallback}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: fallback === "reduced motion" ? "reduce" : "no-preference" });
+      if (fallback === "unsupported browser") {
+        await page.addInitScript(() => { Object.defineProperty(document, "startViewTransition", { value: undefined }); });
+      }
+      await page.goto("/login");
+      await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
+      if (fallback === "populated fields") {
+        await page.getByLabel("Email", { exact: true }).fill("ari@example.com");
+      }
+      await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
+      await expect(page).toHaveURL(/\/signup$/);
+      await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+      await expect(page.locator("html")).not.toHaveAttribute("data-auth-cover-trace", /./);
+      if (fallback === "populated fields") {
+        await expect(page.getByLabel("Email", { exact: true })).toHaveValue("");
+      }
+    });
+  }
 });
 
-test("opening the sign-up link in a new tab does not animate either tab", async ({ page, context }) => {
+test("opening the sign-up link in a new tab keeps the original page", async ({ page, context }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/login");
   await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
@@ -204,7 +224,5 @@ test("opening the sign-up link in a new tab does not animate either tab", async 
   const signup = await popup;
   await expect(signup).toHaveURL(/\/signup$/);
   await expect(signup.getByRole("heading", { name: "Create an account" })).toBeVisible();
-  await expect(signup.locator("[data-auth-entry-motion]")).toHaveCount(0);
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.locator("[data-auth-entry-motion]")).toHaveCount(0);
 });
