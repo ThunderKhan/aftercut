@@ -6,9 +6,9 @@ import { GuestProjectError, guestStorageMessage, removeGuestArtwork, saveGuestAr
 import { artworkErrorMessage, type ArtworkRetention } from "@/services/artwork";
 import type { GuestProject } from "@/services/guest-project";
 
-type Props = { project: GuestProject; onProjectChange: (project: GuestProject) => void };
+type Props = { onBusyChange: (busy: boolean) => void; project: GuestProject; onProjectChange: (project: GuestProject) => void };
 
-export function GuestArtworkPanel({ project, onProjectChange }: Props) {
+export function GuestArtworkPanel({ project, onProjectChange, onBusyChange }: Props) {
   const prefix = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const working = useRef(false);
@@ -21,6 +21,7 @@ export function GuestArtworkPanel({ project, onProjectChange }: Props) {
   async function change(action: "extract" | "remove") {
     if (working.current || (action === "extract" && !file)) return;
     working.current = true;
+    onBusyChange(true);
     setPending(action);
     setError("");
     setNotice("");
@@ -36,6 +37,7 @@ export function GuestArtworkPanel({ project, onProjectChange }: Props) {
       setError(issue instanceof GuestProjectError ? guestStorageMessage(issue) : artworkErrorMessage(issue));
     } finally {
       working.current = false;
+      onBusyChange(false);
       setPending(null);
     }
   }
@@ -46,12 +48,10 @@ export function GuestArtworkPanel({ project, onProjectChange }: Props) {
   }
 
   return (
-    <section aria-labelledby={prefix + "-title"} className="min-w-0 rounded-2xl border border-current/20 p-4 text-left sm:p-6">
-      <p className="text-xs font-medium uppercase tracking-widest">Local artwork · Optional</p>
-      <h2 id={prefix + "-title"} className="mt-1 text-xl font-semibold tracking-tight">Color palette</h2>
+    <section aria-labelledby={prefix + "-title"} className="min-w-0 text-left">
+      <h2 id={prefix + "-title"} tabIndex={-1} className="mt-1 text-xl font-semibold tracking-tight">Artwork & colors</h2>
       <p id={prefix + "-privacy"} className="mt-2 max-w-prose text-sm">
-        Aftercut extracts colors on this device. Nothing is uploaded or sent to a provider.
-        Any future transfer would require separate consent and disclosure of provider terms.
+        Extract colors on this device. To preview the artwork too, choose to keep the resized image. Nothing is uploaded.
       </p>
 
       <form onSubmit={submit} aria-describedby={prefix + "-privacy"} className="mt-4 flex max-w-lg flex-col gap-3">
@@ -75,11 +75,12 @@ export function GuestArtworkPanel({ project, onProjectChange }: Props) {
           onChange={event => setRetention(event.currentTarget.value === "keep-resized" ? "keep-resized" : "discard-image")}
           className="min-h-11 min-w-0 rounded-md border border-current/30 bg-transparent p-2 text-sm"
         >
-          <option value="discard-image">Keep only colors; discard the image after extraction</option>
-          <option value="keep-resized">Keep the resized PNG until deleted</option>
+          <option value="discard-image">Colors only</option>
+          <option value="keep-resized">Colors and resized PNG</option>
         </select>
-        <p className="text-xs">The original file and its metadata are never stored by Aftercut.</p>
-        <button type="submit" disabled={!file || !!pending} className="min-h-11 self-start rounded-full bg-[#ec4e02] px-4 text-sm font-semibold text-[#0e0e0f] disabled:opacity-60">
+        <p className="text-xs">{retention === "keep-resized" ? "The resized PNG stays in this browser until deleted." :
+            "The image is discarded after color extraction."} The original file and its metadata are never stored.</p>
+        <button type="submit" disabled={!file || !!pending} className="studio-primary self-start">
           {project.artwork ? "Replace local palette" : "Extract local palette"}
         </button>
       </form>

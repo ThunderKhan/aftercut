@@ -3,52 +3,30 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 
-import { readKeyStatus, type VaultStatus } from "@/app/settings/key-status";
+import { useModelAccess } from "@/app/settings/model-access";
+import { ProviderKeyManager } from "@/app/settings/provider-settings";
 import { useStudioScheme } from "@/browser/studio-appearance";
 import { InferenceIdentity } from "@/components/inference-identity/InferenceIdentity";
 import {
-  ProviderModelPicker, type ProviderPickerGroup, type ProviderPickerSelection,
+  ProviderModelPicker, type ProviderPickerSelection,
 } from "@/components/inference-identity/ProviderModelPicker";
 import {
-  byokPublicInput, byokRequest, byokStatus, byokTopicLength, type ByokPublicInput, type ReadyAccess,
+  byokPublicInput, byokRequest, byokTopicLength, type ByokPublicInput,
 } from "@/services/generation/byok-quick";
-import { providerCatalog } from "@/services/generation/provider-catalog";
 import { resolveProviderIdentity } from "@/services/identity/registry";
 import { releaseResult, type ReleaseResult } from "@/services/release-contract";
 
+import { StudioFrame } from "../studio-frame";
 import { AccountQuickReview } from "./account-quick-review";
 import styles from "./account-quick.module.css";
-
-type Access = ReadyAccess | { state: "unchecked" | "checking" | "closed" | "sign-in" | "spent" };
-const statusCopy: Record<Access["state"], string> = {
-  unchecked: "Check your account to see which models you can use.",
-  checking: "Checking account access…",
-  closed: "Live generation isn’t configured here. You can still edit the release details above.",
-  "sign-in": "Sign in to the authorized account and complete verification before connecting a key.",
-  ready: "Choose an available model. The account allowance covers one attempt per UTC day across all providers.",
-  spent: "The local allowance has been used, has expired, or is unavailable. You can keep editing.",
-};
-
-function pickerGroups(access: Access): ProviderPickerGroup[] {
-  return providerCatalog.map(row => ({
-    id: row.id,
-    label: row.displayName,
-    ...(row.billing === "priced" ? { note: "Priced model. Disabled for this preview." } : {}),
-    models: row.models.map(model => ({
-      id: model.id,
-      label: model.displayName,
-      availability: row.billing === "priced" ? "unavailable" :
-        access.state === "ready" && access.selections.some(allowed =>
-          allowed.provider === row.id && allowed.model === model.id) ? "selectable" : "setup-required",
-    })),
-  }));
-}
 
 export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }) {
   const scheme = useStudioScheme();
   const prefix = useId();
-  const [access, setAccess] = useState<Access>({ state: mayCheckAccess ? "unchecked" : "closed" });
-  const [vault, setVault] = useState<VaultStatus | null>(null);
+  const models = useModelAccess(mayCheckAccess);
+  const { access, vault } = models;
+  const [showSettings, setShowSettings] = useState(false);
+  const settings = useRef<HTMLDialogElement>(null);
   const [choice, setChoice] = useState<ProviderPickerSelection | null>(null);
   const [singleUse, setSingleUse] = useState(false);
   const [topic, setTopic] = useState("");
@@ -83,8 +61,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
       setPending(false);
       setChoice(null);
       setSingleUse(false);
-      setVault(null);
-      setAccess({ state: mayCheckAccess ? "unchecked" : "closed" });
+      settings.current?.close();
       if (active) setProblem("The request was interrupted. Check your account before trying again.");
     }
     window.addEventListener("pagehide", leave);
@@ -92,7 +69,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
       window.removeEventListener("pagehide", leave);
       operation.current?.abort();
     };
-  }, [mayCheckAccess]);
+  }, []);
   useEffect(() => { if (result) outcomeHeading.current?.focus(); }, [result]);
 
   function choose(next: ProviderPickerSelection | null) {
@@ -103,43 +80,15 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
     setChoice(next);
   }
 
-  function resetSelection() {
+  function checkAccess() {
+    if (operation.current || result) return;
     choose(null);
-    setVault(null);
+    void models.checkAccess();
   }
 
-  async function checkAccess() {
-    if (operation.current || access.state === "checking" || pending || result) return;
-    const controller = new AbortController();
-    operation.current = controller;
-    resetSelection();
-    setAccess({ state: "checking" });
-    try {
-      const response = await fetch("/api/generate", {
-        method: "GET", mode: "same-origin", credentials: "same-origin", cache: "no-store",
-        redirect: "error", referrerPolicy: "strict-origin", signal: controller.signal,
-      });
-      const status = byokStatus.safeParse(await response.json());
-      if (controller.signal.aborted) return;
-      if (!response.ok || !status.success) {
-        setAccess({ state: "closed" });
-        setProblem("Couldn’t check the configured account. Try checking again.");
-        return;
-      }
-      // A missing vault never triggers a provider check or a silent key substitution.
-      const data = status.data;
-      const keys = data.state === "ready" ? await readKeyStatus(controller.signal) : null;
-      if (controller.signal.aborted) return;
-      setVault(keys);
-      setAccess(data);
-    } catch {
-      if (!controller.signal.aborted) {
-        setAccess({ state: "closed" });
-        setProblem("Couldn’t check account access. No provider request was made.");
-      }
-    } finally {
-      if (operation.current === controller) operation.current = null;
-    }
+  function resetSelection() {
+    choose(null);
+    models.reset();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -186,18 +135,15 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
           parsedResult.data.generation.provider === selected.provider &&
           parsedResult.data.generation.model === selected.model && parsedResult.data.generation.mode === "quick") {
         setResult(parsedResult.data);
-        setAccess({ state: "spent" });
-        setVault(null);
+        models.reset(true);
       } else {
         resetSelection();
-        setAccess({ state: "unchecked" });
         setProblem(parsedResult.success && !parsedResult.data.ok ? parsedResult.data.message :
           "No valid provider result was received. Check the request allowance before trying again.");
       }
     } catch {
       if (!controller.signal.aborted) {
         resetSelection();
-        setAccess({ state: "unchecked" });
         setProblem("The connection ended before a result arrived. The provider may already have received the request.");
       }
     } finally {
@@ -213,106 +159,133 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
     operation.current = null;
     setPending(false);
     resetSelection();
-    setAccess({ state: "unchecked" });
     setProblem("Stopped waiting here. The provider may already have received the request; it won’t be repeated automatically.");
   }
 
   // A receipt identifies one sent brief. Keep it attached while the returned
   // copy is edited. A new brief opens separately and never replaces this kit.
-  const fixedBrief = pending || result !== null;
   return (
-    <div className={styles.layout}>
-      <form className={styles.panel} method="post" onSubmit={event => void submit(event)}
-        aria-labelledby={prefix + "-draft"}>
-        <h2 id={prefix + "-draft"}>Release details</h2>
-        <p>Work here without connecting a provider. This account draft stays in this tab and isn’t saved to Guest Studio or cloud storage.</p>
-        <label className={styles.field}>
-          <span>Public topic</span>
-          <input value={topic} onChange={event => { setTopic(event.currentTarget.value); setConsent(false); }} required maxLength={byokTopicLength}
-            autoComplete="off" disabled={fixedBrief} aria-describedby={prefix + "-topic-help"} />
-          <small id={prefix + "-topic-help"}>Use a public topic only. Leave out URLs, keys and private notes.</small>
-        </label>
-        <div className={styles.options}>
-          <label className={styles.field}>
-            <span>Release format</span>
-            <select value={type} onChange={event => { setType(event.currentTarget.value); setConsent(false); }} disabled={fixedBrief}>
-              <option value="">No format</option>
-              <option value="song">Song</option><option value="film">Film</option>
-              <option value="music-video">Music video</option><option value="trailer">Trailer</option>
-            </select>
-          </label>
-          <label className={styles.field}>
-            <span>Output language</span>
-            <select value={language} onChange={event => {
-              setLanguage(event.currentTarget.value === "hi" ? "hi" : "en");
-              setConsent(false);
-            }} disabled={fixedBrief}>
-              <option value="en">English</option><option value="hi">Hindi</option>
-            </select>
-          </label>
-        </div>
-        <section className={styles.provider} aria-labelledby={prefix + "-provider"}>
-          <h3 id={prefix + "-provider"}>Provider settings</h3>
-          <p role="status" className={styles.status}>{result ? "These are the details sent to " + providerName + ". Review the returned copy below." :
-            pending ? "Waiting for " + providerName + " to send a response…" : statusCopy[access.state]}</p>
-          {result && <Link href="/studio/generate" prefetch={false} target="_blank" rel="noopener noreferrer">Start a separate draft (opens in a new tab)</Link>}
-          {!result && !pending && <>
-            {access.state === "closed" && (
-              <a href="https://github.com/ThunderKhan/aftercut/blob/main/docs/BYOK-OWNER-PREVIEW.MD" target="_blank" rel="noopener noreferrer">
-                Owner setup for Linux or WSL (opens in a new tab)
-              </a>
-            )}
-            {access.state === "sign-in" && <Link href="/login" className={styles.signIn}
-              prefetch={false} target="_blank" rel="noopener noreferrer">
-              Sign in<span className="sr-only"> (opens in a new tab)</span>
-            </Link>}
-            <div className={styles.actions}>
-              {mayCheckAccess && <button type="button" onClick={() => void checkAccess()}
-                disabled={access.state === "checking"}>{access.state === "ready" ? "Refresh account access" : "Check account access"}</button>}
-              <Link href="/settings" prefetch={false} target="_blank" rel="noopener noreferrer">
-                Manage saved keys<span className="sr-only"> (opens in a new tab)</span>
+    <StudioFrame compact surface="generate" title={result ? topic : "Generate a release kit"}
+      lead={result ? "This kit stays in this tab. Check the copy before exporting." :
+        "Prepare the release details, then choose a configured provider for this request."}
+      headingRef={outcomeHeading} actionHref="/studio" actionLabel="Projects">
+      <div className={styles.layout}>
+        <dialog ref={settings} className={styles.settings} aria-labelledby={prefix + "-settings"}
+          onClose={() => setShowSettings(false)}>
+          <div className={styles.settingHeader}>
+            <h2 id={prefix + "-settings"}>Settings</h2>
+            <button className="guest-quiet" type="button" onClick={() => settings.current?.close()}>Back to release</button>
+          </div>
+          {showSettings && <ProviderKeyManager models={models} checkAccess={checkAccess} onKeysChanging={resetSelection} inStudio />}
+        </dialog>
+        {!result && (
+          <form className={styles.panel} method="post" onSubmit={event => void submit(event)}
+            aria-labelledby={prefix + "-draft"}>
+            <div className={styles.brief}>
+              <h2 id={prefix + "-draft"}>Release brief</h2>
+              <p>This draft stays in this tab. Save a copy of any words you want to keep.</p>
+              <label className={styles.field}>
+                <span>Public topic</span>
+                <input value={topic} onChange={event => { setTopic(event.currentTarget.value); setConsent(false); }} required maxLength={byokTopicLength}
+                  autoComplete="off" disabled={pending} aria-describedby={prefix + "-topic-help"} />
+                <small id={prefix + "-topic-help"}>Use a public topic only. Leave out URLs, keys and private notes.</small>
+              </label>
+              <div className={styles.options}>
+                <label className={styles.field}>
+                  <span>Release format</span>
+                  <select value={type} onChange={event => { setType(event.currentTarget.value); setConsent(false); }} disabled={pending}>
+                    <option value="">No format</option>
+                    <option value="song">Song</option><option value="film">Film</option>
+                    <option value="music-video">Music video</option><option value="trailer">Trailer</option>
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Output language</span>
+                  <select value={language} onChange={event => {
+                    setLanguage(event.currentTarget.value === "hi" ? "hi" : "en");
+                    setConsent(false);
+                  }} disabled={pending}>
+                    <option value="en">English</option><option value="hi">Hindi</option>
+                  </select>
+                </label>
+              </div>
+              <p>Prefer to write your own copy?</p>
+              <Link className="guest-text-link" href="/studio/new" target="_blank" rel="noopener noreferrer" prefetch={false}>
+                Start a separate browser draft<span className="sr-only"> (opens in a new tab)</span>
               </Link>
             </div>
-            <ProviderModelPicker providers={pickerGroups(access)} selection={choice} onChange={choose}
-              disabled={access.state !== "ready"} theme={scheme} />
-          </>}
-          {selected && !pending && <>
-            {saved && <label className={styles.consent}>
-              <input type="checkbox" checked={usingSaved} onChange={event => {
-                if (keyInput.current) keyInput.current.value = "";
-                setSingleUse(!event.currentTarget.checked);
-                setConsent(false);
-                setProblem("");
-              }} />
-              <span>Use my saved {providerName} key (fingerprint <code>{saved.fingerprint}</code>)</span>
-            </label>}
-            {!usingSaved && <label className={styles.field}>
-              <span>{providerName} key for this request</span>
-              <input type="password" ref={keyInput} autoComplete="off" spellCheck={false}
-                autoCapitalize="none" maxLength={256} required aria-describedby={prefix + "-key-help"}
-                onChange={() => setConsent(false)} />
-              <small id={prefix + "-key-help"}>This field doesn’t save a key. After changing a saved key in Settings, refresh account access here.</small>
-            </label>}
-            <p>Aftercut can’t verify your billing plan. If you can’t confirm free access, don’t send this request. Failed attempts count too.</p>
-            <label className={styles.consent}>
-              <input type="checkbox" checked={consent} onChange={event => setConsent(event.currentTarget.checked)} />
-              <span>Send my public topic, format and language to {providerName} once using {selected.model}. I’ve checked my account’s free allowance and the provider’s data terms.</span>
-            </label>
-          </>}
-          {(selected || pending) && <div className={styles.actions}>
-            <button type="submit" className="studio-primary" disabled={pending || !consent}>Generate with {providerName}</button>
-            {pending && <button type="button" onClick={stopWaiting}>Stop waiting</button>}
-          </div>}
-        </section>
-        <p className={problem ? styles.problem : "sr-only"} role="alert">{problem}</p>
-      </form>
+            <section className={styles.provider} aria-labelledby={prefix + "-provider"}>
+              <h3 id={prefix + "-provider"}>Generate five titles & copy</h3>
+              <p role="status" className={styles.status}>{pending ? "Waiting for " + providerName + " to respond…" : models.message}</p>
+              {!pending && <>
+                {access.state === "closed" && (
+                  <a href="https://github.com/ThunderKhan/aftercut/blob/main/docs/BYOK-OWNER-PREVIEW.MD" target="_blank" rel="noopener noreferrer">
+                    Owner setup for Linux or WSL (opens in a new tab)
+                  </a>
+                )}
+                {access.state === "sign-in" && <Link href="/login" className="guest-text-link"
+                  prefetch={false} target="_blank" rel="noopener noreferrer">
+                  Sign in<span className="sr-only"> (opens in a new tab)</span>
+                </Link>}
+                {mayCheckAccess && access.state === "unchecked" &&
+                  <p>This check uses eligible saved keys to refresh provider catalogs. No release copy is sent.</p>}
+                <div className={styles.actions}>
+                  {mayCheckAccess && <button type="button" className="guest-quiet" onClick={checkAccess}
+                    disabled={access.state === "checking"}>{access.state === "ready" ? "Refresh access" : "Check account access"}</button>}
+                  <button type="button" className="guest-quiet" aria-haspopup="dialog" onClick={() => {
+                    if (keyInput.current) keyInput.current.value = "";
+                    setConsent(false);
+                    setShowSettings(true);
+                    settings.current?.showModal();
+                  }}>Provider settings</button>
+                </div>
+                {access.state === "ready" && <div className={styles.generateRow}>
+                  <ProviderModelPicker providers={models.groups} selection={choice} onChange={choose} theme={scheme} />
+                  <button type="submit" className="studio-primary" disabled={!selected || !consent}>Generate</button>
+                </div>}
+              </>}
+              {selected && !pending && <>
+                {saved && <label className={styles.consent}>
+                  <input type="checkbox" checked={usingSaved} onChange={event => {
+                    if (keyInput.current) keyInput.current.value = "";
+                    setSingleUse(!event.currentTarget.checked);
+                    setConsent(false);
+                    setProblem("");
+                  }} />
+                  <span>Use my saved {providerName} key (fingerprint <code>{saved.fingerprint}</code>)</span>
+                </label>}
+                {!usingSaved && <label className={styles.field}>
+                  <span>{providerName} key for this request</span>
+                  <input type="password" ref={keyInput} autoComplete="off" spellCheck={false}
+                    autoCapitalize="none" maxLength={256} required aria-describedby={prefix + "-key-help"}
+                    onChange={() => setConsent(false)} />
+                  <small id={prefix + "-key-help"}>This field doesn’t save a key. After changing a saved key in Settings, refresh account access here.</small>
+                </label>}
+                <p>Aftercut can’t verify your billing plan. If you can’t confirm free access, don’t send this request. Failed attempts count too.</p>
+                <label className={styles.consent}>
+                  <input type="checkbox" checked={consent} onChange={event => setConsent(event.currentTarget.checked)} />
+                  <span>Send my public topic, format and language to {providerName} once using {selected.model}. I’ve checked my account’s free allowance and the provider’s data terms.</span>
+                </label>
+              </>}
+              {pending && <button className="guest-quiet" type="button" onClick={stopWaiting}>Stop waiting</button>}
+              <p className={problem ? styles.problem : "sr-only"} role="alert">{problem}</p>
+            </section>
+          </form>
+        )}
 
-      {result && <div className={styles.panel}>
-        <h2 tabIndex={-1} ref={outcomeHeading}>Review the generated kit</h2>
-        <InferenceIdentity hostId={result.generation.provider} rawModelId={result.generation.model} theme={scheme} />
-        <p>Check every factual claim before approving.</p>
-        <AccountQuickReview key={result.kit.id} kit={result.kit} />
-      </div>}
-    </div>
+        {result && <div className={styles.result}>
+          <details>
+            <summary>Submitted brief · {providerName} · {result.generation.model}</summary>
+            <InferenceIdentity hostId={result.generation.provider} rawModelId={result.generation.model} theme={scheme} />
+            <p dir="auto">{topic}</p>
+            <p>{type || "No format"} · {language === "hi" ? "Hindi" : "English"}</p>
+            <Link className="guest-text-link" href="/studio/generate" prefetch={false} target="_blank" rel="noopener noreferrer">
+              Start a separate draft (opens in a new tab)
+            </Link>
+          </details>
+          <AccountQuickReview key={result.kit.id} kit={result.kit} />
+        </div>}
+      </div>
+    </StudioFrame>
   );
 }

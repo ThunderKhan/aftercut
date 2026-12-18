@@ -1,7 +1,7 @@
 import { prepareArtwork } from "@/browser/prepare-artwork";
 import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
 import {
-  editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFields, manualCopyProjection,
+  approvedPublicKit, assessManualReadiness, editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFields, manualCopyProjection,
   type EditorialDraft, type EditorialFields, type ManualCopyDraft, type ManualCopyFields,
 } from "@/services/editorial-kit";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
@@ -160,6 +160,42 @@ export function listGuestProjects(): Promise<GuestProject[]> {
       rows.filter(row => isGuestRowOwnedBy(row, ownerId)).map(decodeProject)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)),
     ));
+  });
+}
+
+function nextStep(project: GuestProject, row: unknown) {
+  const copy = storedManualCopy(row, project);
+  if (copy && copy.inputRevision !== project.revision) return "Review brief";
+  if (!copy?.draft.title.trim()) return "Write a title";
+  if (!copy.draft.description.trim()) return "Add description";
+  if (approvedPublicKit(copy.draft, copy.draft.revision)) return "Approved";
+  return assessManualReadiness(copy.draft).canApprove ? "Review copy" : "Check copy";
+}
+
+export type ShelfEntry = { project: GuestProject; next: ReturnType<typeof nextStep> | "Check saved draft" };
+
+// One owner-scoped snapshot, with no private image reads or copy text in the list.
+export function listReleaseShelf(): Promise<ShelfEntry[]> {
+  return transactForGuest<ShelfEntry[]>(["projects", "kits"], "readonly", (ownerId, tx, read, finish) => {
+    if (!ownerId) return finish([]);
+    read(tx.objectStore("projects").getAll(), (rows: unknown[]) => {
+      const projects = rows.filter(row => isGuestRowOwnedBy(row, ownerId)).map(decodeProject)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+      let remaining = projects.length;
+      if (!remaining) return finish([]);
+      const entries: ShelfEntry[] = [];
+      projects.forEach((project, index) => {
+        read(tx.objectStore("kits").get(manualCopyKey(project.id)), (row: unknown) => {
+          try {
+            entries[index] = { project, next: nextStep(project, row) };
+          } catch (error) {
+            if (!(error instanceof GuestProjectError) || error.issue !== "unreadable") throw error;
+            entries[index] = { project, next: "Check saved draft" };
+          }
+          if (--remaining === 0) finish(entries);
+        });
+      });
+    });
   });
 }
 

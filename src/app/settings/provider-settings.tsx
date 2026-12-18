@@ -9,6 +9,7 @@ import { credentialProvider } from "@/services/credentials/contract";
 import { providerCatalog, type ProviderId } from "@/services/generation/provider-catalog";
 
 import { changeKey, readKeyStatus, type KeyChange, type MutationResult, type VaultStatus } from "./key-status";
+import { useModelAccess, type ModelAccess } from "./model-access";
 import styles from "./settings.module.css";
 
 type Feedback = { kind: "status" | "error" | "field"; text: string };
@@ -34,7 +35,7 @@ function storageSummary(vault: VaultStatus): string {
 function generationSummary(provider: CatalogProvider): string {
   if (provider.billing === "priced") return "Blocked in this preview: priced model.";
   if (provider.models.length === 0) return "No integrated model in this installation.";
-  return "Not verified in Settings. Check model access in Account generation.";
+  return "Check access to verify the exact model for this account.";
 }
 
 const actionMessages: Record<MutationResult, Feedback> = {
@@ -48,6 +49,16 @@ const actionMessages: Record<MutationResult, Feedback> = {
 };
 
 export function ProviderSettings() {
+  const models = useModelAccess(true);
+  return <ProviderKeyManager models={models} checkAccess={() => void models.checkAccess()} onKeysChanging={() => models.reset()} />;
+}
+
+export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStudio }: {
+  models: ModelAccess;
+  checkAccess: () => void;
+  onKeysChanging: () => void;
+  inStudio?: boolean;
+}) {
   const scheme = useStudioScheme();
   const [vault, setVault] = useState<VaultStatus>({ kind: "loading" });
   const [readAttempt, setReadAttempt] = useState(0);
@@ -124,6 +135,7 @@ export function ProviderSettings() {
   async function commit(change: KeyChange) {
     if (!parsedId.success || !accountStamp || write.current) return;
     const request = new AbortController();
+    onKeysChanging();
     write.current = request;
     setSelectedId(parsedId.data);
     setPending(change.kind);
@@ -208,7 +220,9 @@ export function ProviderSettings() {
       <div className={styles.accountState}>
         <p ref={storageStatus} tabIndex={-1} role="status">{storageSummary(vault)}</p>
         {vault.kind === "signed-out" && (
-          <Link href="/login" className={styles.signIn} prefetch={false}>Sign in to manage keys</Link>
+          <Link href="/login" className={styles.signIn} prefetch={false} target={inStudio ? "_blank" : undefined} rel="noopener noreferrer">
+            Sign in to manage keys{inStudio && <span className="sr-only"> (opens in a new tab)</span>}
+          </Link>
         )}
         {vault.kind === "unavailable" && (
           <button className="guest-quiet" type="button" onClick={() => {
@@ -223,6 +237,23 @@ export function ProviderSettings() {
           </a>
         )}
       </div>
+      {account && models.enabled && <section className={styles.access} aria-label="Model access">
+        <h3>Model access</h3>
+        <p>Refresh checks eligible providers with your saved keys. It sends no release copy and uses no generation attempt.</p>
+        <button className="guest-quiet" type="button" disabled={busy || models.access.state === "checking"} onClick={checkAccess}>
+          {models.access.state === "ready" ? "Refresh access" : "Check account access"}
+        </button>
+        <p role="status">{models.message}</p>
+        {models.groups.map(group => <div key={group.id}>
+          <strong>{group.label}</strong>
+          <p>{group.note ?? "Selectable in Studio"}</p>
+          {group.models.map(model => <code key={model.id}>{model.id}</code>)}
+          {!!group.candidates?.length && <details>
+            <summary>{group.candidateLabel} ({group.candidates.length})</summary>
+            <ul>{group.candidates.map(id => <li key={id}><code>{id}</code></li>)}</ul>
+          </details>}
+        </div>)}
+      </section>}
       <p className={keyStatus ? styles.status : "sr-only"} role="status">{keyStatus}</p>
       <p className={feedback?.kind === "error" ? styles.error : "sr-only"} role="alert">
         {feedback?.kind === "error" ? feedback.text : ""}
@@ -326,7 +357,7 @@ export function ProviderSettings() {
               </div>
             )}
             <section className={styles.models} aria-labelledby="provider-models">
-              <h4 id="provider-models">Model catalog</h4>
+              <h4 id="provider-models">Integrated models</h4>
               {selected.models.length === 0 ? <p>No models are listed for this provider.</p> : (
                 <>
                   <p>Catalog entries aren’t proof that a model can run. Studio shows which choices are available for a generation.</p>

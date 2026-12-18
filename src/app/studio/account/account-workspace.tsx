@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -303,15 +304,25 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
   return (
     <section className={styles.workspace} aria-label="Account draft workspace">
       {access.state === "loading" && <p role="status">Checking account project storage…</p>}
-      {access.state === "closed" && <p>Account project storage is off on this installation. Guest Studio is still available.</p>}
-      {access.state === "sign-in" && <p><Link className={styles.signIn} href="/login" prefetch={false} target="_blank" rel="noopener noreferrer">
-        Sign in<span className="sr-only"> (opens in a new tab)</span>
-      </Link>{" "}and verify your second factor before opening an account draft.</p>}
-      {access.state === "restricted" && <p>Account project storage isn’t available from this address.</p>}
-      {!ready && access.state !== "closed" && access.state !== "sign-in" && access.state !== "restricted" &&
-        access.state !== "loading" && <p>Account project access couldn’t be confirmed.</p>}
-      {access.state !== "loading" && !ready &&
-        <div><button type="button" className="guest-quiet" disabled={busy !== null} onClick={() => void refresh(Boolean(recovery))}>Check account access</button></div>}
+      {access.state !== "loading" && !ready && <div className={styles.accessIntro}>
+        <Image loading="eager" src="/landing-tempo/media/wave.webp" alt="" width={440} height={248} unoptimized />
+        <div>
+          <h2>{access.state === "sign-in" ? "Sign in to open your drafts" : "Account drafts are unavailable"}</h2>
+          {access.state === "closed" && <p>Account storage is off on this installation. You can write, approve and export in this browser.</p>}
+          {access.state === "sign-in" && <p>Verify your second factor after signing in, then check your account access.</p>}
+          {access.state === "restricted" && <p>Account project storage isn’t available from this address.</p>}
+          {access.state !== "closed" && access.state !== "sign-in" && access.state !== "restricted" &&
+            <p>Account project access couldn’t be confirmed.</p>}
+          <div className={styles.row}>
+            {access.state === "sign-in" && <Link className="studio-primary" href="/login" prefetch={false} target="_blank" rel="noopener noreferrer">
+              Sign in<span className="sr-only"> (opens in a new tab)</span>
+            </Link>}
+            <Link href="/studio" className={access.state === "sign-in" ? "guest-quiet" : "studio-primary"} prefetch={false}>Open browser drafts</Link>
+            <button type="button" className="guest-quiet" disabled={busy !== null}
+              onClick={() => void refresh(Boolean(recovery))}>Check account access</button>
+          </div>
+        </div>
+      </div>}
       <p className={feedback?.error ? styles.error : "sr-only"} role="alert">{feedback?.error ? feedback.message : ""}</p>
       <p className={feedback && !feedback.error ? styles.note : "sr-only"} role="status">{feedback && !feedback.error ? feedback.message : ""}</p>
       {ready && (

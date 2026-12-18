@@ -60,20 +60,10 @@
 .note, .projectList span { color: var(--muted); }
 .error { color: var(--studio-error); }
 
-.signIn, .linkButton {
+.linkButton {
   color: var(--studio-link);
   text-underline-offset: 0.2em;
-}
-
-.signIn {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 2.75rem;
-}
-
-.signIn:is(:hover, :focus-visible), .linkButton { text-decoration: underline; }
-
-.linkButton {
+  text-decoration: underline;
   min-block-size: 2.75rem;
   justify-self: start;
   font-size: 0.875rem;
@@ -158,4 +148,14 @@
   .columns { grid-template-columns: minmax(12rem, 0.73fr) minmax(0, 1.6fr); }
   .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel { padding: 1.5rem; }
+}
+
+.accessIntro { display:grid; align-items:center; gap:1.5rem; }
+.accessIntro img { width:min(100%,22rem); height:auto; border-radius:.875rem; }
+.accessIntro h2 { font-size:clamp(1.5rem,2.25vw,2rem); font-weight:550; letter-spacing:-.05em; }
+.accessIntro p { margin:.85rem 0 1.25rem; color:var(--muted); max-width:46ch; }
+@media(min-width:65rem) {
+  .accessIntro { grid-template-columns:minmax(0,4fr) minmax(0,6fr); padding:clamp(2rem,4vw,4rem); gap:var(--gutter);
+    background:var(--panel); border-radius:1.25rem; }
+  .accessIntro img { width:100%; aspect-ratio:1.5; object-fit:cover; }
 }

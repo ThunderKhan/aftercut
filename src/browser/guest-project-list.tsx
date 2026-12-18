@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import styles from "./release-shelf.module.css";
 
 import {
-  deleteGuestProject, GuestProjectError, guestStorageMessage, listGuestProjects, renameGuestProject,
+  deleteGuestProject, GuestProjectError, guestStorageMessage, listReleaseShelf, type ShelfEntry, renameGuestProject,
   reviewGuestProjectDeletion, type GuestDeleteReview, type RenameReview,
 } from "@/browser/guest-project-store";
 import { guestFormatLabel, guestTopic, type GuestProject } from "@/services/guest-project";
@@ -12,7 +14,7 @@ import { guestFormatLabel, guestTopic, type GuestProject } from "@/services/gues
 type Outcome =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "loaded"; projects: GuestProject[] };
+  | { kind: "loaded"; projects: ShelfEntry[] };
 type Selection = { kind: "rename" | "delete"; project: GuestProject };
 type DeleteReviewState =
   | { kind: "loading" }
@@ -230,7 +232,23 @@ function EditProjectDialog({
   );
 }
 
+const art = {
+  song: "/landing-tempo/media/velocity.webp",
+  film: "/landing/proof/blue-hour.webp",
+  "music-video": "/landing-tempo/media/pulse.webp",
+  trailer: "/landing-tempo/media/wave.webp",
+};
+
+function illustration(project: GuestProject) {
+  return project.type ? art[project.type] : "/landing-tempo/media/peak.webp";
+}
+
+function format(project: GuestProject) {
+  return [guestFormatLabel(project.type), project.language === "hi" ? "Hindi" : "English"].join(" · ");
+}
+
 export function GuestProjectList() {
+  const [query, setQuery] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -239,11 +257,11 @@ export function GuestProjectList() {
 
   useEffect(() => {
     let current = true;
-    listGuestProjects().then(
+    listReleaseShelf().then(
       (projects) => {
         if (!current) return;
         setOutcome({ kind: "loaded", projects });
-        if (attempt > 0) setNotice(projects.length === 0 ? "No local drafts found." : "Project list refreshed.");
+        if (attempt > 0) setNotice(previous => previous || (projects.length === 0 ? "No local drafts found." : "Project list refreshed."));
       },
       (error: unknown) => { if (current) setOutcome({ kind: "error", message: guestStorageMessage(error) }); },
     );
@@ -261,25 +279,30 @@ export function GuestProjectList() {
 
   function accept(project: GuestProject | null) {
     if (!selection) return;
-    const id = selection.project.id;
-    setOutcome((current) => {
-      if (current.kind !== "loaded") return current;
-      const rows = project ? current.projects.map((row) => row.id === id ? project : row) :
-        current.projects.filter((row) => row.id !== id);
-      rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
-      return { kind: "loaded", projects: rows };
-    });
     setSelection(null);
+    setQuery("");
+    refresh();
     setNotice(project ? "Draft renamed." : "Draft deleted.");
   }
 
-  return (
-    <section className="guest-shelf" aria-labelledby="guest-list-title">
-      <div className="guest-shelf-header">
-        <h2 id="guest-list-title" ref={listHeading} tabIndex={-1}>Your projects</h2>
-        {outcome.kind === "loaded" &&
-          <button className="guest-quiet" type="button" onClick={refresh}>Refresh list</button>}
+  const all = outcome.kind === "loaded" ? outcome.projects : [];
+  const search = query.trim().normalize("NFC").toLowerCase();
+  const matches = all.filter(({ project }) => project.topic.normalize("NFC").toLowerCase().includes(search));
+  const featured = search ? undefined : matches[0];
+  const others = featured ? matches.slice(1) : matches;
+
+  function actions(project: GuestProject) {
+    return (
+      <div className={styles.manage}>
+        <button type="button" aria-label={"Rename " + project.topic} onClick={() => setSelection({ kind: "rename", project })}>Rename</button>
+        <button type="button" aria-label={"Delete " + project.topic} onClick={() => setSelection({ kind: "delete", project })}>Delete</button>
       </div>
+    );
+  }
+
+  return (
+    <section className={styles.shelf} aria-labelledby="guest-list-title">
+      <h2 className={styles.listHeading} id="guest-list-title" ref={listHeading} tabIndex={-1}>Your projects</h2>
       <p className="guest-message" role="status">{notice || (outcome.kind === "loading"
         ? (attempt > 0 ? "Refreshing projects…" : "Opening browser storage…") : "")}</p>
       {outcome.kind === "error" && (
@@ -288,30 +311,56 @@ export function GuestProjectList() {
           <button className="guest-quiet" type="button" onClick={refresh}>Try again</button>
         </div>
       )}
-      {outcome.kind === "loaded" && (
-        outcome.projects.length === 0 ? (
-          <div className="guest-empty">
-            <h3>No local drafts yet.</h3>
-            <p>Start with a release topic. No account needed.</p>
+      {outcome.kind === "loaded" && <>
+        {all.length === 0 && (
+          <div className={styles.empty}>
+            <Image loading="eager" alt="" src="/landing-tempo/media/form.webp" width={440} height={248} unoptimized />
+            <div>
+              <h3>No local drafts yet.</h3>
+              <p>Choose New draft and start with a working title. Write, preview and export your YouTube copy in this browser without signing in.</p>
+              <Link href="/studio/generate" prefetch={false}>Explore account generation <span aria-hidden="true">→</span></Link>
+            </div>
           </div>
-        ) : (
-          <ul className="guest-projects">
-            {outcome.projects.map((project) => (
-              <li key={project.id}>
-                <div className="guest-project-summary">
-                  <p className="studio-marker">{guestFormatLabel(project.type)}</p>
-                  <Link className="guest-project-link" href={"/studio/project/" + project.id} prefetch={false}>{project.topic}</Link>
-                  <time dateTime={project.updatedAt}>Updated {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(project.updatedAt))}</time>
-                </div>
-                <div className="guest-actions">
-                  <button className="guest-quiet" type="button" aria-label={"Rename " + project.topic} onClick={() => setSelection({ kind: "rename", project })}>Rename</button>
-                  <button className="guest-quiet guest-delete-trigger" type="button" aria-label={"Delete " + project.topic} onClick={() => setSelection({ kind: "delete", project })}>Delete</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )
-      )}
+        )}
+        {featured && <article className={styles.feature}>
+          <Image loading="eager" src={illustration(featured.project)} alt="" width={960} height={540} unoptimized />
+          <details className={styles.more}>
+            <summary aria-label={"Manage " + featured.project.topic}>•••</summary>
+            {actions(featured.project)}
+          </details>
+          <div className={styles.featureText}>
+            <p>{featured.next === "Approved" ? "Approved in this browser" : "Continue working"}</p>
+            <h3 dir="auto">{featured.project.topic}</h3>
+            <p>{format(featured.project)}</p>
+            <div className={styles.featureActions}>
+              <Link aria-label={featured.project.topic} href={"/studio/project/" + featured.project.id + (featured.next === "Approved" ? "?view=review" : "")} prefetch={false}>
+                {featured.next === "Approved" ? "Open approved kit" : featured.next} <span aria-hidden="true">→</span>
+              </Link>
+              <Link href={"/studio/project/" + featured.project.id + "?view=brief"} prefetch={false}>Open brief</Link>
+            </div>
+          </div>
+        </article>}
+        <div className={styles.controls}>
+          <span>This browser</span>
+          {all.length > 0 && <input type="search" aria-label="Find a release" placeholder="Find a release" value={query}
+            onChange={event => setQuery(event.target.value)} />}
+          <button type="button" onClick={refresh}>Refresh list</button>
+        </div>
+        {search && !matches.length && <p className="guest-message">No releases match this search.</p>}
+        {others.length > 0 && <ul className={styles.list} aria-label={search ? "Search results" : "Other releases"}>
+          {others.map(({ project, next }) => (
+            <li key={project.id}>
+              <Link aria-label={project.topic} href={"/studio/project/" + project.id + (next === "Approved" ? "?view=review" : "")} prefetch={false}>
+                <Image alt="" width={96} height={54} src={illustration(project)} unoptimized />
+                <div><h3 dir="auto">{project.topic}</h3><span>{format(project)}</span></div>
+                <span>{next}</span>
+              </Link>
+              <time dateTime={project.updatedAt}>Brief updated {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(project.updatedAt))}</time>
+              {actions(project)}
+            </li>
+          ))}
+        </ul>}
+      </>}
       {selection && <EditProjectDialog selection={selection} fallbackFocus={listHeading} onClose={() => setSelection(null)} onSave={accept} />}
     </section>
   );

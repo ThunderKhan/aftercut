@@ -9,8 +9,8 @@ export default function StudioPage() {
   return (
     <StudioFrame
       surface="projects"
-      title="Projects"
-      lead="Open a release in progress or start a new draft. These projects are saved in this browser."
+      title="Releases"
+      lead="Browser projects"
       actionHref="/studio/new"
       actionLabel="New draft"
     >

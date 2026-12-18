@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { getGuestPreviewArtwork, type GuestEditorialScope } from "@/browser/guest-project-store";
 
+import { ReleasePreview } from "./release-preview";
 import styles from "./release-lens.module.css";
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
   title: string;
   description: string;
   stale: boolean;
+  hashtags?: string;
 };
 
 // No object URLs, original files, image optimizer or network requests. Mount
@@ -59,12 +61,9 @@ function LocalCover({ scope, artworkId }: { scope: GuestEditorialScope; artworkI
   );
 }
 
-// A view of the two editor fields, not an approved projection or an export.
+// A view of the editor fields, not an approved projection or an export.
 // Width, clipping and private artwork are transient display preferences.
-export function ReleaseLens({ scope, artworkId, title, description, stale }: Props) {
-  const id = useId();
-  const [width, setWidth] = useState<"desktop" | "phone">("desktop");
-  const [full, setFull] = useState(false);
+export function ReleaseLens({ scope, artworkId, title, description, hashtags = "", stale }: Props) {
   const [showArtwork, setShowArtwork] = useState(false);
   const cover = !stale && showArtwork ? artworkId : null;
 
@@ -83,29 +82,9 @@ export function ReleaseLens({ scope, artworkId, title, description, stale }: Pro
   }, [cover]);
 
   return (
-    <section className={styles.lens} aria-labelledby={id + "-heading"}>
-      <div className={styles.toolbar}>
-        <h4 id={id + "-heading"}>Release Lens</h4>
-        <fieldset className={styles.widths}>
-          <legend className="sr-only">Preview width</legend>
-          <label><input type="radio" name={id} checked={width === "desktop"} onChange={() => setWidth("desktop")} /> Desktop</label>
-          <label><input type="radio" name={id} checked={width === "phone"} onChange={() => setWidth("phone")} /> Phone</label>
-        </fieldset>
-      </div>
-      <p className={styles.note}>
-        Approximate YouTube preview of the title and description. Clipping here isn’t a publishing limit.
-      </p>
-      <div className={styles.stage} data-width={width} data-full={full}>
-        {cover && <LocalCover key={cover} scope={scope} artworkId={cover} />}
-        <div className={styles.copy}>
-          <p className={styles.title} dir="auto">{title.trim() || <span>Add a title above</span>}</p>
-          <p className={styles.description} dir="auto">{description.trim() || <span>Add a description above</span>}</p>
-        </div>
-      </div>
-      <div className={styles.controls}>
-        <label>
-          <input type="checkbox" checked={full} onChange={event => setFull(event.currentTarget.checked)} /> Show full text
-        </label>
+    <ReleasePreview title={title} description={description} hashtags={hashtags}
+      artwork={cover && <LocalCover key={cover} scope={scope} artworkId={cover} />}
+      controls={<>
         {stale ? <p>Saved revision changed. Only your local text is shown.</p> :
           artworkId ? (
             <label>
@@ -113,8 +92,7 @@ export function ReleaseLens({ scope, artworkId, title, description, stale }: Pro
               Show saved artwork here only
             </label>
           ) : <p>Text only. No image was kept for this draft.</p>}
-      </div>
-      {cover && <p className={styles.note}>Artwork stays on this device and never enters the export. It hides when you leave this window.</p>}
-    </section>
+        {cover && <p className={styles.note}>Artwork stays on this device and hides when you leave this window.</p>}
+      </>} />
   );
 }

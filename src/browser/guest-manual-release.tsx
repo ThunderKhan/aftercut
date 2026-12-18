@@ -8,15 +8,17 @@ import {
 } from "@/browser/guest-project-store";
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleaseLens } from "@/browser/release-lens";
-import { ReleasePassport } from "@/browser/release-passport";
+import { PublicFields, ReleasePassport } from "@/browser/release-passport";
 import {
-  applyManualCopyRebase, approvedPublicKit, assessManualReadiness, editorialStorageLimits, manualCopyFieldOrder,
+  applyManualCopyRebase, approvedPublicKit, assessManualReadiness, editorialStorageLimits, manualCopyFieldOrder, manualCopyProjection,
   planManualCopyRebase, type ManualCopyChoices, type ManualCopyField, type ManualCopyFields, type ManualCopyRebase,
 } from "@/services/editorial-kit";
 import type { GuestProject } from "@/services/guest-project";
 import { publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
 import type { ReleaseDownloadFormat } from "@/services/release-export";
 
+import type { GuestStage } from "./release-steps";
+import workbench from "./release-workbench.module.css";
 import styles from "./guest-project-workflow.module.css";
 
 const labels = { title: "Title", description: "Description", hashtags: "Hashtags", tags: "YouTube tags" } as const;
@@ -37,7 +39,10 @@ function editable(copy: StoredManualCopy | null): ManualCopyFields {
   return { title, description, hashtags, tags };
 }
 
-export function GuestManualRelease({ project, initial, onDirtyChange }: {
+export function GuestManualRelease({ project, initial, onDirtyChange, stage, setStage, onBusyChange }: {
+  stage: GuestStage;
+  setStage: (value: GuestStage) => void;
+  onBusyChange: (busy: boolean) => void;
   project: GuestProject;
   initial: StoredManualCopy | null;
   onDirtyChange: (dirty: boolean) => void;
@@ -131,6 +136,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
     if (running.current) return;
     running.current = true;
     setBusy(true);
+    onBusyChange(true);
     setNotice("");
     setProblem("");
     setClipboard(null);
@@ -146,6 +152,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
     } finally {
       running.current = false;
       setBusy(false);
+      onBusyChange(false);
     }
   }
 
@@ -157,6 +164,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
       if (firstInvalid) {
         setProblem("");
         setNotice("");
+        setStage("copy");
         setInvalidFocus({ field: firstInvalid });
         return;
       }
@@ -164,7 +172,8 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
     void operate(async () => {
       const saved = await saveGuestManualCopy(project, base ? manualCopyStamp(base) : null, draft, approve);
       accept(saved);
-      setNotice(approve ? "Approved this saved revision for copy and download." : "Saved your copy to this browser.");
+      if (approve) requestAnimationFrame(() => document.getElementById("studio-release-copy")?.focus());
+      setNotice(approve ? "" : "Saved your copy to this browser.");
     });
   }
 
@@ -242,163 +251,207 @@ export function GuestManualRelease({ project, initial, onDirtyChange }: {
   }
 
   const readOnly = busy || earlier || comparison !== null;
+  const projection = stage === "review" && !approved ? manualCopyProjection(draft) : null;
+
+  function goTo(next: GuestStage) {
+    setStage(next);
+    requestAnimationFrame(() => document.getElementById("studio-release-copy")?.focus());
+  }
+
   return (
-    <section className={styles.manual} aria-labelledby={id + "-writing"}>
-      <div className={styles.row}>
-        <h3 id={id + "-writing"} ref={editingHeading} tabIndex={-1}>Write the public kit</h3>
-        <p className={styles.state}>
-          {comparing ? "Comparing drafts" : earlier ? "Earlier brief" : needsLatest ? "Saved copy changed" :
-            dirty ? "Unsaved changes" : approved ? "Approved revision" :
-              base ? requiresFreshApproval ? "Ready for review" : "Saved draft" : "Not yet saved"}
-        </p>
-      </div>
-      <p className={styles.note}>Write your own title and description. Save before leaving this project.</p>
-      {earlier && (
-        <div className={styles.decision}>
-          <p>The brief changed after this copy was saved. Your words are intact; the old approval doesn’t apply.</p>
-          <button type="button" className="guest-quiet" disabled={busy || needsLatest || comparison !== null} onClick={carryForward}>
-            Bring copy forward
-          </button>
-        </div>
-      )}
-      {needsLatest && !needsReopen && !comparison && (
-        <button type="button" className="guest-quiet" disabled={busy} onClick={reviewLatest}>Check latest saved copy</button>
-      )}
-      {comparison && (
-        <section className={styles.decision} aria-labelledby={id + "-compare"}>
-          <h4 id={id + "-compare"} ref={comparisonHeading} tabIndex={-1}>Review the two copies</h4>
-          {!comparison.saved && <p>There’s no saved copy now. Keeping any of your edits will start a new draft.</p>}
-          {comparison.saved && comparison.saved.inputRevision !== project.revision && (
-            <p>The saved words belong to an earlier brief. Bring them forward separately before saving or approving.</p>
-          )}
-          <p>
-            {comparison.plan.conflicts.length > 0
-              ? "Choose a version for each field that changed in both copies. Other edits are kept."
-              : "The edits don’t conflict. You can keep the changes from both copies."}
-            {" "}Nothing is saved or approved by these choices.
-          </p>
-          {comparison.plan.conflicts.map(conflict => (
-            <fieldset key={conflict.field} className={styles.compareField}>
-              <legend>{labels[conflict.field]}</legend>
-              <div className={styles.compareOptions}>
-                {(["mine", "saved"] as const).map(choice => (
-                  <div key={choice}>
-                    <label>
-                      <input type="radio" name={id + "-compare-" + conflict.field} value={choice}
-                        checked={comparison.choices[conflict.field] === choice}
-                        onChange={() => setComparison(current => current
-                          ? { ...current, choices: { ...current.choices, [conflict.field]: choice } } : current)} />
-                      {choice === "mine" ? "Use my edit" : "Use saved text"}
-                    </label>
-                    <p dir="auto">{conflict[choice] || "Empty"}</p>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-          ))}
-          <div className={styles.actions}>
-            <button type="button" className="studio-primary" disabled={!resolved} onClick={() => {
-              if (!resolved) return;
-              setBase(comparison.saved);
-              setDraft(resolved);
-              setNeedsLatest(false);
-              setRequiresFreshApproval(true);
-              finishComparison("Opened the combined copy. Review it before saving or approving.");
-            }}>{comparison.plan.conflicts.length > 0 ? "Use selected versions" : "Use combined copy"}</button>
-            <button type="button" className="guest-quiet" onClick={() => {
-              accept(comparison.saved, true);
-              finishComparison(comparison.saved ? "Opened the saved copy. Approve it here before exporting." :
-                "Discarded the unsaved edits. There’s no saved copy.");
-            }}>Discard my unsaved edits</button>
-            <button type="button" className="guest-quiet" onClick={() => {
-              finishComparison("Kept your unsaved edits. Check the saved copy again before saving or approving.");
-            }}>Skip comparison for now</button>
+    <div className={workbench.desk} data-stage={stage}>
+      <section hidden={stage === "preview"} className={styles.manual} aria-labelledby={id + "-writing"}>
+        <div className={stage === "copy" ? styles.manualTop : undefined}>
+          <div className={stage === "review" && approved ? "sr-only" : styles.row}>
+            <h3 id={id + "-writing"} ref={editingHeading} tabIndex={-1}>
+              {stage === "review" ? approved ? "Ready to export" : "Check the public copy" : "Manual draft"}
+            </h3>
+            <p className={styles.state}>
+              {comparing ? "Comparing drafts" : earlier ? "Earlier brief" : needsLatest ? "Saved copy changed" :
+                busy ? "Working…" : dirty ? "Unsaved changes" : approved ? "Approved revision" :
+                  base ? requiresFreshApproval ? "Ready for review" : "Saved in this browser" : "Not yet saved"}
+            </p>
           </div>
-        </section>
-      )}
-      <form onSubmit={event => { event.preventDefault(); save(false); }}>
-        <div className={styles.editorFields}>
-          {fields.map(field => {
-            const findings = readiness.findings.filter(item => item.field === field)
-              .sort((a, b) => findingOrder[a.severity] - findingOrder[b.severity]);
-            const visible = approvalAttempted || draft[field].trim() ? findings : [];
-            const input = {
-              id: id + "-" + field, name: field, value: draft[field], maxLength: editorialStorageLimits[field], readOnly,
-              autoComplete: "off",
-              "aria-describedby": id + "-" + field + "-help",
-              "aria-invalid": visible.some(item => item.severity === "blocking") || undefined,
-            };
-            return (
-              <div className={styles.field} key={field}>
-                <label htmlFor={input.id}>{labels[field]}</label>
-                {field === "title"
-                  ? <input {...input} type="text" onChange={event => change(field, event.currentTarget.value)} />
-                  : <textarea {...input} rows={field === "description" ? 6 : 3} onChange={event => change(field, event.currentTarget.value)} />}
-                <div id={id + "-" + field + "-help"} className={styles.note}>
-                  {field === "title" ? "Required, on one line." : field === "description" ? "Required." :
-                    field === "hashtags" ? "Optional. Separate entries with spaces or line breaks." : "Optional. One tag per line, without #."}
-                  {visible.length > 0 && <ul className={styles.findings}>
-                    {visible.slice(0, 3).map((finding, i) => <li key={finding.code + "-" + i}>
-                      <strong>{finding.severity === "blocking" ? "Fix:" : finding.severity === "advisory" ? "Review:" : "Not verified:"}</strong>{" "}
-                      {finding.itemIndex !== undefined && "Item " + (finding.itemIndex + 1) + ". "}{finding.message}
-                    </li>)}
-                  </ul>}
-                  {visible.length > 3 && <details><summary>More findings</summary><ul className={styles.findings}>
-                    {visible.slice(3).map((finding, i) => <li key={finding.code + "-" + i}>
-                      <strong>{finding.severity === "blocking" ? "Fix:" : finding.severity === "advisory" ? "Review:" : "Not verified:"}</strong>{" "}
-                      {finding.itemIndex !== undefined && "Item " + (finding.itemIndex + 1) + ". "}{finding.message}
-                    </li>)}
-                  </ul></details>}
+          {stage === "copy" && <div className={styles.actions}>
+            <button type="submit" form={id + "-copy"} className="guest-quiet" disabled={!dirty || readOnly || needsLatest}>Save draft</button>
+            <button type="button" className="studio-primary" disabled={busy || comparing} onClick={() => goTo("review")}>
+              {approved ? "Open export" : "Review kit"} <span aria-hidden="true">→</span>
+            </button>
+          </div>}
+        </div>
+        {blockedApproval && <p className={styles.note}>This saved approval needs review. Check the marked fields.</p>}
+        <p role="alert" className={problem ? "guest-error" : "sr-only"}>{problem}</p>
+        <p role="status" className={notice ? styles.note : "sr-only"}>{notice}</p>
+        {earlier && (
+          <div className={styles.decision}>
+            <p>The brief changed after this copy was saved. Your words are intact; the old approval doesn’t apply.</p>
+            <button type="button" className="guest-quiet" disabled={busy || needsLatest || comparison !== null} onClick={carryForward}>
+              Bring copy forward
+            </button>
+          </div>
+        )}
+        {needsLatest && !needsReopen && !comparison && (
+          <button type="button" className="guest-quiet" disabled={busy} onClick={reviewLatest}>Check latest saved copy</button>
+        )}
+        {comparison && (
+          <section className={styles.decision} aria-labelledby={id + "-compare"}>
+            <h4 id={id + "-compare"} ref={comparisonHeading} tabIndex={-1}>Review the two copies</h4>
+            {!comparison.saved && <p>There’s no saved copy now. Keeping any of your edits will start a new draft.</p>}
+            {comparison.saved && comparison.saved.inputRevision !== project.revision && (
+              <p>The saved words belong to an earlier brief. Bring them forward separately before saving or approving.</p>
+            )}
+            <p>
+              {comparison.plan.conflicts.length > 0
+                ? "Choose a version for each field that changed in both copies. Other edits are kept."
+                : "The edits don’t conflict. You can keep the changes from both copies."}
+              {" "}Nothing is saved or approved by these choices.
+            </p>
+            {comparison.plan.conflicts.map(conflict => (
+              <fieldset key={conflict.field} className={styles.compareField}>
+                <legend>{labels[conflict.field]}</legend>
+                <div className={styles.compareOptions}>
+                  {(["mine", "saved"] as const).map(choice => (
+                    <div key={choice}>
+                      <label>
+                        <input type="radio" name={id + "-compare-" + conflict.field} value={choice}
+                          checked={comparison.choices[conflict.field] === choice}
+                          onChange={() => setComparison(current => current
+                            ? { ...current, choices: { ...current.choices, [conflict.field]: choice } } : current)} />
+                        {choice === "mine" ? "Use my edit" : "Use saved text"}
+                      </label>
+                      <p dir="auto">{conflict[choice] || "Empty"}</p>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-        <section className={styles.readiness} id="review-release-kit" tabIndex={-1} aria-labelledby={id + "-checks"}>
-          <h4 id={id + "-checks"}>Review and approve</h4>
-          <p className={styles.note}>Check spoilers, claims and private details yourself. Approval unlocks local export, not publication.</p>
-          <p role="status" className={approvalAttempted && invalidFields.length > 0 ? styles.note : "sr-only"}>
-            {approvalAttempted && invalidFields.length > 0
-              ? invalidFields.length === 1 ? "Fix the marked field before approving." :
-                "Fix the " + invalidFields.length + " marked fields before approving."
-              : ""}
-          </p>
-          <div className={styles.actions}>
-            <button type="submit" className="guest-quiet" disabled={!dirty || readOnly || needsLatest}>Save draft</button>
-            <button type="button" className="studio-primary" disabled={Boolean(approved) || readOnly || needsLatest}
-              onClick={() => save(true)}>Approve for export</button>
+              </fieldset>
+            ))}
+            <div className={styles.actions}>
+              <button type="button" className="studio-primary" disabled={!resolved} onClick={() => {
+                if (!resolved) return;
+                setBase(comparison.saved);
+                setDraft(resolved);
+                setNeedsLatest(false);
+                setRequiresFreshApproval(true);
+                finishComparison("Opened the combined copy. Review it before saving or approving.");
+              }}>{comparison.plan.conflicts.length > 0 ? "Use selected versions" : "Use combined copy"}</button>
+              <button type="button" className="guest-quiet" onClick={() => {
+                accept(comparison.saved, true);
+                finishComparison(comparison.saved ? "Opened the saved copy. Approve it here before exporting." :
+                  "Discarded the unsaved edits. There’s no saved copy.");
+              }}>Discard my unsaved edits</button>
+              <button type="button" className="guest-quiet" onClick={() => {
+                finishComparison("Kept your unsaved edits. Check the saved copy again before saving or approving.");
+              }}>Skip comparison for now</button>
+            </div>
+          </section>
+        )}
+        <form hidden={stage !== "copy"} id={id + "-copy"} onSubmit={event => { event.preventDefault(); save(false); }}>
+          <div className={styles.editorFields}>
+            {fields.map(field => {
+              const findings = readiness.findings.filter(item => item.field === field)
+                .sort((a, b) => findingOrder[a.severity] - findingOrder[b.severity]);
+              const visible = approvalAttempted || draft[field].trim() ? findings : [];
+              const input = {
+                id: id + "-" + field, name: field, value: draft[field], maxLength: editorialStorageLimits[field], readOnly,
+                autoComplete: "off",
+                "aria-describedby": id + "-" + field + "-help",
+                "aria-invalid": visible.some(item => item.severity === "blocking") || undefined,
+              };
+              return (
+                <div className={styles.field} key={field}>
+                  <div className={styles.row}>
+                    <label htmlFor={input.id}>{labels[field]}</label>
+                    <span className={styles.count}>{field === "hashtags" ? readiness.hashtags.separate + " separate" :
+                      readiness.lengths[field].codePoints + " / " + readiness.lengths[field].limit}</span>
+                  </div>
+                  {field === "title"
+                    ? <input {...input} placeholder="Your YouTube title" type="text" onChange={event => change(field, event.currentTarget.value)} />
+                    : <textarea {...input} rows={field === "description" ? 4 : 2}
+                      placeholder={field === "description" ? "Introduce your release…" : field === "hashtags" ? "#YourRelease" : "One tag per line"} onChange={event => change(field, event.currentTarget.value)} />}
+                  <div id={id + "-" + field + "-help"} className={styles.note}>
+                    {field === "title" || field === "description" ? <span className="sr-only">
+                      {field === "title" ? "Required, on one line." : "Required."}
+                    </span> : field === "hashtags" ? "Optional. Separate with spaces or line breaks." : "Optional. One per line, without #."}
+                    {visible.length > 0 && <ul className={styles.findings}>
+                      {visible.slice(0, 3).map((finding, i) => <li key={finding.code + "-" + i}>
+                        <strong>{finding.severity === "blocking" ? "Fix:" : finding.severity === "advisory" ? "Review:" : "Not verified:"}</strong>{" "}
+                        {finding.itemIndex !== undefined && "Item " + (finding.itemIndex + 1) + ". "}{finding.message}
+                      </li>)}
+                    </ul>}
+                    {visible.length > 3 && <details><summary>More findings</summary><ul className={styles.findings}>
+                      {visible.slice(3).map((finding, i) => <li key={finding.code + "-" + i}>
+                        <strong>{finding.severity === "blocking" ? "Fix:" : finding.severity === "advisory" ? "Review:" : "Not verified:"}</strong>{" "}
+                        {finding.itemIndex !== undefined && "Item " + (finding.itemIndex + 1) + ". "}{finding.message}
+                      </li>)}
+                    </ul></details>}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </section>
-      </form>
-      <p role="alert" className={problem ? "guest-error" : "sr-only"}>{problem}</p>
-      <p role="status" className={notice ? styles.note : "sr-only"}>{notice}</p>
-      <ReleaseLens key={[project.id, project.revision, project.artwork?.id, earlier, needsLatest].join(":")}
-        scope={project} artworkId={project.artwork?.retention === "keep-resized" ? project.artwork.id : null}
-        title={draft.title} description={draft.description} stale={earlier || needsLatest || comparison !== null} />
-      <ReleasePassport kit={approved} state={approved ? "approved" : needsLatest || comparison ? "stale" : blockedApproval ? "blocked" :
-        base?.draft.approvedRevision && !requiresFreshApproval ? "changed" : "draft"} actions={
-        <div className={styles.actions}>
-          <label className={styles.field}>
-            <span>What to copy</span>
-            <select disabled={busy || !approved} value={selectedCopy} onChange={event => {
-              const option = copyOptions.find(([field]) => field === event.currentTarget.value);
-              if (!option) return;
-              setClipboard(null);
-              setNotice("");
-              setCopyField(option[0]);
-            }}>
-              {copyOptions.map(([field, label]) => (
-                <option key={field} value={field} disabled={Boolean(approved && !publicCopyText(approved, field))}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <button type="button" disabled={busy || !approved} className="guest-quiet" onClick={copy}>Copy approved selection</button>
-          <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={busy || !approved} onDownload={download} />
-        </div>
-      } />
-      {clipboard !== null && <label className={styles.field}>Copy the approved selection manually
-        <textarea ref={feedback} value={clipboard} readOnly rows={5} />
-      </label>}
-    </section>
+          {approvalAttempted && invalidFields.length > 0 && <p role="status" className={styles.note}>
+            Fix the marked fields before approving.
+          </p>}
+          <div className={styles.actions}>
+            <button type="button" className="guest-quiet" disabled={busy} onClick={() => goTo("preview")}>Preview copy</button>
+            <p className={styles.note}>Save before leaving. Your draft stays in this browser.</p>
+          </div>
+        </form>
+        {stage === "review" && !approved && (
+          <section className={styles.readiness} aria-label="Before approval">
+            {projection?.success && <PublicFields kit={projection.data} />}
+            {readiness.findings.length > 0 && (
+              <ul className={styles.findings}>
+                {readiness.findings.slice(0, 4).map((finding, i) => (
+                  <li key={i}>{labels[finding.field]} · {finding.message}</li>
+                ))}
+                {readiness.findings.length > 4 && <li>See the remaining checks in Release copy.</li>}
+              </ul>
+            )}
+            <p className={styles.note}>Check spoilers, claims and private details. Approval saves this revision in your browser and unlocks export.</p>
+            <div className={styles.actions}>
+              <button type="button" className="guest-quiet" disabled={busy} onClick={() => goTo("copy")}>Edit copy</button>
+              <button type="button" className="studio-primary" disabled={readOnly || needsLatest} onClick={() => save(true)}>
+                {invalidFields.length ? "Fix marked fields" : "Approve for export"}
+              </button>
+            </div>
+          </section>
+        )}
+        {stage === "review" && approved && <ReleasePassport kit={approved} state="approved" actions={
+          <div className={styles.actions}>
+            <label className={styles.field}>
+              <span>What to copy</span>
+              <select disabled={busy || !approved} value={selectedCopy} onChange={event => {
+                const option = copyOptions.find(([field]) => field === event.currentTarget.value);
+                if (!option) return;
+                setClipboard(null);
+                setNotice("");
+                setCopyField(option[0]);
+              }}>
+                {copyOptions.map(([field, label]) => (
+                  <option key={field} value={field} disabled={Boolean(approved && !publicCopyText(approved, field))}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" disabled={busy || !approved} className="guest-quiet" onClick={copy}>Copy approved selection</button>
+            <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={busy || !approved} onDownload={download} />
+          </div>
+        } />}
+        {stage === "review" && approved && clipboard !== null && <label className={styles.field}>Copy the approved selection manually
+          <textarea ref={feedback} value={clipboard} readOnly rows={5} />
+        </label>}
+      </section>
+      {stage !== "brief" && <div className={workbench.preview}>
+        <ReleaseLens key={[project.id, project.revision, project.artwork?.id, earlier, needsLatest].join(":")}
+          scope={project} artworkId={project.artwork?.retention === "keep-resized" ? project.artwork.id : null}
+          title={draft.title} hashtags={draft.hashtags} description={draft.description} stale={earlier || needsLatest || comparison !== null} />
+        {stage === "preview" && <div className={workbench.actions}>
+          <button type="button" className="guest-quiet" disabled={busy} onClick={() => goTo("copy")}>Edit copy</button>
+          <button type="button" className="studio-primary" disabled={busy} onClick={() => goTo("review")}>
+            {approved ? "Open export" : "Review kit"} →
+          </button>
+        </div>}
+      </div>}
+    </div>
   );
 }

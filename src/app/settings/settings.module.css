@@ -266,3 +266,9 @@
     padding: 1.5rem;
   }
 }
+
+.access { display:grid; gap:.6rem; align-items:center; justify-items:start; border-block:1px solid var(--studio-rule); padding-block:1.25rem; font-size:.875rem; }
+.access h3 { font-size:1.1rem; font-weight:590; }
+.access > div { width:100%; border-top:1px solid var(--hairline); padding-top:.6rem; overflow-wrap:anywhere; }
+.access summary { padding-block:.65rem; color:var(--studio-link); }
+.access code { font-size:.8rem; }

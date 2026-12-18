@@ -3,9 +3,12 @@
 import { useId, useMemo, useRef, useState } from "react";
 
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
-import { ReleasePassport } from "@/browser/release-passport";
+import { ReleaseSteps, type KitStage } from "@/browser/release-steps";
+import { ReleasePreview } from "@/browser/release-preview";
+import workbench from "@/browser/release-workbench.module.css";
+import { ReleasePassport, PublicFields } from "@/browser/release-passport";
 import {
-  approvedPublicKit, editorialProjection, editorialStorageLimits, initialEditorialDraft,
+  approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits, initialEditorialDraft,
   type EditorialFields, type GeneratedKit,
 } from "@/services/editorial-kit";
 import { publicCopyFieldNames, publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
@@ -43,6 +46,12 @@ function FieldIssues({ id, messages }: { id: string; messages: readonly string[]
 
 export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
   const prefix = useId();
+  const [stage, setStage] = useState<KitStage>("titles");
+  const heading = useRef<HTMLHeadingElement>(null);
+  function navigate(value: KitStage) {
+    setStage(value);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
   const [{ draft, hadApproval }, setReview] = useState(() => ({ draft: initialEditorialDraft(kit), hadApproval: false }));
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
@@ -89,11 +98,13 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
     const projection = check ?? editorialProjection(draft);
     if (!projection.success) {
       setAttempted(true);
+      setStage("copy");
       const first = fields.find(field => projection.error.issues.some(issue => issue.path[0] === field));
       requestAnimationFrame(() => document.getElementById(first ? fieldId(first) : prefix + "-approval-help")?.focus());
       return;
     }
     clearActionFeedback();
+    requestAnimationFrame(() => heading.current?.focus());
     setReview(current => current.draft.revision === draft.revision
       ? { hadApproval: true, draft: { ...current.draft, approvedRevision: current.draft.revision } }
       : current);
@@ -121,90 +132,137 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
 
   const formIssue = check && !check.success && fields.every(field => problems[field].length === 0);
 
+  const projection = stage === "review" ? editorialProjection(draft) : null;
+  const readiness = useMemo(() => assessEditorialReadiness(draft), [draft]);
+  function count(field: ReviewField) {
+    return field === "hashtags" ? readiness.hashtags.separate + " separate" :
+      readiness.lengths[field].codePoints + " / " + readiness.lengths[field].limit;
+  }
+
   return (
     <section className={styles.review} aria-label="Edit and approve this release">
-      <label className={styles.field} htmlFor={prefix + "-strategy"}>
-        <span>Title strategy</span>
-        <select id={prefix + "-strategy"} value={draft.selectedTitle} onChange={event => {
-          const choice = kit.titles.find(item => item.strategy === event.currentTarget.value);
-          if (choice) edit({ selectedTitle: choice.strategy });
-        }}>
-          {kit.titles.map(({ strategy }, index) => <option key={strategy} value={strategy}>{index + 1}. {strategy}</option>)}
-        </select>
-      </label>
-      <div className={styles.field}>
-        <label htmlFor={fieldId("title")}>Selected title</label>
-        <input {...guidanceFor("title")} value={draft.titles[draft.selectedTitle]}
-          maxLength={editorialStorageLimits.title} onChange={event =>
-            edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />
-        <FieldIssues id={fieldId("title") + "-issues"} messages={problems.title} />
+      <ReleaseSteps steps={["titles", "copy", "preview", "review"]} current={stage} onChange={navigate} />
+      <div className={styles.reviewHeading}>
+        <h2 ref={heading} tabIndex={-1}>
+          {stage === "titles" ? "Choose a title" : stage === "copy" ? "Release copy" : stage === "preview" ? "Preview" :
+            kitForExport ? "Ready to export" : "Review your kit"}
+        </h2>
+        <span>{kitForExport ? "Approved" : hadApproval ? "Approval cleared" : "Draft"} · This tab only</span>
       </div>
-      <div className={styles.field}>
-        <label htmlFor={fieldId("description")}>Description</label>
-        <textarea {...guidanceFor("description")} rows={6} value={draft.description} maxLength={editorialStorageLimits.description}
-          onChange={event => edit({ description: event.currentTarget.value })} />
-        <FieldIssues id={fieldId("description") + "-issues"} messages={problems.description} />
-      </div>
-      <div className={styles.options}>
-        <div className={styles.field}>
-          <label htmlFor={fieldId("hashtags")}>Hashtags</label>
-          <textarea {...guidanceFor("hashtags")} rows={4} value={draft.hashtags} maxLength={editorialStorageLimits.hashtags}
-            onChange={event => edit({ hashtags: event.currentTarget.value })} />
-          <FieldIssues id={fieldId("hashtags") + "-issues"} messages={problems.hashtags} />
-        </div>
-        <div className={styles.field}>
-          <label htmlFor={fieldId("tags")}>YouTube tags (one per line)</label>
-          <textarea {...guidanceFor("tags")} rows={4} value={draft.tags} maxLength={editorialStorageLimits.tags}
-            onChange={event => edit({ tags: event.currentTarget.value })} />
-          <FieldIssues id={fieldId("tags") + "-issues"} messages={problems.tags} />
-        </div>
-      </div>
-      <div className={approval.decision}>
-        <p id={prefix + "-approval-help"} tabIndex={formIssue ? -1 : undefined}>
-          {formIssue
-            ? "This revision can’t be approved yet. Review the four public fields and try again."
-            : "Approval unlocks copy and download for this revision in this tab. It does not publish anything."}
-        </p>
-        <div className={styles.actions}>
-          <button type="button" className={"studio-primary " + approval.primary} aria-disabled={kitForExport ? true : undefined}
-            aria-describedby={prefix + "-approval-help"} onClick={approve}>Approve for export</button>
-        </div>
-      </div>
-      <ReleasePassport transient kit={kitForExport} state={kitForExport ? "approved" : hadApproval ? "changed" : "draft"} actions={
-        <div className={approval.copyActions}>
-          <label className={styles.field}>
-            <span>What to copy</span>
-            <select value={copyField} disabled={!kitForExport} onChange={event => {
-              const option = copyOptions.find(([field]) => field === event.currentTarget.value);
-              if (!option) return;
-              clearActionFeedback();
-              setCopyField(option[0]);
-            }}>
-              {copyOptions.map(([field, label]) => <option key={field} value={field}>{label}</option>)}
-            </select>
-          </label>
-          <div className={styles.actions}>
-            <button type="button" disabled={!kitForExport} onClick={() => void copy()}>
-              Copy {publicCopyFieldNames[copyField]}
-            </button>
-            <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
-              clearActionFeedback();
-              try {
-                const receipt = downloadApprovedRelease(draft, draft.revision, format);
-                setStatus(receipt
-                  ? describeReleaseDownload(receipt, "current-tab")
-                  : "Approve the current revision before downloading");
-              } catch {
-                setStatus("This browser could not start the download. You can still copy the approved kit.");
-              }
-            }} />
+      <div className={workbench.desk} data-stage={stage}>
+        {stage === "titles" && <div>
+          <fieldset className={styles.titles}>
+            <legend className="sr-only">Title options</legend>
+            {kit.titles.map(({ strategy, rationale }, index) => (
+              <div className={styles.choice} key={strategy}>
+                <label>
+                  <input type="radio" name={prefix + "-strategy"} value={strategy} checked={draft.selectedTitle === strategy}
+                    onChange={() => edit({ selectedTitle: strategy })} />
+                  <span>
+                    <small>{index + 1} · {strategy}</small>
+                    <span dir="auto">{draft.titles[strategy] || "Untitled"}</span>
+                  </span>
+                </label>
+                <details>
+                  <summary>Why this title?</summary>
+                  <p dir="auto">{rationale}</p>
+                </details>
+              </div>
+            ))}
+          </fieldset>
+          <button type="button" className="studio-primary" onClick={() => navigate("copy")}>Edit release copy →</button>
+        </div>}
+        {stage === "copy" && <div className={styles.writing}>
+          <div className={styles.field}>
+            <div className={styles.measure}><label htmlFor={fieldId("title")}>Selected title</label><span>{count("title")}</span></div>
+            <input {...guidanceFor("title")} value={draft.titles[draft.selectedTitle]}
+              maxLength={editorialStorageLimits.title} onChange={event =>
+                edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />
+            <FieldIssues id={fieldId("title") + "-issues"} messages={problems.title} />
           </div>
+          <div className={styles.field}>
+            <div className={styles.measure}><label htmlFor={fieldId("description")}>Description</label><span>{count("description")}</span></div>
+            <textarea {...guidanceFor("description")} rows={6} value={draft.description} maxLength={editorialStorageLimits.description}
+              onChange={event => edit({ description: event.currentTarget.value })} />
+            <FieldIssues id={fieldId("description") + "-issues"} messages={problems.description} />
+          </div>
+          <div className={styles.options}>
+            <div className={styles.field}>
+              <div className={styles.measure}><label htmlFor={fieldId("hashtags")}>Hashtags</label><span>{count("hashtags")}</span></div>
+              <textarea {...guidanceFor("hashtags")} rows={3} value={draft.hashtags} maxLength={editorialStorageLimits.hashtags}
+                onChange={event => edit({ hashtags: event.currentTarget.value })} />
+              <FieldIssues id={fieldId("hashtags") + "-issues"} messages={problems.hashtags} />
+            </div>
+            <div className={styles.field}>
+              <div className={styles.measure}><label htmlFor={fieldId("tags")}>YouTube tags (one per line)</label><span>{count("tags")}</span></div>
+              <textarea {...guidanceFor("tags")} rows={3} value={draft.tags} maxLength={editorialStorageLimits.tags}
+                onChange={event => edit({ tags: event.currentTarget.value })} />
+              <FieldIssues id={fieldId("tags") + "-issues"} messages={problems.tags} />
+            </div>
+          </div>
+          <div className={styles.actions}>
+            <button type="button" className="guest-quiet" onClick={() => navigate("preview")}>Preview copy</button>
+            <button type="button" className="studio-primary" onClick={() => navigate("review")}>Review kit →</button>
+          </div>
+          {formIssue && <p tabIndex={-1} id={prefix + "-approval-help"}>Review the four public fields and try again.</p>}
+        </div>}
+        {stage === "review" && !kitForExport && <div className={approval.decision}>
+          {projection?.success && <PublicFields kit={projection.data} />}
+          {kit.warnings.map((warning, index) => <p key={index} dir="auto">{warning}</p>)}
+          {readiness.findings.slice(0, 5).map((finding, index) => <p key={index}>{finding.message}</p>)}
+          <p>Check claims, credits and spoilers. Approval unlocks copy and download for this revision in this tab.</p>
+          <div className={styles.actions}>
+            <button type="button" className="guest-quiet" onClick={() => navigate("copy")}>Edit copy</button>
+            <button type="button" className="studio-primary" onClick={approve}>
+              {projection?.success ? "Approve for export" : "Fix marked fields"}
+            </button>
+          </div>
+        </div>}
+        {stage === "review" && kitForExport && <div>
+          <ReleasePassport transient kit={kitForExport} state="approved" actions={
+            <div className={approval.copyActions}>
+              <label className={styles.field}>
+                <span>What to copy</span>
+                <select value={copyField} disabled={!kitForExport} onChange={event => {
+                  const option = copyOptions.find(([field]) => field === event.currentTarget.value);
+                  if (!option) return;
+                  clearActionFeedback();
+                  setCopyField(option[0]);
+                }}>
+                  {copyOptions.map(([field, label]) => <option key={field} value={field}>{label}</option>)}
+                </select>
+              </label>
+              <div className={styles.actions}>
+                <button type="button" disabled={!kitForExport} onClick={() => void copy()}>
+                  Copy {publicCopyFieldNames[copyField]}
+                </button>
+                <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
+                  clearActionFeedback();
+                  try {
+                    const receipt = downloadApprovedRelease(draft, draft.revision, format);
+                    setStatus(receipt
+                      ? describeReleaseDownload(receipt, "current-tab")
+                      : "Approve the current revision before downloading");
+                  } catch {
+                    setStatus("This browser could not start the download. You can still copy the approved kit.");
+                  }
+                }} />
+              </div>
+            </div>
+          } />
+          <p className={styles.status} role="status">{status}</p>
+          {manualCopy?.revision === draft.revision && kitForExport && <label className={styles.field}>
+            <span>Copy approved {publicCopyFieldNames[manualCopy.field]} manually</span><textarea value={manualCopy.text} readOnly rows={5} />
+          </label>}
+        </div>}
+        <div className={workbench.preview}>
+          <ReleasePreview title={draft.titles[draft.selectedTitle]} description={draft.description} hashtags={draft.hashtags} />
+          {stage === "preview" && <div className={workbench.actions}>
+            <button type="button" className="guest-quiet" onClick={() => navigate("copy")}>Edit copy</button>
+            <button type="button" className="studio-primary" onClick={() => navigate("review")}>Review kit →</button>
+          </div>}
         </div>
-      } />
-      <p className={styles.status} role="status">{status}</p>
-      {manualCopy?.revision === draft.revision && kitForExport && <label className={styles.field}>
-        <span>Copy approved {publicCopyFieldNames[manualCopy.field]} manually</span><textarea value={manualCopy.text} readOnly rows={5} />
-      </label>}
+      </div>
     </section>
   );
 }
