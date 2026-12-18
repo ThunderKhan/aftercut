@@ -98,37 +98,44 @@
   .shell[data-studio-surface]:not([data-studio-surface="projects"]) main .title { font-size:2.25rem; }
 }
 
-.newBrandSubtitle,
-.toolbarStatus {
-  display: none;
-}
+.newBrandSubtitle { display: none; }
 
-.introEyebrow {
-  margin-block-end: .625rem;
-  color: var(--studio-link);
-  font-size: .75rem;
-  font-weight: 650;
-  letter-spacing: .14em;
-  line-height: 1.25;
-  text-transform: uppercase;
+.composerMobileNav {
+  grid-area: bar;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .375rem var(--gutter) 0;
 }
 
 @media (min-width: 56rem) {
+  .composerMobileNav { display: none; }
+
   .shell[data-studio-surface="new"] {
+    grid-template: "rail canvas" 1fr / var(--rail-size) minmax(0,1fr);
     --rail-size: clamp(11.75rem, 13vw, 14rem);
     --new-rail-paper: color-mix(in srgb, var(--studio-paper) 37%, var(--canvas));
   }
 
-  .shell[data-studio-surface="new"] .rail,
-  .shell[data-studio-surface="new"] .brand {
+  .shell[data-studio-surface="new"] .rail {
     background: var(--new-rail-paper);
     border-inline-end: 1px solid var(--studio-rule);
   }
 
-  .shell[data-studio-surface="new"] .brand {
-    align-self: stretch;
-    justify-self: stretch;
-    padding-inline: 1.125rem;
+  .shell[data-studio-surface="new"] main.canvas { padding-block-start: clamp(1.25rem, 2vw, 1.875rem); }
+
+  .composerRailBrand {
+    display: flex;
+    align-items: flex-start;
+    min-inline-size: 0;
+    min-block-size: 4.5rem;
+    padding-block-start: .5rem;
+  }
+
+  .composerRailBrand .brand {
+    min-inline-size: 0;
+    padding-inline: 1.125rem .5rem;
   }
 
   .shell[data-studio-surface="new"] .brand img { flex: none; }
@@ -143,8 +150,7 @@
     line-height: 1;
   }
 
-  .newBrandSubtitle,
-  .toolbarStatus {
+  .newBrandSubtitle {
     display: block;
     color: var(--muted);
     font-size: .75rem;
@@ -243,7 +249,6 @@
     position: sticky;
     inset-block-start: 0;
     min-inline-size: 0;
-    padding-block-start: .375rem;
   }
 
   .railToggle {
@@ -303,8 +308,7 @@
 
 @media (min-width: 56rem) and (prefers-reduced-motion: no-preference) {
   /* These tracks reserve real space for the rail so the canvas stays centered. */
-  .shell[data-studio-surface="new"],
-  .shell[data-studio-surface="new"] .appBar {
+  .shell[data-studio-surface="new"] {
     transition: grid-template-columns 220ms cubic-bezier(.32,.72,0,1);
   }
 }

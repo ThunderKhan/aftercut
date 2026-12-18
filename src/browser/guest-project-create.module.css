@@ -10,25 +10,18 @@
   letter-spacing: -.075em;
   text-wrap: balance;
 }
-.surface :global(.studio-entry[data-studio-surface="new"]) :global(.studio-main) :global(.studio-lead) {
-  margin-inline: auto;
-  font-size: clamp(.96rem, 1.35vw, 1.13rem);
-  line-height: 1.45;
-  text-wrap: pretty;
-}
 .steps {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: .5rem clamp(.625rem, 1.4vw, 1.3rem);
-  padding-block-end: clamp(2.5rem, 6.65vh, 5.4rem);
+  padding-block-end: clamp(2rem, 5.25svh, 3.5rem);
   margin-inline: auto;
   inline-size: min(100%, 80rem);
   color: var(--muted);
 }
 .steps li { display: inline-flex; align-items: center; gap: .45rem; font-size: .84rem; }
-.steps li + li::before { content: ""; inline-size: clamp(.6rem, 1.75vw, 1.5rem); block-size: 1px; background: var(--studio-rule); }
 .steps li span {
   display: grid; place-items: center; inline-size: 1.55rem; block-size: 1.55rem;
   border: 1px solid var(--studio-field-border); border-radius: .35rem;
@@ -126,7 +119,6 @@
 @media (max-width: 25rem) {
   .steps li { font-size: .74rem; gap: .25rem; }
   .steps li span { inline-size: 1.2rem; block-size: 1.2rem; }
-  .steps li + li::before { display: none; }
   .controls { gap: .4rem; }
   .submit :global(.studio-primary) { flex: 1; }
 }

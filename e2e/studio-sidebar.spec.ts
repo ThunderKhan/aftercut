@@ -9,7 +9,7 @@ for (const { motion, theme } of [
     await page.emulateMedia({ colorScheme: theme, reducedMotion: motion });
     await page.goto("/studio");
     const toggle = page.getByRole("button", { name: "Collapse sidebar", exact: true });
-    const heading = page.getByRole("heading", { name: "What are you making?", level: 1 });
+    const heading = page.getByRole("heading", { name: "What are you releasing?", level: 1 });
     const brief = page.getByRole("textbox", { name: "Private creative brief", exact: true });
     const rail = page.locator("#studio-primary-rail");
     const nav = rail.getByRole("navigation", { name: "Workspace", exact: true });

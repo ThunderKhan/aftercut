@@ -119,12 +119,12 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
 
 export function StudioFrame({
   title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef, surface = "project", onProjectExit,
-  beforeIntro, introEyebrow, toolbarStatus, recentDrafts,
+  beforeIntro, recentDrafts,
 }: {
   title: string;
-  lead: string;
-  actionHref: string;
-  actionLabel: string;
+  lead?: string;
+  actionHref?: string;
+  actionLabel?: string;
   children: ReactNode;
   compact?: boolean;
   hideSettings?: boolean;
@@ -132,49 +132,61 @@ export function StudioFrame({
   surface?: Surface;
   onProjectExit?: ProjectExit;
   beforeIntro?: ReactNode;
-  introEyebrow?: string;
-  toolbarStatus?: string;
   recentDrafts?: ReactNode;
 }) {
+  const isComposer = surface === "new";
+  const brand = (
+    <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
+      {...(surface === "project" && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
+      <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
+      {isComposer
+        ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
+        : <span>Aftercut</span>}
+    </Link>
+  );
+  const mobileNavigation = (
+    <details className={styles.mobileNavigation}>
+      <summary>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"
+          strokeLinecap="round"><path d="M4 6h12M4 10h12M4 14h12" /></svg>
+        Workspace
+        <svg className={styles.disclosureChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
+          fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 6 4 4 4-4" /></svg>
+      </summary>
+      <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />
+    </details>
+  );
+
   return (
     <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined} data-studio-surface={surface}>
       <a className="studio-skip" href="#studio-main">Skip to content</a>
-      <header className={styles.appBar} aria-label="Studio toolbar">
-        <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
-          {...(surface === "project" && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
-          <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
-          {surface === "new"
-            ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
-            : <span>Aftercut</span>}
-        </Link>
-        <div className={styles.toolbar}>
-          <div className={styles.breadcrumbs}>
-            <ol role="list" aria-label="Current workspace location">
-              <li><span>Studio</span></li>
-              <li><span aria-hidden="true">›</span><span aria-current="page">{labels[surface]}</span></li>
-            </ol>
+      {isComposer ? (
+        <div className={styles.composerMobileNav}>{brand}{mobileNavigation}</div>
+      ) : (
+        <header className={styles.appBar} aria-label="Studio toolbar">
+          {brand}
+          <div className={styles.toolbar}>
+            <div className={styles.breadcrumbs}>
+              <ol role="list" aria-label="Current workspace location">
+                <li><span>Studio</span></li>
+                <li><span aria-hidden="true">›</span><span aria-current="page">{labels[surface]}</span></li>
+              </ol>
+            </div>
+            {surface !== "projects" && actionHref && actionLabel && (
+              <Link className={`guest-quiet ${styles.secondaryAction}`} href={actionHref} prefetch={false}
+                {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
+                <span aria-hidden="true">←</span> {actionLabel}
+              </Link>
+            )}
+            <ThemeSwitch />
           </div>
-          {toolbarStatus && <p className={styles.toolbarStatus}>{toolbarStatus}</p>}
-          {surface !== "projects" && <Link className={`guest-quiet ${styles.secondaryAction}`}
-            href={actionHref} prefetch={false}
-            {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
-            <span aria-hidden="true">←</span> {actionLabel}</Link>}
-          <ThemeSwitch />
-        </div>
-        <details className={styles.mobileNavigation}>
-          <summary>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"
-              strokeLinecap="round"><path d="M4 6h12M4 10h12M4 14h12" /></svg>
-            Workspace
-            <svg className={styles.disclosureChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
-              fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg>
-          </summary>
-          <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />
-        </details>
-      </header>
+          {mobileNavigation}
+        </header>
+      )}
       <aside className={styles.rail}>
-        {surface === "new" ? (
+        {isComposer ? (
           <div className={styles.newRailContent}>
+            <div className={styles.composerRailBrand}>{brand}</div>
             <StudioRailToggle controls="studio-primary-rail" />
             <div id="studio-primary-rail">
               <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit}
@@ -186,9 +198,8 @@ export function StudioFrame({
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         {beforeIntro}
         <div className={`studio-intro ${styles.intro}`}>
-          {introEyebrow && <p className={styles.introEyebrow}>{introEyebrow}</p>}
           <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
-          {surface === "projects" && <Link className="studio-primary" href={actionHref} prefetch={false}>
+          {surface === "projects" && actionHref && actionLabel && <Link className="studio-primary" href={actionHref} prefetch={false}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <path d="M8 2v12M2 8h12" />
             </svg>

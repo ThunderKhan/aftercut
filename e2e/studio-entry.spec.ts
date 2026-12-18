@@ -43,17 +43,28 @@ for (const { width, height } of [
     await page.goto("/studio");
     const heading = page.getByRole("heading", { level: 1 });
     const input = page.getByRole("textbox", { name: "Release topic" });
-    const action = page.getByRole("link", { name: "Back to projects" });
+    const steps = page.getByRole("list", { name: "Release progress", exact: true });
     const skip = page.getByRole("link", { name: "Skip to content" });
     const brand = page.getByRole("link", { name: "Aftercut Studio home" });
     const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
-    await expect(heading).toHaveText("What are you making?");
+    await expect(heading).toHaveText("What are you releasing?");
     expect(parseFloat(await heading.evaluate(node => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(32);
-    await expect(page.locator("[aria-current=step]")).toHaveText(/Brief/);
+    await expect(steps.locator("li")).toHaveCount(3);
+    await expect(steps.getByRole("listitem")).toHaveText(["01Brief", "02Titles & copy", "03Review & export"]);
+    await expect(steps.locator("[aria-current=step]")).toHaveText(/Brief/);
+    await expect(steps.locator("button, a")).toHaveCount(0);
+    expect(await steps.locator("li").evaluateAll(items => items.map(item => getComputedStyle(item, "::before").content)))
+      .toEqual(["none", "none", "none"]);
+    await expect(page.getByRole("banner", { name: "Studio toolbar" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Back to projects", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Switch to .* mode/ })).toHaveCount(0);
+    await expect(page.getByText("Not yet saved", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Start with a working title. Add a private brief if you like.", { exact: true })).toHaveCount(0);
+    const progressBox = (await steps.getByRole("listitem").first().boundingBox())!;
+    expect(progressBox.y + progressBox.height).toBeLessThan((await heading.boundingBox())!.y);
+    if (width >= 896) expect(progressBox.y).toBeLessThan(60);
     await expect(heading).toBeVisible();
     await expect(input).toHaveCSS("font-size", "16px");
-    await expect(action).toHaveCSS("transition-duration", "0s");
-    await expect(action).toHaveCSS("min-block-size", "44px");
     await expect(page.getByRole("button", { name: "Write it myself" })).toHaveCSS("transition-duration", "0s");
 
     const fonts = await page.evaluate(async () => {
@@ -68,15 +79,14 @@ for (const { width, height } of [
     await expect(skip).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(brand).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(action).toBeFocused();
-    await expect(action).toHaveAttribute("href", "/studio/projects");
     if (width < 896) {
       const disclosure = page.locator("details > summary").filter({ hasText: /^Workspace$/ });
       await page.keyboard.press("Tab");
       await expect(disclosure).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(navigation).toBeVisible();
+      const projects = navigation.getByRole("link", { name: "Projects", exact: true });
+      await expect(projects).toHaveAttribute("href", "/studio/projects");
       const account = navigation.getByRole("link", { name: "Account projects (opens in a new tab)", exact: true });
       await expect(account).toHaveAttribute("href", "/studio/account");
       await expect(account).toHaveAttribute("target", "_blank");
@@ -84,7 +94,12 @@ for (const { width, height } of [
       await page.keyboard.press("Enter");
       await expect(navigation).not.toBeVisible();
     } else {
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toBeFocused();
       await expect(navigation).toBeVisible();
+      const projects = navigation.getByRole("link", { name: "Projects", exact: true });
+      await expect(projects).toHaveAttribute("href", "/studio/projects");
+      await expect(projects).toHaveCSS("min-block-size", "44px");
       await expect(navigation.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
       await expect(navigation.locator('[aria-current="page"]')).toHaveText("New release");
     }
@@ -116,17 +131,13 @@ for (const { width, height } of [
     const format = brief.getByRole("combobox", { name: "Release format" });
     for (const [label, surface, pseudo] of [
       [heading, shell],
-      [page.locator(".studio-lead"), shell],
       [brief.getByRole("heading", { name: "Release brief" }), brief],
       [brief.getByText("Release topic", { exact: true }), brief],
       [format, format],
       [input, input, "::placeholder"],
-      [action, action],
     ] as Array<[Locator, Locator, string?]>) {
       expect(await contrast(label, surface, pseudo)).toBeGreaterThanOrEqual(4.5);
     }
-    await action.hover();
-    expect(await contrast(action)).toBeGreaterThanOrEqual(4.5);
 
     await expect(format).toHaveValue("");
     await format.selectOption("song");

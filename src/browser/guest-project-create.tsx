@@ -241,9 +241,7 @@ export function GuestProjectCreate() {
             <li><span aria-hidden="true">03</span>Review &amp; export</li>
           </ol>
         }
-        introEyebrow="New release" toolbarStatus="Not yet saved" title="What are you making?"
-        lead="Start with a working title. Add a private brief if you like."
-        actionHref="/studio/projects" actionLabel="Back to projects"
+        title="What are you releasing?"
         onProjectExit={(event, href) => {
           if (busy.current) event.preventDefault();
           else draftExit.guardExit(event, href);

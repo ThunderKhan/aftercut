@@ -60,7 +60,7 @@ for (const width of [390, 1440]) {
     await expect(keep).toBeFocused();
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/studio$/);
-    await expect(page.getByRole("heading", { name: "What are you making?", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Release topic", exact: true })).toHaveValue("");
   });
 }
@@ -69,9 +69,17 @@ for (const width of [390, 1440]) {
   test(`an unsaved new brief stays in place unless discarded at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/studio");
-    const toolbar = page.getByRole("link", { name: "Back to projects", exact: true });
+    const projects = page.getByRole("navigation", { name: "Workspace", exact: true })
+      .getByRole("link", { name: "Projects", exact: true });
+    async function openWorkspaceIfNeeded() {
+      if (width < 896) {
+        const menu = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: /^Workspace$/ }) });
+        if (await menu.getAttribute("open") === null) await menu.locator("summary").press("Enter");
+      }
+    }
     const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
-    await toolbar.click();
+    await openWorkspaceIfNeeded();
+    await projects.click();
     await expect(page).toHaveURL(/\/studio\/projects$/);
     await expect(dialog).toHaveCount(0);
     await page.getByRole("link", { name: "New draft", exact: true }).click();
@@ -87,14 +95,14 @@ for (const width of [390, 1440]) {
     await expect(brief).toHaveValue("Private working notes");
     await expect(page).toHaveURL(/\/studio$/);
 
-    await toolbar.press("Enter");
+    await openWorkspaceIfNeeded();
+    await projects.press("Enter");
     await expect(keep).toBeFocused();
     await keep.press("Enter");
-    await expect(toolbar).toBeFocused();
+    await expect(projects).toBeFocused();
     await expect(topic).toHaveValue("Unsaved title");
 
-    if (width < 896) await page.locator("details > summary").filter({ hasText: /^Workspace$/ }).press("Enter");
-    await page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Projects", exact: true }).press("Enter");
+    await projects.press("Enter");
     await expect(keep).toBeFocused();
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/studio\/projects$/);
@@ -105,6 +113,7 @@ for (const width of [390, 1440]) {
 }
 
 test("a selected still counts as unsaved even when the title is empty", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/studio");
   const bits = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -118,7 +127,7 @@ test("a selected still counts as unsaved even when the title is empty", async ({
   await page.getByRole("button", { name: "Attach reference" }).click();
   await (await chooser).setFiles({ name: "local-still.png", mimeType: "image/png", buffer: Buffer.from(bits!, "base64") });
   await expect(page.getByRole("img", { name: "Selected reference still" })).toHaveJSProperty("width", 8);
-  await page.getByRole("link", { name: "Back to projects", exact: true }).click();
+  await page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Projects", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Keep editing", exact: true }).click();
