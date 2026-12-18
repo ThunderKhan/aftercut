@@ -212,11 +212,13 @@ test("the retired standalone sample route is not a draft-creation redirect", asy
   await expect(page.getByRole("textbox", { name: "Release topic" })).toHaveCount(0);
 });
 
-test("sign up tells visitors when registration is unavailable", async ({ page }) => {
+test("sign up offers Google, email and a guest draft without leaving the page on invalid input", async ({ page }) => {
   expect((await page.goto("/signup"))?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Create an Aftercut account", level: 1 })).toBeVisible();
-  await expect(page.getByText(/New account registration isn’t available in this preview/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create an account", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign up with Google" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
+  await expect(page.getByLabel("First name")).toBeFocused();
+  await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByRole("link", { name: "Start a guest draft", exact: true })).toHaveAttribute("href", "/studio/new");
   await expect(page.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
-  await expect(page.locator("form")).toHaveCount(0);
 });

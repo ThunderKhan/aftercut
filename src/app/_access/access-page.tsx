@@ -6,11 +6,10 @@ import styles from "./access.module.css";
 
 type AccessPageProps = {
   mode: "login" | "signup";
-  intro: string;
   children: ReactNode;
 };
 
-export function AccessPage({ mode, intro, children }: AccessPageProps) {
+export function AccessPage({ mode, children }: AccessPageProps) {
   const signUp = mode === "signup";
   const still = signUp ? "coast" : "screening";
 
@@ -27,9 +26,11 @@ export function AccessPage({ mode, intro, children }: AccessPageProps) {
       </header>
 
       <main className={styles.entry} id="main" aria-labelledby="access-title">
-        <h1 id="access-title">{signUp ? "Create an Aftercut account" : "Sign in to Aftercut"}</h1>
-        <p className={styles.intro}>{intro}</p>
+        <h1 id="access-title">{signUp ? "Create an account" : "Sign in to Aftercut"}</h1>
         {children}
+        <Link className={styles.guest} href={signUp ? "/studio/new" : "/studio"} prefetch={false}>
+          {signUp ? "Start a guest draft" : "Continue as a guest"}
+        </Link>
       </main>
 
       <picture className={styles.still}>
