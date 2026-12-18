@@ -1,5 +1,5 @@
 import { prepareArtwork } from "@/browser/prepare-artwork";
-import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
+import { artworkMetadata, artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
 import {
   approvedPublicKit, assessManualReadiness, editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFields, manualCopyProjection,
   type EditorialDraft, type EditorialFields, type ManualCopyDraft, type ManualCopyFields,
@@ -213,12 +213,35 @@ export function getGuestProject(id: string): Promise<GuestProject | null> {
   });
 }
 
-export async function createGuestProject(input: unknown, privateBrief = ""): Promise<GuestProject> {
+export async function createGuestProject(
+  input: unknown,
+  privateBrief = "",
+  reference?: { readonly prepared: Awaited<ReturnType<typeof prepareArtwork>>; readonly keepImage: boolean },
+): Promise<GuestProject> {
   const draft = guestProjectDraft.parse(input);
   const context = privateBrief.trim()
     ? releaseContextDraft.parse({ ...asReleaseContextDraft(), brief: privateBrief })
     : null;
-  return transact(["projects", "meta"], "readwrite", (tx, read, finish) => {
+  let artwork: GuestProject["artwork"];
+  let resized: Blob | undefined;
+  if (reference) {
+    const preview = artworkMetadata.parse(reference.prepared.artwork);
+    if (preview.retention !== "keep-resized") throw new GuestProjectError("write");
+    artwork = { ...preview, retention: reference.keepImage ? "keep-resized" : "discard-image" };
+    if (reference.keepImage) {
+      const png = reference.prepared.resized;
+      if (!(png instanceof Blob) || png instanceof File || png.type !== "image/png" || !png.size || png.size > MAX_NORMALIZED_BYTES) {
+        throw new GuestProjectError("write");
+      }
+      const bytes = await png.arrayBuffer();
+      const image = inspectArtwork(bytes, "image/png");
+      if (image.width !== artwork.width || image.height !== artwork.height) throw new GuestProjectError("write");
+      // prepareArtwork provides pixel-only PNG, not the original or filename.
+      resized = new Blob([bytes], { type: "image/png" });
+    }
+  }
+  const stores: StoreName[] = resized ? ["projects", "meta", "artwork"] : ["projects", "meta"];
+  return transact(stores, "readwrite", (tx, read, finish) => {
     const meta = tx.objectStore("meta");
     read(meta.get(guestKey), (savedOwner) => {
       const ownerId = savedOwner === undefined ? crypto.randomUUID() : guestProjectId.safeParse(savedOwner).data;
@@ -228,9 +251,13 @@ export async function createGuestProject(input: unknown, privateBrief = ""): Pro
       const releaseContext = context
         ? normalizeReleaseContext(context, undefined, () => crypto.randomUUID())
         : undefined;
+      const sourceIds = releaseContextData(releaseContext).evidence.map(({ id }) => id);
+      if (artwork) sourceIds.push(artwork.id);
       const created = guestProject.parse({
         ...draft,
         ...(releaseContext ? { releaseContext } : {}),
+        ...(artwork ? { artwork } : {}),
+        ...(sourceIds.length ? { sourceIds } : {}),
         schemaVersion: 1,
         id: crypto.randomUUID(),
         owner: { scope: "guest", id: ownerId },
@@ -239,6 +266,9 @@ export async function createGuestProject(input: unknown, privateBrief = ""): Pro
         updatedAt: now,
       });
       tx.objectStore("projects").add(created);
+      if (artwork && resized) {
+        tx.objectStore("artwork").add({ projectId: created.id, ownerId, artworkId: artwork.id, blob: resized });
+      }
       finish(created);
     });
   });

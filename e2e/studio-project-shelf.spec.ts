@@ -15,7 +15,7 @@ test("an empty browser project shelf has one create action and can refresh for d
   const topic = "Release from the other tab";
   await otherTab.goto("/studio/new");
   await otherTab.getByRole("textbox", { name: "Release topic", exact: true }).fill(topic);
-  await otherTab.getByRole("button", { name: "Create local draft", exact: true }).click();
+  await otherTab.getByRole("button", { name: "Write it myself", exact: true }).click();
   await expect(otherTab.getByRole("heading", { name: topic, level: 1 })).toBeVisible();
   await otherTab.close();
 

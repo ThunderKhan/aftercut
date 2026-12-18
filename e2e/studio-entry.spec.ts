@@ -20,11 +20,11 @@ async function contrast(
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-for (const { width, height, size } of [
-  { width: 1440, height: 900, size: "36px" },
-  { width: 768, height: 1024, size: "28px" },
-  { width: 390, height: 844, size: "28px" },
-  { width: 320, height: 800, size: "28px" },
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 320, height: 800 },
 ]) {
   test(`studio entry is readable and keyboard-accessible at ${width}px`, async ({ page, baseURL }, testInfo) => {
     await page.setViewportSize({ width, height });
@@ -48,12 +48,13 @@ for (const { width, height, size } of [
     const brand = page.getByRole("link", { name: "Aftercut Studio projects" });
     const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
     await expect(heading).toHaveText("What are you making?");
-    await expect(heading).toHaveCSS("font-size", size);
+    expect(parseFloat(await heading.evaluate(node => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(32);
+    await expect(page.locator("[aria-current=step]")).toHaveText(/Brief/);
     await expect(heading).toBeVisible();
     await expect(input).toHaveCSS("font-size", "16px");
     await expect(action).toHaveCSS("transition-duration", "0s");
     await expect(action).toHaveCSS("min-block-size", "44px");
-    await expect(page.getByRole("button", { name: "Create local draft" })).toHaveCSS("transition-duration", "0s");
+    await expect(page.getByRole("button", { name: "Write it myself" })).toHaveCSS("transition-duration", "0s");
 
     const fonts = await page.evaluate(async () => {
       await document.fonts.ready;
@@ -85,7 +86,7 @@ for (const { width, height, size } of [
     } else {
       await expect(navigation).toBeVisible();
       await expect(navigation.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
-      await expect(navigation.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "location");
+      await expect(navigation.getByText("New release", { exact: true })).toHaveAttribute("aria-current", "page");
     }
     await skip.focus();
     await page.keyboard.press("Enter");
@@ -107,35 +108,27 @@ for (const { width, height, size } of [
 
     const shell = page.locator(".studio-entry");
     const brief = page.getByRole("region", { name: "Release brief" });
-    const summary = page.getByRole("complementary", { name: "Draft details" });
-    const song = brief.getByRole("radio", { name: "Song" });
-    const film = brief.getByRole("radio", { name: "Film", exact: true });
+    const format = brief.getByRole("combobox", { name: "Release format" });
     for (const [label, surface, pseudo] of [
       [heading, shell],
       [page.locator(".studio-lead"), shell],
       [brief.getByRole("heading", { name: "Release brief" }), brief],
       [brief.getByText("Release topic", { exact: true }), brief],
-      [brief.locator("#studio-topic-help"), brief],
-      [brief.getByText("Release format", { exact: false }), brief],
+      [format, format],
       [input, input, "::placeholder"],
       [action, action],
-      [summary.getByText("This browser", { exact: true }), summary],
     ] as Array<[Locator, Locator, string?]>) {
       expect(await contrast(label, surface, pseudo)).toBeGreaterThanOrEqual(4.5);
     }
     await action.hover();
     expect(await contrast(action)).toBeGreaterThanOrEqual(4.5);
 
-    const undecided = brief.getByRole("radio", { name: "Still deciding" });
-    await expect(undecided).toBeChecked();
-    await undecided.press("ArrowRight");
-    await expect(song).toBeChecked();
+    await expect(format).toHaveValue("");
+    await format.selectOption("song");
     await expect(input).toHaveAttribute("placeholder", "Song title or short premise");
-    await expect(summary.getByText("Song", { exact: true })).toBeVisible();
-    await song.press("ArrowRight");
-    await expect(film).toBeChecked();
+    await format.selectOption("film");
     await expect(input).toHaveAttribute("placeholder", "Film title or short synopsis");
-    await expect(summary.getByText("Film", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Optional reference" })).toHaveCount(0);
 
     if (width === 390 || width === 1440) {
       await page.mouse.move(width - 1, height - 1);
@@ -155,7 +148,7 @@ for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film"
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/studio/new");
     const input = page.getByRole("textbox", { name: "Release topic" });
-    const create = page.getByRole("button", { name: "Create local draft" });
+    const create = page.getByRole("button", { name: "Write it myself" });
 
     await create.press("Enter");
     await expect(input).toHaveAttribute("aria-invalid", "true");
@@ -165,7 +158,7 @@ for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film"
     await expect(validation).toHaveText("Enter a release topic.");
     await input.fill(topic);
     await expect(input).not.toHaveAttribute("aria-invalid", "true");
-    await page.getByRole("radio", { name: format, exact: true }).press("Space");
+    await page.getByRole("combobox", { name: "Release format" }).selectOption(format.toLowerCase());
     await create.press("Enter");
 
     await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
@@ -206,7 +199,7 @@ test("a guest brief cannot be sent as an HTML form before the app is ready", asy
     const brief = page.getByRole("textbox", { name: "Private creative brief" });
     await expect(topic).toHaveAttribute("readonly", "");
     await expect(brief).toHaveAttribute("readonly", "");
-    await expect(page.getByRole("button", { name: "Create local draft" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Write it myself" })).toBeDisabled();
     await topic.press("Enter");
     await expect(page).toHaveURL(/\/studio\/new$/);
     expect(navigation).toEqual(["GET /studio/new"]);

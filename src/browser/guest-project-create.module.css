@@ -1,187 +1,125 @@
 .surface :global(.studio-intro) {
+  inline-size: min(100%, 80rem);
   margin-inline: auto;
-  max-inline-size: 64rem;
   text-align: center;
 }
-
-.surface :global(.studio-lead) {
-  margin-inline: auto;
+.surface :global(.studio-entry[data-studio-surface="new"]) :global(.studio-main) :global(.studio-title) {
+  font-size: clamp(2.05rem, 4vw, 4.125rem);
+  line-height: 1.06;
+  font-weight: 620;
+  letter-spacing: -.075em;
+  text-wrap: balance;
 }
-
+.surface :global(.studio-entry[data-studio-surface="new"]) :global(.studio-main) :global(.studio-lead) {
+  margin-inline: auto;
+  font-size: clamp(.96rem, 1.35vw, 1.13rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .5rem clamp(.625rem, 1.4vw, 1.3rem);
+  padding-block-end: clamp(2.5rem, 6.65vh, 5.4rem);
+  margin-inline: auto;
+  inline-size: min(100%, 80rem);
+  color: var(--muted);
+}
+.steps li { display: inline-flex; align-items: center; gap: .45rem; font-size: .84rem; }
+.steps li + li::before { content: ""; inline-size: clamp(.6rem, 1.75vw, 1.5rem); block-size: 1px; background: var(--studio-rule); }
+.steps li span {
+  display: grid; place-items: center; inline-size: 1.55rem; block-size: 1.55rem;
+  border: 1px solid var(--studio-field-border); border-radius: .35rem;
+  font-variant-numeric: tabular-nums; font-size: .69rem; font-weight: 625;
+}
+.steps [aria-current] { color: var(--ink); font-weight: 620; }
+.steps [aria-current] span { color: var(--studio-on-action); background: var(--action); border-color: transparent; }
 .canvas {
   display: grid;
-  gap: .875rem;
+  gap: .85rem;
+  inline-size: min(100%, 80rem);
   min-inline-size: 0;
-  max-inline-size: 64rem;
   margin-inline: auto;
 }
-
-.brief,
-.details {
+.composer {
   min-inline-size: 0;
-  padding: clamp(1rem, 2.5vw, 1.75rem);
   background: var(--studio-paper);
-  border: 1px solid var(--studio-rule);
-  border-radius: 1rem;
+  border: 1px solid var(--studio-field-border);
+  border-radius: 1.1rem;
 }
-
-.briefHeading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: .25rem 1rem;
-  margin-block-end: 1rem;
+.composer:focus-within { border-color: var(--studio-focus); }
+.writing { padding: clamp(1rem, 2.5vw, 1.8rem) clamp(1rem, 2.6vw, 1.95rem) .9rem; }
+.briefTop {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: .6rem 1.4rem; margin-block-end: .75rem;
 }
-
-.briefHeading h2,
-.details h2 {
-  font-size: 1.125rem;
-  font-weight: 600;
+.briefTop h2 { color: var(--ink); font-size: 1rem; font-weight: 630; }
+.topicGroup {
+  display: flex; flex-wrap: wrap; align-items: center;
+  min-inline-size: 0; gap: .4rem;
+  color: var(--muted); font-size: .78rem;
+}
+.topicGroup input {
+  min-inline-size: 0; inline-size: min(100%, 17rem); min-block-size: 2.75rem;
+  background: var(--canvas); color: var(--ink); border: 1px solid var(--studio-field-border);
+  border-radius: .5rem; padding: .55rem .725rem; font-size: 1rem; line-height: 1.3;
+}
+.topicGroup input::placeholder, .writing textarea::placeholder { color: var(--muted); opacity: 1; }
+.writing textarea {
+  display: block; inline-size: 100%; min-inline-size: 0; min-block-size: clamp(8rem, 14.5vh, 11rem);
+  resize: vertical; border: 0; background: transparent; color: var(--ink);
+  font-size: clamp(1.035rem, 1.66vw, 1.48rem); line-height: 1.5;
   letter-spacing: -.025em;
 }
-
-.briefHeading p,
-.note,
-.storageNote {
-  color: var(--muted);
-  font-size: .875rem;
-  line-height: 1.5;
+.writing textarea[aria-invalid="true"], .topicGroup input[aria-invalid="true"] {
+  border-block-end: 2px solid var(--studio-error);
 }
-
-.brief :is(.topic, .privateBrief) {
-  display: block;
-  inline-size: 100%;
-  min-inline-size: 0;
-  padding: .75rem .875rem;
-  background: var(--canvas);
-  color: var(--ink);
-  border: 1px solid var(--studio-field-border);
-  border-radius: .625rem;
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
-.topic {
-  min-block-size: 3rem;
-}
-
-.privateField {
-  margin-block-start: 1.25rem;
-}
-
-.privateBrief {
-  min-block-size: clamp(9rem, 21vh, 13rem);
-  resize: vertical;
-}
-
-.brief :is(.topic, .privateBrief)::placeholder {
-  color: var(--muted);
-  opacity: 1;
-}
-
-.brief :is(.topic, .privateBrief)[aria-invalid="true"] {
-  border-color: var(--studio-error);
-}
-
+.hint { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.writing > .hint { margin-block-start: .45rem; }
 .toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
-  margin-block-start: 1rem;
-  padding-block-start: 1rem;
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: .65rem; min-block-size: 4.2rem; padding: .7rem clamp(.8rem, 2vw, 1.35rem);
+  border-top: 1px solid var(--studio-rule);
+}
+.controls, .submit, .referenceActions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.control, .suggestions {
+  display: inline-flex; align-items: center; gap: .45rem;
+  min-block-size: 2.75rem; padding: .45rem .7rem;
+  color: var(--ink); font-size: .82rem; font-weight: 560;
+}
+.control { background: var(--canvas); border: 1px solid var(--studio-field-border); border-radius: .55rem; }
+.control svg { flex: none; color: var(--studio-link); }
+.control:disabled { opacity: .65; }
+.control:not(:disabled):hover, .suggestions:hover { background: var(--studio-selection, var(--canvas)); }
+.suggestions { color: var(--studio-link); border-radius: .55rem; }
+.privacy { color: var(--muted); padding-inline: .2rem; font-size: .845rem; line-height: 1.55; }
+.reference {
+  display: flex; align-items: center; gap: .85rem 1rem;
+  min-inline-size: 0; margin-block-start: .8rem; padding: .85rem .2rem;
   border-block-start: 1px solid var(--studio-rule);
 }
-
-.options {
-  display: flex;
-  flex: 1 1 33rem;
-  flex-wrap: wrap;
-  gap: 1rem 1.5rem;
-  min-inline-size: 0;
+.thumbnail { inline-size: min(12rem, 25vw); aspect-ratio: 16 / 9; object-fit: contain; background: var(--studio-paper); border-radius: .5rem; border: 1px solid var(--studio-rule); }
+.referenceDetails { flex: 1 1 10.5rem; min-inline-size: 0; }
+.referenceDetails h2 { color: var(--studio-link); font-size: .76rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }
+.filename { color: var(--ink); font-size: .95rem; font-weight: 560; overflow-wrap: anywhere; }
+.retention { display: flex; align-items: center; gap: .4rem; min-block-size: 2.75rem; font-size: .81rem; }
+.retention input { accent-color: var(--studio-link); }
+@media (min-width: 56rem) {
+  .canvas { inline-size: min(100%, clamp(38rem, 76vw - 10rem, 80rem)); }
 }
-
-.options :global(.guest-format) {
-  min-inline-size: 0;
-  margin-block: 0;
+@media (max-width: 42rem) {
+  .toolbar { align-items: start; }
+  .submit { inline-size: 100%; justify-content: space-between; }
+  .reference { flex-wrap: wrap; align-items: start; }
+  .referenceActions { inline-size: 100%; }
+  .thumbnail { inline-size: clamp(4rem, 18vw, 7.5rem); }
 }
-
-.options :global(.guest-format-options) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .375rem;
-}
-
-.options :global(.guest-format-option) {
-  min-block-size: 2.75rem;
-  padding-inline: .5rem;
-  border: 1px solid var(--studio-rule);
-  border-radius: .5rem;
-}
-
-.options :global(.guest-format-option):has(:checked) {
-  border-color: var(--studio-link);
-}
-
-.options .note {
-  margin-block-start: .25rem;
-}
-
-.toolbar > button {
-  margin-inline-start: auto;
-}
-
-.storageNote {
-  padding-inline: .125rem;
-}
-
-.details {
-  display: grid;
-  align-items: start;
-  gap: .75rem;
-}
-
-.metadata {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem 1.5rem;
-  font-size: .875rem;
-}
-
-.metadata > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .375rem;
-}
-
-.metadata dt {
-  color: var(--muted);
-}
-
-.metadata dd {
-  color: var(--ink);
-  font-weight: 550;
-}
-
-.reference summary {
-  inline-size: fit-content;
-  min-block-size: 2.75rem;
-  padding-block: .625rem;
-  color: var(--studio-link);
-  font-size: .875rem;
-  font-weight: 550;
-}
-
-.reference p {
-  max-inline-size: 65ch;
-  padding-inline-start: .875rem;
-}
-
-@media (max-width: 32rem) {
-  .toolbar > button {
-    inline-size: 100%;
-    margin-inline-start: 0;
-  }
+@media (max-width: 25rem) {
+  .steps li { font-size: .74rem; gap: .25rem; }
+  .steps li span { inline-size: 1.2rem; block-size: 1.2rem; }
+  .steps li + li::before { display: none; }
+  .controls { gap: .4rem; }
+  .submit :global(.studio-primary) { flex: 1; }
 }

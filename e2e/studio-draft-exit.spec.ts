@@ -8,7 +8,7 @@ for (const width of [390, 1440]) {
     const savedTitle = "Saved release title";
     const changedTitle = "Unsaved release title";
     await page.getByRole("textbox", { name: "Release topic" }).fill(topic);
-    await page.getByRole("button", { name: "Create local draft" }).click();
+    await page.getByRole("button", { name: "Write it myself" }).click();
     await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
     const projectUrl = page.url();
     const title = page.getByRole("textbox", { name: "Title", exact: true });

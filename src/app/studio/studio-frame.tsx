@@ -36,15 +36,17 @@ export function StudioGuideLink({ children }: { children: ReactNode }) {
   );
 }
 
-function WorkspaceNavigation({ surface, hideSettings, onProjectExit }: {
+function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = false, recentDrafts }: {
   surface: Surface;
   hideSettings: boolean;
   onProjectExit?: ProjectExit;
+  newRail?: boolean;
+  recentDrafts?: ReactNode;
 }) {
   function entry(key: Destination) {
     if (hideSettings && surface !== "settings" && key === "settings") return null;
     const target = destinations[key];
-    const current = key === surface ? "page" : key === "projects" && (surface === "new" || surface === "project") ? "location" : undefined;
+    const current = key === surface ? "page" : !newRail && key === "projects" && (surface === "new" || surface === "project") ? "location" : undefined;
     const keepDraftOpen = (surface === "new" || surface === "project") && (key === "account" || key === "generate");
     const separate = !current && (keepDraftOpen || key === "settings" || key === "help" || key === "login");
     return (
@@ -66,6 +68,37 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit }: {
     );
   }
 
+  if (newRail) {
+    return (
+      <nav className={`${styles.navigation} ${styles.newNavigation}`} aria-label="Workspace">
+        <div className={styles.newNavigationTop}>
+          <div className={styles.navigationGroup}>
+            <p aria-hidden="true" className={styles.navigationLabel}>Workspace</p>
+            <ul role="list">
+              <li>
+                <span className={styles.navigationLink} aria-current="page">
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45"
+                    strokeLinecap="round" strokeLinejoin="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
+                  New release
+                </span>
+              </li>
+              {entry("projects")}
+            </ul>
+          </div>
+          {recentDrafts}
+        </div>
+        <div className={styles.newNavigationBottom}>
+          <ul role="list">{(["account", "generate", "settings", "help"] as const).map(entry)}</ul>
+          <div className={styles.guestFoot}>
+            <span aria-hidden="true" className={styles.guestMark}>G</span>
+            <div><p>Guest Studio</p><p className={styles.guestFootNote}>Browser drafts</p></div>
+          </div>
+          <ul role="list">{entry("login")}</ul>
+        </div>
+      </nav>
+    );
+  }
+
   return (
     <nav className={styles.navigation} aria-label="Workspace">
       <div className={styles.navigationGroup}>
@@ -82,6 +115,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit }: {
 
 export function StudioFrame({
   title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef, surface = "project", onProjectExit,
+  beforeIntro, introEyebrow, toolbarStatus, recentDrafts,
 }: {
   title: string;
   lead: string;
@@ -93,6 +127,10 @@ export function StudioFrame({
   headingRef?: Ref<HTMLHeadingElement>;
   surface?: Surface;
   onProjectExit?: ProjectExit;
+  beforeIntro?: ReactNode;
+  introEyebrow?: string;
+  toolbarStatus?: string;
+  recentDrafts?: ReactNode;
 }) {
   return (
     <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined} data-studio-surface={surface}>
@@ -101,7 +139,9 @@ export function StudioFrame({
         <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio projects" prefetch={false}
           {...(onProjectExit ? { onNavigate: onProjectExit } : {})}>
           <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
-          <span>Aftercut</span>
+          {surface === "new"
+            ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
+            : <span>Aftercut</span>}
         </Link>
         <div className={styles.toolbar}>
           <div className={styles.breadcrumbs}>
@@ -110,6 +150,7 @@ export function StudioFrame({
               <li><span aria-hidden="true">›</span><span aria-current="page">{labels[surface]}</span></li>
             </ol>
           </div>
+          {toolbarStatus && <p className={styles.toolbarStatus}>{toolbarStatus}</p>}
           {surface !== "projects" && <Link className={`guest-quiet ${styles.secondaryAction}`}
             href={actionHref} prefetch={false}
             {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: onProjectExit } : {})}>
@@ -128,10 +169,12 @@ export function StudioFrame({
         </details>
       </header>
       <aside className={styles.rail}>
-        <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />
+        <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} newRail={surface === "new"} recentDrafts={recentDrafts} />
       </aside>
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
+        {beforeIntro}
         <div className={`studio-intro ${styles.intro}`}>
+          {introEyebrow && <p className={styles.introEyebrow}>{introEyebrow}</p>}
           <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
           {surface === "projects" && <Link className="studio-primary" href={actionHref} prefetch={false}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">

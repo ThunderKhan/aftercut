@@ -14,8 +14,8 @@ for (const width of [390, 1440]) {
     await page.getByLabel("Release topic").fill("Blue Hour");
     const startingBrief = "She watches the last ferry leave. Keep her reason and the final shot out of the public copy.";
     await page.getByRole("textbox", { name: "Private creative brief" }).fill(startingBrief);
-    await page.getByRole("radio", { name: "Film", exact: true }).check();
-    await page.getByRole("button", { name: "Create local draft" }).click();
+    await page.getByRole("combobox", { name: "Release format" }).selectOption("film");
+    await page.getByRole("button", { name: "Write it myself" }).click();
 
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const title = page.getByRole("textbox", { name: "Title", exact: true });
