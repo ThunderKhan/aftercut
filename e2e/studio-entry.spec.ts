@@ -47,7 +47,7 @@ for (const { width, height, size } of [
     const skip = page.getByRole("link", { name: "Skip to content" });
     const brand = page.getByRole("link", { name: "Aftercut Studio projects" });
     const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
-    await expect(heading).toHaveText("New browser draft");
+    await expect(heading).toHaveText("What are you making?");
     await expect(heading).toHaveCSS("font-size", size);
     await expect(heading).toBeVisible();
     await expect(input).toHaveCSS("font-size", "16px");
@@ -192,3 +192,25 @@ for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film"
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+test("a guest brief cannot be sent as an HTML form before the app is ready", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL: baseURL ?? "http://127.0.0.1:3100", javaScriptEnabled: false });
+  const page = await context.newPage();
+  const navigation: string[] = [];
+  page.on("request", request => {
+    if (request.isNavigationRequest()) navigation.push(request.method() + " " + new URL(request.url()).pathname);
+  });
+  try {
+    await page.goto("/studio/new");
+    const topic = page.getByRole("textbox", { name: "Release topic" });
+    const brief = page.getByRole("textbox", { name: "Private creative brief" });
+    await expect(topic).toHaveAttribute("readonly", "");
+    await expect(brief).toHaveAttribute("readonly", "");
+    await expect(page.getByRole("button", { name: "Create local draft" })).toBeDisabled();
+    await topic.press("Enter");
+    await expect(page).toHaveURL(/\/studio\/new$/);
+    expect(navigation).toEqual(["GET /studio/new"]);
+  } finally {
+    await context.close();
+  }
+});

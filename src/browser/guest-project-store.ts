@@ -10,7 +10,7 @@ import { changeSectionLock, type ReleaseSection } from "@/services/generation/se
 import { privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
 import {
-  normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
+  asReleaseContextDraft, normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
 } from "@/services/release-context";
 
 type StorageIssue = "blocked" | "unavailable" | "write" | "unreadable" | "missing" | "stale";
@@ -213,8 +213,11 @@ export function getGuestProject(id: string): Promise<GuestProject | null> {
   });
 }
 
-export async function createGuestProject(input: unknown): Promise<GuestProject> {
+export async function createGuestProject(input: unknown, privateBrief = ""): Promise<GuestProject> {
   const draft = guestProjectDraft.parse(input);
+  const context = privateBrief.trim()
+    ? releaseContextDraft.parse({ ...asReleaseContextDraft(), brief: privateBrief })
+    : null;
   return transact(["projects", "meta"], "readwrite", (tx, read, finish) => {
     const meta = tx.objectStore("meta");
     read(meta.get(guestKey), (savedOwner) => {
@@ -222,8 +225,12 @@ export async function createGuestProject(input: unknown): Promise<GuestProject> 
       if (!ownerId) throw new GuestProjectError("unreadable");
       if (savedOwner === undefined) meta.add(ownerId, guestKey);
       const now = new Date().toISOString();
+      const releaseContext = context
+        ? normalizeReleaseContext(context, undefined, () => crypto.randomUUID())
+        : undefined;
       const created = guestProject.parse({
         ...draft,
+        ...(releaseContext ? { releaseContext } : {}),
         schemaVersion: 1,
         id: crypto.randomUUID(),
         owner: { scope: "guest", id: ownerId },

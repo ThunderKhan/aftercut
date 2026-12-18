@@ -72,29 +72,6 @@
   .shell[data-studio-surface="projects"] .intro a { font-size:.8rem; }
   .shell[data-studio-surface="projects"] .intro a svg { display:none; }
 }
-.createLayout { display:grid; align-items:start; gap:2.5rem; border-top:1px solid var(--studio-rule); }
-.createCard,.createSummary { min-width:0; background:var(--studio-paper); }
-.createCard { padding-top:1.5rem; }
-.createCard h2,.createSummary h2 { font-size:1.25rem; line-height:1.3; letter-spacing:-.035em; font-weight:590; }
-.createCard :global(.studio-field) { margin-top:1.25rem; }
-.createCard :global(.studio-field) input { background:var(--canvas); border-color:var(--studio-field-border); min-height:3.4rem; border-radius:.625rem; }
-.createCard :global(.studio-field) input::placeholder { color:var(--muted); opacity:1; }
-.createCard :global(.guest-field-meta) { color:var(--muted); font-size:.8125rem; }
-.createCard :global(.guest-format) { margin-top:1.5rem; }
-.createCard :global(.guest-format-option) { border:1px solid var(--studio-rule); border-radius:.625rem; padding-inline:.875rem; }
-.createCard :global(.guest-format-option):has(:checked) { border-color:var(--action); }
-.createCard :global(.guest-actions) { margin-top:1.75rem; }
-.createCard :global(.guest-setup-note) { margin-top:.7rem; font-size:.83rem; }
-.createSummary { display:grid; gap:.9rem; padding-top:1.75rem; border-block-start:1px solid var(--studio-rule); }
-.study { width:100%; aspect-ratio:16/8.5; object-fit:cover; border-radius:.875rem; margin-bottom:.5rem; }
-.createSummary p { color:var(--muted); font-size:.875rem; line-height:1.55; }
-.createSummary .workingTitle { color:var(--ink); font-size:1.15rem; font-weight:540; overflow-wrap:anywhere; }
-.createSummary dl { font-size:.875rem; }
-.createSummary dl div { display:flex; justify-content:space-between; gap:1rem; padding:.575rem 0; border-bottom:1px solid var(--hairline); }
-.createSummary dt { color:var(--muted); }
-.accountEntry { display:grid; gap:.45rem; margin-top:.65rem; }
-.accountEntry h2 { font-size:1.05rem; }
-.accountEntry a { display:flex; align-items:center; gap:.5rem; min-height:44px; width:fit-content; color:var(--studio-link); font-size:.875rem; font-weight:570; }
 @media(max-width:25rem) {
   .brand { font-size:1.22rem; gap:.375rem; }
   .brand img { width:1.55rem; }
@@ -119,6 +96,4 @@
   .rail .navigation { position:sticky; top:0; max-height:100svh; min-height:calc(100svh - 4.5rem); padding:2rem 1rem 1.5rem; overflow:auto; }
   .navigationLabel { font-size:1.45rem; }
   .shell[data-studio-surface]:not([data-studio-surface="projects"]) main .title { font-size:2.25rem; }
-  .createLayout { grid-template-columns:minmax(0,1.2fr) minmax(15rem,.88fr); gap:var(--gutter); }
-  .createSummary { padding-left:var(--gutter); border-left:1px solid var(--studio-rule); border-top:none; }
 }

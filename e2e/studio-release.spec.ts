@@ -12,6 +12,8 @@ for (const width of [390, 1440]) {
     await page.goto("/studio");
     await page.getByRole("link", { name: "New draft" }).click();
     await page.getByLabel("Release topic").fill("Blue Hour");
+    const startingBrief = "She watches the last ferry leave. Keep her reason and the final shot out of the public copy.";
+    await page.getByRole("textbox", { name: "Private creative brief" }).fill(startingBrief);
     await page.getByRole("radio", { name: "Film", exact: true }).check();
     await page.getByRole("button", { name: "Create local draft" }).click();
 
@@ -29,6 +31,14 @@ for (const width of [390, 1440]) {
     await page.getByLabel("Description", { exact: true }).fill(copy.description);
     await page.getByLabel("Hashtags", { exact: true }).fill(copy.hashtags.join(" "));
     await page.getByLabel("YouTube tags", { exact: true }).fill(copy.tags.join("\n"));
+    const preview = page.getByRole("region", { name: "YouTube preview" });
+    await expect(preview).toHaveCount(0);
+    await button("Show quick preview").press("Enter");
+    await expect(button("Hide quick preview")).toHaveAttribute("aria-expanded", "true");
+    await expect(preview).toContainText(copy.title);
+    await button("Hide quick preview").press("Enter");
+    await expect(preview).toHaveCount(0);
+    await expect(title).toHaveValue(copy.title);
     await button("Brief & artwork").click();
     await expect(page.getByText("Private release inputs", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Cover or poster")).toBeDisabled();
@@ -55,6 +65,7 @@ for (const width of [390, 1440]) {
     }
     await button("Brief & artwork").click();
     await page.getByText("Release context", { exact: true }).click();
+    await expect(page.getByLabel("Creative brief")).toHaveValue(startingBrief);
     await page.getByLabel("Creative brief").fill("Private note for a later revision");
     await button("Save optional context").click();
     await expect(page.getByText("Optional context saved to this browser.")).toBeVisible();

@@ -22,12 +22,13 @@
 .steps button[aria-current] svg { color:var(--studio-link); }
 .desk { display:grid; grid-template-columns:minmax(0,1fr); gap:1.5rem; align-items:start; }
 .desk > * { min-width:0; }
-.desk[data-stage="preview"] { width:min(100%,49rem); margin-inline:auto; }
-.desk:not([data-stage="preview"]) .preview { display:none; }
+.desk:not([data-working-preview]) { width:min(100%,53rem); margin-inline:auto; }
+.desk[data-stage="preview"] { max-inline-size:49rem; }
+.desk .preview[hidden] { display:none; }
 .actions { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; margin-top:1rem; }
-@media (min-width:66rem) {
-  .desk:not([data-stage="preview"]) { grid-template-columns:minmax(0,1.2fr) minmax(19rem,1fr); gap:var(--gutter); }
-  .desk:not([data-stage="preview"]) .preview { display:block; position:sticky; top:1rem; }
+@media (min-width:70rem) {
+  .desk[data-working-preview] { grid-template-columns:minmax(0,1.35fr) minmax(18rem,1fr); gap:clamp(1.25rem,3vw,3rem); }
+  .desk[data-working-preview] .preview { position:sticky; top:1rem; }
 }
 @media(max-width:41rem) {
   .steps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 .6rem; margin-block-end:1.25rem; }

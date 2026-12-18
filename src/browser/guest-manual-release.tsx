@@ -61,6 +61,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [requiresFreshApproval, setRequiresFreshApproval] = useState(false);
   const [clipboard, setClipboard] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const running = useRef(false);
   const feedback = useRef<HTMLTextAreaElement>(null);
   const editingHeading = useRef<HTMLHeadingElement>(null);
@@ -252,6 +253,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
 
   const readOnly = busy || earlier || comparison !== null;
   const projection = stage === "review" && !approved ? manualCopyProjection(draft) : null;
+  const showWorkingPreview = stage === "copy" && previewOpen;
 
   function goTo(next: GuestStage) {
     setStage(next);
@@ -259,7 +261,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
   }
 
   return (
-    <div className={workbench.desk} data-stage={stage}>
+    <div className={workbench.desk} data-stage={stage} data-working-preview={showWorkingPreview || undefined}>
       <section hidden={stage === "preview"} className={styles.manual} aria-labelledby={id + "-writing"}>
         <div className={stage === "copy" ? styles.manualTop : undefined}>
           <div className={stage === "review" && approved ? "sr-only" : styles.row}>
@@ -274,8 +276,13 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
           </div>
           {stage === "copy" && <div className={styles.actions}>
             <button type="submit" form={id + "-copy"} className="guest-quiet" disabled={!dirty || readOnly || needsLatest}>Save draft</button>
-            <button type="button" className="studio-primary" disabled={busy || comparing} onClick={() => goTo("review")}>
-              {approved ? "Open export" : "Review kit"} <span aria-hidden="true">→</span>
+            <button type="button" className="guest-quiet" aria-controls={id + "-working-preview"}
+              aria-expanded={showWorkingPreview} disabled={busy} onClick={() => setPreviewOpen(open => !open)}>
+              {showWorkingPreview ? "Hide quick preview" : "Show quick preview"}
+            </button>
+            <button type="button" className="studio-primary" disabled={busy || comparing}
+              onClick={() => goTo(approved ? "review" : "preview")}>
+              {approved ? "Open export" : "Preview & review"} <span aria-hidden="true">→</span>
             </button>
           </div>}
         </div>
@@ -345,7 +352,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
             </div>
           </section>
         )}
-        <form hidden={stage !== "copy"} id={id + "-copy"} onSubmit={event => { event.preventDefault(); save(false); }}>
+        <form hidden={stage !== "copy"} id={id + "-copy"} className={styles.writingSurface} onSubmit={event => { event.preventDefault(); save(false); }}>
           <div className={styles.editorFields}>
             {fields.map(field => {
               const findings = readiness.findings.filter(item => item.field === field)
@@ -441,17 +448,18 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
           <textarea ref={feedback} value={clipboard} readOnly rows={5} />
         </label>}
       </section>
-      {stage !== "brief" && <div className={workbench.preview}>
-        <ReleaseLens key={[project.id, project.revision, project.artwork?.id, earlier, needsLatest].join(":")}
+      <div className={workbench.preview} id={id + "-working-preview"} hidden={stage !== "preview" && !showWorkingPreview}>
+        {(stage === "preview" || showWorkingPreview) && <ReleaseLens
+          key={[stage, project.id, project.revision, project.artwork?.id, earlier, needsLatest].join(":")}
           scope={project} artworkId={project.artwork?.retention === "keep-resized" ? project.artwork.id : null}
-          title={draft.title} hashtags={draft.hashtags} description={draft.description} stale={earlier || needsLatest || comparison !== null} />
+          title={draft.title} hashtags={draft.hashtags} description={draft.description} stale={earlier || needsLatest || comparison !== null} />}
         {stage === "preview" && <div className={workbench.actions}>
           <button type="button" className="guest-quiet" disabled={busy} onClick={() => goTo("copy")}>Edit copy</button>
           <button type="button" className="studio-primary" disabled={busy} onClick={() => goTo("review")}>
             {approved ? "Open export" : "Review kit"} →
           </button>
         </div>}
-      </div>}
+      </div>
     </div>
   );
 }

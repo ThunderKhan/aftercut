@@ -1,0 +1,203 @@
+.audition {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--studio-rule);
+  border-radius: .9rem;
+  background: var(--panel, var(--studio-paper));
+  color: var(--ink);
+}
+
+.auditionHeader h3, .copyHeader h3 {
+  font-size: clamp(1.25rem, 3vw, 1.625rem);
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+
+.auditionHeader p, .rationale, .copyFooter p {
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.allTitles {
+  min-width: 0;
+}
+
+.allTitles summary, .choose {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: 2.75rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--studio-rule);
+  border-radius: .55rem;
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.allTitles summary::after {
+  content: "";
+  flex: none;
+  width: .4rem;
+  height: .4rem;
+  margin-inline-start: .25rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+
+.allTitles[open] summary::after { transform: rotate(225deg); }
+.allTitles summary:hover, .choose:not([aria-disabled="true"]):hover { border-color: var(--ink); }
+.audition :is(summary, button, select):focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
+
+.selectors, .cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+}
+
+.selectors {
+  min-inline-size: 0;
+  margin-block: 1rem .75rem;
+  border: 0;
+  padding: 0;
+}
+
+.selectors label {
+  min-width: 0;
+  display: grid;
+  gap: .4rem;
+  font-size: .875rem;
+}
+
+.selectors select {
+  min-height: 2.75rem;
+  width: 100%;
+  min-width: 0;
+  padding-inline: .6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--studio-field-border);
+  border-radius: .55rem;
+  background: var(--studio-paper);
+  color: var(--ink);
+}
+
+.titleList {
+  display: grid;
+  gap: .35rem;
+  padding: 0;
+  list-style: none;
+  margin-block-end: .25rem;
+}
+
+.titleList li {
+  display: grid;
+  grid-template-columns: minmax(5.9rem, .2fr) minmax(0, 1fr);
+  padding: .4rem 0;
+  border-block-start: 1px solid var(--studio-rule);
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+}
+
+.titleList small, .strategy, .copyHeader p {
+  color: var(--studio-link);
+  font-size: .75rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .075em;
+}
+
+.card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  align-items: flex-start;
+  padding: clamp(.85rem, 2vw, 1.15rem);
+  border: 1px solid var(--studio-rule);
+  border-radius: .65rem;
+  background: var(--studio-paper);
+  overflow-wrap: anywhere;
+}
+
+.card[data-selected] {
+  border-color: var(--studio-link);
+  background: color-mix(in srgb, var(--studio-paper), var(--action) 8%);
+}
+
+.optionTitle {
+  font-size: clamp(1.085rem, 2.5vw, 1.4rem);
+  font-weight: 650;
+  line-height: 1.25;
+  text-wrap: pretty;
+  letter-spacing: -.03em;
+}
+
+.choose { margin-block-start: auto; }
+.choose[aria-disabled="true"] { color: var(--studio-link); cursor: default; border-color: transparent; }
+
+.review .desk[data-stage="copy"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.review .desk[data-stage="copy"] > .preview[hidden] {
+  display: none;
+}
+
+.copyPanel {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--studio-rule);
+  border-radius: .9rem;
+  background: var(--studio-paper);
+  color: var(--ink);
+}
+
+.copyHeader, .copyBody, .copyFooter {
+  padding: clamp(.9rem, 2.5vw, 1.5rem);
+}
+
+.copyBody {
+  display: grid;
+  gap: 1rem;
+  border-block: 1px solid var(--studio-rule);
+}
+
+.copyMain { min-width: 0; display: grid; gap: .75rem; }
+.copyMeta { align-self: start; }
+
+.copyFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .7rem 1rem;
+}
+
+@container (min-width: 38rem) {
+  .copyBody { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+  .copyMeta { border-inline-start: 1px solid var(--studio-rule); padding-inline-start: 1rem; }
+}
+
+@media (min-width: 37rem) {
+  .cards, .selectors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auditionHeader { padding-inline-end: 9rem; }
+  .allTitles:not([open]) summary {
+    position: absolute;
+    inset-block-start: clamp(1rem, 2.5vw, 1.5rem);
+    inset-inline-end: clamp(1rem, 2.5vw, 1.5rem);
+  }
+  .allTitles:not([open]) { min-height: 0; }
+}
+
+@media (forced-colors: active) {
+  .card[data-selected] { border-color: Highlight; }
+  .choose[aria-disabled="true"] { color: ButtonText; }
+  .audition :is(summary, button, select):focus-visible { outline-color: Highlight; }
+}

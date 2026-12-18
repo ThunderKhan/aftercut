@@ -18,6 +18,7 @@ import { releaseResult, type ReleaseResult } from "@/services/release-contract";
 
 import { StudioFrame } from "../studio-frame";
 import { AccountQuickReview } from "./account-quick-review";
+import briefCanvas from "./account-brief-canvas.module.css";
 import styles from "./account-quick.module.css";
 
 export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }) {
@@ -179,18 +180,18 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
           {showSettings && <ProviderKeyManager models={models} checkAccess={checkAccess} onKeysChanging={resetSelection} inStudio />}
         </dialog>
         {!result && (
-          <form className={styles.panel} method="post" onSubmit={event => void submit(event)}
+          <form className={`${styles.panel} ${briefCanvas.canvas}`} method="post" onSubmit={event => void submit(event)}
             aria-labelledby={prefix + "-draft"}>
-            <div className={styles.brief}>
+            <div className={`${styles.brief} ${briefCanvas.brief}`}>
               <h2 id={prefix + "-draft"}>Release brief</h2>
               <p>This draft stays in this tab. Save a copy of any words you want to keep.</p>
-              <label className={styles.field}>
+              <label className={`${styles.field} ${briefCanvas.topic}`}>
                 <span>Public topic</span>
                 <input value={topic} onChange={event => { setTopic(event.currentTarget.value); setConsent(false); }} required maxLength={byokTopicLength}
                   autoComplete="off" disabled={pending} aria-describedby={prefix + "-topic-help"} />
                 <small id={prefix + "-topic-help"}>Use a public topic only. Leave out URLs, keys and private notes.</small>
               </label>
-              <div className={styles.options}>
+              <div className={`${styles.options} ${briefCanvas.options}`}>
                 <label className={styles.field}>
                   <span>Release format</span>
                   <select value={type} onChange={event => { setType(event.currentTarget.value); setConsent(false); }} disabled={pending}>
@@ -209,12 +210,14 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
                   </select>
                 </label>
               </div>
-              <p>Prefer to write your own copy?</p>
-              <Link className="guest-text-link" href="/studio/new" target="_blank" rel="noopener noreferrer" prefetch={false}>
-                Start a separate browser draft<span className="sr-only"> (opens in a new tab)</span>
-              </Link>
+              <div className={briefCanvas.manualPath}>
+                <p>Prefer to write your own copy?</p>
+                <Link className="guest-text-link" href="/studio/new" target="_blank" rel="noopener noreferrer" prefetch={false}>
+                  Start a separate browser draft<span className="sr-only"> (opens in a new tab)</span>
+                </Link>
+              </div>
             </div>
-            <section className={styles.provider} aria-labelledby={prefix + "-provider"}>
+            <section className={`${styles.provider} ${briefCanvas.provider}`} aria-labelledby={prefix + "-provider"}>
               <h3 id={prefix + "-provider"}>Generate five titles & copy</h3>
               <p role="status" className={styles.status}>{pending ? "Waiting for " + providerName + " to respond…" : models.message}</p>
               {!pending && <>

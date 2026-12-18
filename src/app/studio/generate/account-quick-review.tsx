@@ -5,6 +5,8 @@ import { useId, useMemo, useRef, useState } from "react";
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleaseSteps, type KitStage } from "@/browser/release-steps";
 import { ReleasePreview } from "@/browser/release-preview";
+import { TitleAudition } from "@/browser/title-audition";
+import audition from "@/browser/title-audition.module.css";
 import workbench from "@/browser/release-workbench.module.css";
 import { ReleasePassport, PublicFields } from "@/browser/release-passport";
 import {
@@ -18,6 +20,7 @@ import approval from "./account-approval.module.css";
 
 const fields = ["title", "description", "hashtags", "tags"] as const;
 type ReviewField = (typeof fields)[number];
+type ReviewStage = Exclude<KitStage, "titles">;
 type ApprovalCheck = ReturnType<typeof editorialProjection>;
 const copyOptions = [
   ["kit", "Entire public kit"], ["title", "Selected title"],
@@ -46,9 +49,9 @@ function FieldIssues({ id, messages }: { id: string; messages: readonly string[]
 
 export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
   const prefix = useId();
-  const [stage, setStage] = useState<KitStage>("titles");
+  const [stage, setStage] = useState<ReviewStage>("copy");
   const heading = useRef<HTMLHeadingElement>(null);
-  function navigate(value: KitStage) {
+  function navigate(value: ReviewStage) {
     setStage(value);
     requestAnimationFrame(() => heading.current?.focus());
   }
@@ -140,69 +143,63 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
   }
 
   return (
-    <section className={styles.review} aria-label="Edit and approve this release">
-      <ReleaseSteps steps={["titles", "copy", "preview", "review"]} current={stage} onChange={navigate} />
+    <section className={styles.review + " " + audition.review} aria-label="Edit and approve this release">
+      <ReleaseSteps steps={["copy", "preview", "review"]} current={stage} onChange={navigate} />
       <div className={styles.reviewHeading}>
         <h2 ref={heading} tabIndex={-1}>
-          {stage === "titles" ? "Choose a title" : stage === "copy" ? "Release copy" : stage === "preview" ? "Preview" :
+          {stage === "copy" ? "Find the right words." : stage === "preview" ? "Preview" :
             kitForExport ? "Ready to export" : "Review your kit"}
         </h2>
         <span>{kitForExport ? "Approved" : hadApproval ? "Approval cleared" : "Draft"} · This tab only</span>
       </div>
-      <div className={workbench.desk} data-stage={stage}>
-        {stage === "titles" && <div>
-          <fieldset className={styles.titles}>
-            <legend className="sr-only">Title options</legend>
-            {kit.titles.map(({ strategy, rationale }, index) => (
-              <div className={styles.choice} key={strategy}>
-                <label>
-                  <input type="radio" name={prefix + "-strategy"} value={strategy} checked={draft.selectedTitle === strategy}
-                    onChange={() => edit({ selectedTitle: strategy })} />
-                  <span>
-                    <small>{index + 1} · {strategy}</small>
-                    <span dir="auto">{draft.titles[strategy] || "Untitled"}</span>
-                  </span>
-                </label>
-                <details>
-                  <summary>Why this title?</summary>
-                  <p dir="auto">{rationale}</p>
-                </details>
+      <div hidden={stage !== "copy"}>
+        <TitleAudition options={kit.titles.map(({ strategy, text, rationale }) => ({
+          strategy, title: draft.titles[strategy], rationale: draft.titles[strategy] === text ? rationale : null,
+        }))}
+          selected={draft.selectedTitle}
+          onSelect={strategy => { if (draft.selectedTitle !== strategy) edit({ selectedTitle: strategy }); }}
+        />
+      </div>
+      <div className={workbench.desk + " " + audition.desk} data-stage={stage}>
+        {stage === "copy" && <div className={styles.writing + " " + audition.copyPanel}>
+          <header className={audition.copyHeader}>
+            <p>YouTube release kit</p>
+            <h3>Release copy</h3>
+          </header>
+          <div className={audition.copyBody}>
+            <div className={audition.copyMain}>
+              <div className={styles.field}>
+                <div className={styles.measure}><label htmlFor={fieldId("title")}>Selected title</label><span>{count("title")}</span></div>
+                <input {...guidanceFor("title")} value={draft.titles[draft.selectedTitle]}
+                  maxLength={editorialStorageLimits.title} onChange={event =>
+                    edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />
+                <FieldIssues id={fieldId("title") + "-issues"} messages={problems.title} />
               </div>
-            ))}
-          </fieldset>
-          <button type="button" className="studio-primary" onClick={() => navigate("copy")}>Edit release copy →</button>
-        </div>}
-        {stage === "copy" && <div className={styles.writing}>
-          <div className={styles.field}>
-            <div className={styles.measure}><label htmlFor={fieldId("title")}>Selected title</label><span>{count("title")}</span></div>
-            <input {...guidanceFor("title")} value={draft.titles[draft.selectedTitle]}
-              maxLength={editorialStorageLimits.title} onChange={event =>
-                edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />
-            <FieldIssues id={fieldId("title") + "-issues"} messages={problems.title} />
-          </div>
-          <div className={styles.field}>
-            <div className={styles.measure}><label htmlFor={fieldId("description")}>Description</label><span>{count("description")}</span></div>
-            <textarea {...guidanceFor("description")} rows={6} value={draft.description} maxLength={editorialStorageLimits.description}
-              onChange={event => edit({ description: event.currentTarget.value })} />
-            <FieldIssues id={fieldId("description") + "-issues"} messages={problems.description} />
-          </div>
-          <div className={styles.options}>
-            <div className={styles.field}>
-              <div className={styles.measure}><label htmlFor={fieldId("hashtags")}>Hashtags</label><span>{count("hashtags")}</span></div>
-              <textarea {...guidanceFor("hashtags")} rows={3} value={draft.hashtags} maxLength={editorialStorageLimits.hashtags}
-                onChange={event => edit({ hashtags: event.currentTarget.value })} />
-              <FieldIssues id={fieldId("hashtags") + "-issues"} messages={problems.hashtags} />
+              <div className={styles.field}>
+                <div className={styles.measure}><label htmlFor={fieldId("description")}>Description</label><span>{count("description")}</span></div>
+                <textarea {...guidanceFor("description")} rows={6} value={draft.description} maxLength={editorialStorageLimits.description}
+                  onChange={event => edit({ description: event.currentTarget.value })} />
+                <FieldIssues id={fieldId("description") + "-issues"} messages={problems.description} />
+              </div>
             </div>
-            <div className={styles.field}>
-              <div className={styles.measure}><label htmlFor={fieldId("tags")}>YouTube tags (one per line)</label><span>{count("tags")}</span></div>
-              <textarea {...guidanceFor("tags")} rows={3} value={draft.tags} maxLength={editorialStorageLimits.tags}
-                onChange={event => edit({ tags: event.currentTarget.value })} />
-              <FieldIssues id={fieldId("tags") + "-issues"} messages={problems.tags} />
+            <div className={styles.options + " " + audition.copyMeta}>
+              <div className={styles.field}>
+                <div className={styles.measure}><label htmlFor={fieldId("hashtags")}>Hashtags</label><span>{count("hashtags")}</span></div>
+                <textarea {...guidanceFor("hashtags")} rows={3} value={draft.hashtags} maxLength={editorialStorageLimits.hashtags}
+                  onChange={event => edit({ hashtags: event.currentTarget.value })} />
+                <FieldIssues id={fieldId("hashtags") + "-issues"} messages={problems.hashtags} />
+              </div>
+              <div className={styles.field}>
+                <div className={styles.measure}><label htmlFor={fieldId("tags")}>YouTube tags (one per line)</label><span>{count("tags")}</span></div>
+                <textarea {...guidanceFor("tags")} rows={3} value={draft.tags} maxLength={editorialStorageLimits.tags}
+                  onChange={event => edit({ tags: event.currentTarget.value })} />
+                <FieldIssues id={fieldId("tags") + "-issues"} messages={problems.tags} />
+              </div>
             </div>
           </div>
-          <div className={styles.actions}>
-            <button type="button" className="guest-quiet" onClick={() => navigate("preview")}>Preview copy</button>
-            <button type="button" className="studio-primary" onClick={() => navigate("review")}>Review kit →</button>
+          <div className={audition.copyFooter}>
+            <p>Approve the current revision to unlock copy and export.</p>
+            <button type="button" className="studio-primary" onClick={() => navigate("preview")}>Preview &amp; review <span aria-hidden="true">→</span></button>
           </div>
           {formIssue && <p tabIndex={-1} id={prefix + "-approval-help"}>Review the four public fields and try again.</p>}
         </div>}
@@ -255,7 +252,7 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
             <span>Copy approved {publicCopyFieldNames[manualCopy.field]} manually</span><textarea value={manualCopy.text} readOnly rows={5} />
           </label>}
         </div>}
-        <div className={workbench.preview}>
+        <div className={workbench.preview + " " + audition.preview} hidden={stage === "copy"}>
           <ReleasePreview title={draft.titles[draft.selectedTitle]} description={draft.description} hashtags={draft.hashtags} />
           {stage === "preview" && <div className={workbench.actions}>
             <button type="button" className="guest-quiet" onClick={() => navigate("copy")}>Edit copy</button>

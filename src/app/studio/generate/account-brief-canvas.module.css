@@ -1,0 +1,49 @@
+/* The public brief is the writing surface; provider controls are the next section. */
+.canvas.canvas {
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 1.65rem);
+  inline-size: min(100%, 61rem);
+  margin-inline: auto;
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.brief.brief {
+  gap: clamp(.85rem, 2vw, 1.25rem);
+  padding: clamp(1rem, 4vw, 2.5rem);
+  border: 1px solid var(--studio-rule);
+  border-radius: 1rem;
+  background: var(--studio-paper);
+}
+.brief.brief h2 { font-size: clamp(1.375rem, 2.5vw, 2rem); }
+.topic.topic { gap: .45rem; margin-block-start: .25rem; }
+.topic > span { color: var(--ink); }
+.brief .topic input {
+  min-block-size: clamp(3.55rem, 6vw, 5rem);
+  padding: .65rem clamp(.65rem, 2vw, 1rem);
+  border-color: var(--studio-field-border);
+  border-radius: .55rem;
+  background: var(--canvas);
+  font-size: clamp(1.125rem, 2.6vw, 1.875rem);
+  font-weight: 540;
+  letter-spacing: -.035em;
+}
+.brief .topic input:focus-visible { outline-color: var(--studio-focus); }
+.brief .options { max-inline-size: 34rem; gap: .85rem; }
+.manualPath {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: .55rem;
+  row-gap: .2rem;
+  border-block-start: 1px solid var(--studio-rule);
+  padding-block-start: .7rem;
+}
+.manualPath a { min-block-size: 2.75rem; display: inline-flex; align-items: center; }
+.provider.provider {
+  gap: .7rem;
+  padding: clamp(.9rem, 2.1vw, 1.5rem) clamp(1rem, 4vw, 2.5rem);
+  border: 1px solid var(--studio-rule);
+  border-radius: 1rem;
+}
+.provider > :is(p, label) { max-inline-size: 61ch; }

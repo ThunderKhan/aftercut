@@ -1,0 +1,187 @@
+.surface :global(.studio-intro) {
+  margin-inline: auto;
+  max-inline-size: 64rem;
+  text-align: center;
+}
+
+.surface :global(.studio-lead) {
+  margin-inline: auto;
+}
+
+.canvas {
+  display: grid;
+  gap: .875rem;
+  min-inline-size: 0;
+  max-inline-size: 64rem;
+  margin-inline: auto;
+}
+
+.brief,
+.details {
+  min-inline-size: 0;
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-rule);
+  border-radius: 1rem;
+}
+
+.briefHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  margin-block-end: 1rem;
+}
+
+.briefHeading h2,
+.details h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+
+.briefHeading p,
+.note,
+.storageNote {
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.brief :is(.topic, .privateBrief) {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: .75rem .875rem;
+  background: var(--canvas);
+  color: var(--ink);
+  border: 1px solid var(--studio-field-border);
+  border-radius: .625rem;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.topic {
+  min-block-size: 3rem;
+}
+
+.privateField {
+  margin-block-start: 1.25rem;
+}
+
+.privateBrief {
+  min-block-size: clamp(9rem, 21vh, 13rem);
+  resize: vertical;
+}
+
+.brief :is(.topic, .privateBrief)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.brief :is(.topic, .privateBrief)[aria-invalid="true"] {
+  border-color: var(--studio-error);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-block-start: 1rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+
+.options {
+  display: flex;
+  flex: 1 1 33rem;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  min-inline-size: 0;
+}
+
+.options :global(.guest-format) {
+  min-inline-size: 0;
+  margin-block: 0;
+}
+
+.options :global(.guest-format-options) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+}
+
+.options :global(.guest-format-option) {
+  min-block-size: 2.75rem;
+  padding-inline: .5rem;
+  border: 1px solid var(--studio-rule);
+  border-radius: .5rem;
+}
+
+.options :global(.guest-format-option):has(:checked) {
+  border-color: var(--studio-link);
+}
+
+.options .note {
+  margin-block-start: .25rem;
+}
+
+.toolbar > button {
+  margin-inline-start: auto;
+}
+
+.storageNote {
+  padding-inline: .125rem;
+}
+
+.details {
+  display: grid;
+  align-items: start;
+  gap: .75rem;
+}
+
+.metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  font-size: .875rem;
+}
+
+.metadata > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+}
+
+.metadata dt {
+  color: var(--muted);
+}
+
+.metadata dd {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.reference summary {
+  inline-size: fit-content;
+  min-block-size: 2.75rem;
+  padding-block: .625rem;
+  color: var(--studio-link);
+  font-size: .875rem;
+  font-weight: 550;
+}
+
+.reference p {
+  max-inline-size: 65ch;
+  padding-inline-start: .875rem;
+}
+
+@media (max-width: 32rem) {
+  .toolbar > button {
+    inline-size: 100%;
+    margin-inline-start: 0;
+  }
+}
