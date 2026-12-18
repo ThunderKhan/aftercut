@@ -139,12 +139,21 @@ test("sign-in stays reachable in a short viewport", async ({ page }) => {
 test.describe("account switch cover", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
+      if (typeof document.startViewTransition === "function") {
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (...args) => {
+          const root = document.documentElement;
+          root.dataset.authCoverStarts = String(Number(root.dataset.authCoverStarts ?? 0) + 1);
+          return start(...args);
+        };
+      }
       window.addEventListener("animationstart", event => {
         if (event.animationName !== "aftercut-auth-cover-rise" ||
             event.pseudoElement !== "::view-transition-new(root)") return;
         const cover = document.getAnimations().find(item =>
           item instanceof CSSAnimation && item.animationName === event.animationName);
-        if (!cover?.effect) return;
+        const endTime = Number(cover?.effect?.getComputedTiming().endTime);
+        if (!cover || !Number.isFinite(endTime) || endTime <= 0) return;
         const root = document.documentElement;
         const outgoing = getComputedStyle(root, "::view-transition-old(root)");
         const oldVisible = outgoing.opacity === "1" && outgoing.transform === "none" &&
@@ -154,7 +163,7 @@ test.describe("account switch cover", () => {
         const incoming = getComputedStyle(root, "::view-transition-new(root)");
         const start = new DOMMatrixReadOnly(incoming.transform).m42;
         const newAbove = incoming.zIndex === "1" && incoming.opacity === "1";
-        cover.currentTime = cover.effect.getComputedTiming().endTime / 4;
+        cover.currentTime = endTime / 4;
         const middle = new DOMMatrixReadOnly(getComputedStyle(root, "::view-transition-new(root)").transform).m42;
         const fit = location.pathname !== "/login" ||
           (root.scrollHeight <= root.clientHeight + 1 && root.scrollWidth <= root.clientWidth + 1);
@@ -188,9 +197,10 @@ test.describe("account switch cover", () => {
     await expect(page).toHaveURL(/\/signup$/);
     await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
     await expect(root).toHaveAttribute("data-auth-cover-trace", trace);
+    await expect(root).toHaveAttribute("data-auth-cover-starts", "4");
     await page.reload();
     await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
-    await expect(root).not.toHaveAttribute("data-auth-cover-trace", /./);
+    await expect(root).not.toHaveAttribute("data-auth-cover-starts", /./);
   });
 
   for (const fallback of ["reduced motion", "unsupported browser", "populated fields"] as const) {
@@ -207,7 +217,7 @@ test.describe("account switch cover", () => {
       await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
       await expect(page).toHaveURL(/\/signup$/);
       await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
-      await expect(page.locator("html")).not.toHaveAttribute("data-auth-cover-trace", /./);
+      await expect(page.locator("html")).not.toHaveAttribute("data-auth-cover-starts", /./);
       if (fallback === "populated fields") {
         await expect(page.getByLabel("Email", { exact: true })).toHaveValue("");
       }

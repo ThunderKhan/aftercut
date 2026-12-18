@@ -20,20 +20,30 @@ export function AccessSwitchLink({ href, children }: { href: AccessPath; childre
       if (!source || !motion.matches || typeof document.startViewTransition !== "function" ||
           !CSS.supports("selector(:active-view-transition-type(aftercut-auth-cover))")) return;
       // Never retain a snapshot of entered credentials or personal details.
-      if (Array.from(source.querySelectorAll<HTMLInputElement>("input[data-access-field]"))
-        .some(input => input.value !== "")) return;
+      const hasEnteredDetails = () => Array.from(source.querySelectorAll<HTMLInputElement>(
+        "input[data-access-field]",
+      )).some(input => input.value !== "");
+      if (hasEnteredDetails()) return;
 
       event.preventDefault();
       if (activeCover) return;
 
       let release: (() => void) | undefined;
       let historyInterrupted = false;
+      let coverSkipped = false;
       let cover: ViewTransition;
       try {
         cover = document.startViewTransition({
           types: ["aftercut-auth-cover"],
           update: () => new Promise<void>(resolve => {
             if (historyInterrupted) {
+              resolve();
+              return;
+            }
+            // A hidden tab, changed preference or late autofill can invalidate the capture.
+            if (coverSkipped || hasEnteredDetails()) {
+              cover.skipTransition();
+              router.push(href);
               resolve();
               return;
             }
@@ -73,6 +83,7 @@ export function AccessSwitchLink({ href, children }: { href: AccessPath; childre
       activeCover = cover;
 
       const skip = () => {
+        coverSkipped = true;
         release?.();
         cover.skipTransition();
       };
@@ -89,7 +100,10 @@ export function AccessSwitchLink({ href, children }: { href: AccessPath; childre
       motion.addEventListener("change", skip);
       window.addEventListener("popstate", cancelForHistory);
       // Native interruption or timeout must not leave observers or navigation waiting.
-      void cover.ready.catch(() => { release?.(); });
+      void cover.ready.catch(() => {
+        coverSkipped = true;
+        release?.();
+      });
       void cover.finished.then(clean, clean);
     }}>
       {children}
