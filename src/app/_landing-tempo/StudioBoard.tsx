@@ -96,6 +96,7 @@ function Brief({ copy, change, next }: {
 export function StudioBoard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [held, setHeld] = useState(false);
+  const [hasEditedText, setHasEditedText] = useState(false);
   const root = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const pointer = useRef<HTMLSpanElement>(null);
@@ -162,6 +163,8 @@ export function StudioBoard() {
   }
 
   function change(patch: Partial<Preview>) {
+    if (patch.topic !== undefined || patch.title !== undefined || patch.description !== undefined ||
+        patch.hashtag !== undefined || patch.tags !== undefined) setHasEditedText(true);
     setBoard(current => takeOver(current ?? start, patch));
   }
 
@@ -171,6 +174,7 @@ export function StudioBoard() {
   }
 
   function reset() {
+    setHasEditedText(false);
     setHeld(false);
     setBoard(null);
     focusStep.current = stage !== "Brief";
@@ -178,7 +182,8 @@ export function StudioBoard() {
   }
 
   return (
-    <section ref={root} aria-label="Guest Studio preview" className={styles.studio}>
+    <section ref={root} aria-label="Guest Studio preview" className={styles.studio}
+      data-private-preview={hasEditedText || undefined}>
       <header className={styles.header}>
         <p className={styles.identity}>
           <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={24} height={24} />Studio preview

@@ -7,26 +7,40 @@ import type { ReactNode } from "react";
 import styles from "./access.module.css";
 
 type AccessPath = "/login" | "/signup";
+type LinkProps = { href: AccessPath; children: ReactNode; className?: string };
 
-let activeCover: ViewTransition | undefined;
+let activeTransition: ViewTransition | undefined;
 
-export function AccessSwitchLink({ href, children }: { href: AccessPath; children: ReactNode }) {
+export function AccessSwitchLink(props: LinkProps) {
+  return <AccessTransitionLink {...props} className={styles.switchLink} from="access" />;
+}
+
+export function LandingAccessLink(props: LinkProps) {
+  return <AccessTransitionLink {...props} from="landing" />;
+}
+
+function AccessTransitionLink({ href, children, className, from }: LinkProps & { from: "access" | "landing" }) {
   const router = useRouter();
+  const transitionType = from === "landing" ? "aftercut-landing-dissolve" : "aftercut-auth-cover";
 
   return (
-    <Link className={styles.switchLink} href={href} prefetch={false} onNavigate={event => {
+    <Link className={className} href={href} prefetch={false} onNavigate={event => {
       const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
-      const source = document.querySelector<HTMLElement>("[data-auth-page]");
+      const sourcePath = location.pathname;
+      const source = from === "landing"
+        ? document.querySelector<HTMLElement>(".tempo-landing")
+        : document.querySelector<HTMLElement>("[data-auth-page]");
       if (!source || !motion.matches || typeof document.startViewTransition !== "function" ||
-          !CSS.supports("selector(:active-view-transition-type(aftercut-auth-cover))")) return;
-      // Never retain a snapshot of entered credentials or personal details.
-      const hasEnteredDetails = () => Array.from(source.querySelectorAll<HTMLInputElement>(
-        "input[data-access-field]",
-      )).some(input => input.value !== "");
-      if (hasEnteredDetails()) return;
+          !CSS.supports(`selector(:active-view-transition-type(${transitionType}))`)) return;
+      // Don't snapshot typed account details or edited guest-preview text.
+      const skipSnapshot = () => from === "landing"
+        ? source.dataset.paused !== "false" || Boolean(source.querySelector("[data-private-preview]"))
+        : Array.from(source.querySelectorAll<HTMLInputElement>("input[data-access-field]"))
+          .some(input => input.value !== "");
+      if (skipSnapshot()) return;
 
       event.preventDefault();
-      if (activeCover) return;
+      if (activeTransition) return;
 
       let release: (() => void) | undefined;
       let historyInterrupted = false;
@@ -34,14 +48,14 @@ export function AccessSwitchLink({ href, children }: { href: AccessPath; childre
       let cover: ViewTransition;
       try {
         cover = document.startViewTransition({
-          types: ["aftercut-auth-cover"],
+          types: [transitionType],
           update: () => new Promise<void>(resolve => {
             if (historyInterrupted) {
               resolve();
               return;
             }
             // A hidden tab, changed preference or late autofill can invalidate the capture.
-            if (coverSkipped || hasEnteredDetails()) {
+            if (coverSkipped || skipSnapshot()) {
               cover.skipTransition();
               router.push(href);
               resolve();
@@ -55,7 +69,7 @@ export function AccessSwitchLink({ href, children }: { href: AccessPath; childre
             const observer = new MutationObserver(() => {
               const page = document.querySelector<HTMLElement>("[data-auth-page]");
               if (page?.dataset.authPage === href) done();
-              else if (location.pathname !== href && location.pathname !== source.dataset.authPage) {
+              else if (location.pathname !== href && location.pathname !== sourcePath) {
                 done();
                 cover.skipTransition();
               }
@@ -80,7 +94,7 @@ export function AccessSwitchLink({ href, children }: { href: AccessPath; childre
         router.push(href);
         return;
       }
-      activeCover = cover;
+      activeTransition = cover;
 
       const skip = () => {
         coverSkipped = true;
@@ -95,7 +109,7 @@ export function AccessSwitchLink({ href, children }: { href: AccessPath; childre
         release?.();
         motion.removeEventListener("change", skip);
         window.removeEventListener("popstate", cancelForHistory);
-        if (activeCover === cover) activeCover = undefined;
+        if (activeTransition === cover) activeTransition = undefined;
       };
       motion.addEventListener("change", skip);
       window.addEventListener("popstate", cancelForHistory);
