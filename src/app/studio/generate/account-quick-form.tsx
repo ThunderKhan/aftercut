@@ -29,7 +29,7 @@ const statusCopy: Record<Access["state"], string> = {
   spent: "The local allowance has been used, has expired, or is unavailable. You can keep editing.",
 };
 
-function pickerGroups(access: Access, openRouterCandidates: readonly string[]): ProviderPickerGroup[] {
+function pickerGroups(access: Access, catalogCandidates: Readonly<Record<string, readonly string[]>>): ProviderPickerGroup[] {
   return providerCatalog.filter(row => row.id === "groq" || row.id === "google" || row.id === "openrouter").map(row => {
     const models = access.state === "ready" ? access.selections.filter(pair => pair.provider === row.id).map(pair => ({
       id: pair.model,
@@ -37,7 +37,9 @@ function pickerGroups(access: Access, openRouterCandidates: readonly string[]): 
       availability: "selectable" as const,
     })) : [];
     return { id: row.id, label: row.displayName, models,
-      ...(row.id === "openrouter" ? { candidates: openRouterCandidates.filter(id => !models.some(model => model.id === id)) } : {}),
+      candidates: (catalogCandidates[row.id] ?? []).filter(id => !models.some(model => model.id === id)),
+      candidateLabel: row.id === "openrouter" ? "Listed at zero price on last refresh, not verified for your account" :
+        "Published free tier, not verified for your account",
       ...(models.length ? {} : { note: "No verified free model available. Check your saved key and refresh access." }) };
   });
 }
@@ -45,7 +47,7 @@ function pickerGroups(access: Access, openRouterCandidates: readonly string[]): 
 export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }) {
   const scheme = useStudioScheme();
   const prefix = useId();
-  const [catalogCandidates, setCatalogCandidates] = useState<readonly string[]>([]);
+  const [catalogCandidates, setCatalogCandidates] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [access, setAccess] = useState<Access>({ state: mayCheckAccess ? "unchecked" : "closed" });
   const [vault, setVault] = useState<VaultStatus | null>(null);
   const [choice, setChoice] = useState<ProviderPickerSelection | null>(null);
@@ -112,7 +114,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
     const controller = new AbortController();
     operation.current = controller;
     resetSelection();
-    setCatalogCandidates([]);
+    setCatalogCandidates({});
     setAccess({ state: "checking" });
     try {
       const response = await fetch("/api/generate", {
@@ -148,10 +150,10 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
           const catalog: unknown = await result.json();
           if (!result.ok || !catalog || typeof catalog !== "object" ||
               !("schemaVersion" in catalog) || catalog.schemaVersion !== 1 || !("state" in catalog)) return null;
-          const candidates = selection.provider === "openrouter" && "candidates" in catalog && Array.isArray(catalog.candidates)
+          const candidates = "candidates" in catalog && Array.isArray(catalog.candidates)
             ? catalog.candidates.slice(0, 32).filter((id): id is string => typeof id === "string" && id.length <= 160 &&
-                /^[a-z0-9][a-z0-9_.-]*\/[a-z0-9][a-z0-9_.-]*:free(?![\s\S])/u.test(id)) : [];
-          return { allowed: catalog.state === "listed" ? selection : null, candidates };
+                /^[A-Za-z0-9][A-Za-z0-9._\/:\-]{0,159}(?![\s\S])/u.test(id)) : [];
+          return { provider: selection.provider, allowed: catalog.state === "listed" ? selection : null, candidates };
         } catch {
           return null;
         }
@@ -159,7 +161,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
       if (controller.signal.aborted) return;
       setVault(keys);
       const available = selections.flatMap(row => row?.allowed ? [row.allowed] : []);
-      setCatalogCandidates([...new Set(selections.flatMap(row => row?.candidates ?? []))].slice(0, 32));
+      setCatalogCandidates(Object.fromEntries(selections.flatMap(row => row ? [[row.provider, row.candidates] as const] : [])));
       setAccess({ ...data, selections: available });
       if (!available.length) setProblem("No approved model could be verified in your saved-key catalogs. Check your keys in Settings and refresh.");
     } catch {
@@ -303,7 +305,7 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
                 Manage saved keys<span className="sr-only"> (opens in a new tab)</span>
               </Link>
             </div>
-            <ProviderModelPicker providers={pickerGroups(access, access.state === "ready" ? catalogCandidates : [])} selection={choice} onChange={choose}
+            <ProviderModelPicker providers={pickerGroups(access, access.state === "ready" ? catalogCandidates : {})} selection={choice} onChange={choose}
               disabled={access.state !== "ready"} theme={scheme} />
           </>}
           {selected && !pending && <>

@@ -18,6 +18,7 @@ export type ProviderPickerGroup = Readonly<{
   label?: string;
   note?: string;
   candidates?: readonly string[];
+  candidateLabel?: string;
   models: readonly ProviderPickerModel[];
 }>;
 
@@ -112,7 +113,7 @@ export function ProviderModelPicker({ providers, selection, onChange, disabled, 
               {group.models.length === 0 && <p className={styles.help}>No integrated model</p>}
               {group.candidates && group.candidates.length > 0 && (
                 <details>
-                  <summary className={styles.help}>Listed at zero price on last refresh, not verified for your account ({group.candidates.length})</summary>
+                  <summary className={styles.help}>{group.candidateLabel ?? "Found in catalog, not verified for your account"} ({group.candidates.length})</summary>
                   <ul className={styles.models} role="list">
                     {group.candidates.map(id => <li key={id}><code className={styles.modelId} dir="ltr">{id}</code></li>)}
                   </ul>

@@ -6,7 +6,8 @@ import { sameOwnerOrigin, verifyPermanentOwner } from "@/server/auth/verified-ow
 import { readBoundedJson } from "@/server/byok/json-body";
 import { getByokProfile, matchesByokKey, profileFresh } from "@/server/byok/profile";
 import { discoverOpenRouterFreeCandidates } from "@/server/byok/openrouter-free-catalog";
-import { catalogListsQualifiedModel } from "@/server/byok/model-catalog";
+import { publishedFreeCandidates, readPublishedFreeManifest } from "@/server/byok/published-free-manifest";
+import { catalogListsQualifiedModel, readGroqOrGeminiModelIds } from "@/server/byok/model-catalog";
 import { readOwnedCredential } from "@/server/credentials/vault";
 import { credentialAccountStamp, credentialExpectedVersion } from "@/services/credentials/contract";
 import { providerSelection } from "@/services/generation/provider-catalog";
@@ -52,10 +53,19 @@ export async function POST(request: NextRequest) {
   const stored = await readOwnedCredential(owner, selection.provider, version, accountStamp);
   if (!stored || !matchesByokKey(grant, stored.key) || !profileFresh(profile) || request.signal.aborted ||
       (await getByokProfile())?.revision !== profileRevision) return owner.apply(reply("unavailable", 409));
-  const [listed, candidates] = await Promise.all([catalogListsQualifiedModel({
-    provider: selection.provider, model: selection.model, key: stored.key, ...(grant.openRouter ? { endpoint: grant.openRouter.endpoint } : {}),
-  }, request.signal), selection.provider === "openrouter"
-    ? discoverOpenRouterFreeCandidates(stored.key, request.signal) : Promise.resolve(null)]);
+  const provider = selection.provider;
+  const [listed, candidates] = provider === "openrouter" ? await Promise.all([
+    catalogListsQualifiedModel({
+      provider: selection.provider, model: selection.model, key: stored.key,
+      ...(grant.openRouter ? { endpoint: grant.openRouter.endpoint } : {}),
+    }, request.signal),
+    discoverOpenRouterFreeCandidates(stored.key, request.signal),
+  ]) : await (async () => {
+    const ids = await readGroqOrGeminiModelIds(provider, stored.key, request.signal);
+    if (!ids) return [false, null] as const;
+    const manifest = await readPublishedFreeManifest();
+    return [ids.includes(selection.model), publishedFreeCandidates(manifest, provider, ids)] as const;
+  })();
   const unchanged = !request.signal.aborted && profileFresh(profile) && (await getByokProfile())?.revision === profileRevision;
   return owner.apply(reply(listed && unchanged ? "listed" : "unavailable", 200, unchanged ? candidates : null));
 }
