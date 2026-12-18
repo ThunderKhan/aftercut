@@ -92,3 +92,46 @@ for (const signUp of [false, true]) {
     expect(requests).toEqual([]);
   });
 }
+
+for (const viewport of [
+  { width: 1366, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 976, height: 882 },
+  { width: 780, height: 680 },
+  { width: 768, height: 1024 },
+]) {
+  test(`sign-in fits at ${viewport.width}×${viewport.height}, including empty-field errors`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/login");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const email = page.getByLabel("Email", { exact: true });
+    const footer = page.getByRole("link", { name: "Privacy" });
+    async function expectFit() {
+      await expect.poll(() => page.evaluate(() => {
+        const root = document.documentElement;
+        return Math.max(root.scrollHeight - root.clientHeight, root.scrollWidth - root.clientWidth);
+      })).toBeLessThanOrEqual(1);
+      await expect(footer).toBeInViewport({ ratio: 1 });
+    }
+    await expectFit();
+    await expect(email.locator("xpath=ancestor::form")).toHaveJSProperty("noValidate", true);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(email).toBeFocused();
+    await expect(page.getByText("Enter your password.", { exact: true })).toBeVisible();
+    await expectFit();
+  });
+}
+
+test("sign-in stays reachable in a short viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 420 });
+  await page.goto("/login");
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(submit.locator("xpath=ancestor::form")).toHaveJSProperty("noValidate", true);
+  await submit.click();
+  await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
+  const footer = page.getByRole("link", { name: "Privacy" });
+  await footer.focus();
+  await expect(footer).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
+});
