@@ -82,7 +82,7 @@ function applyOnMount(node: HTMLDivElement | null) {
   if (node) node.dataset.studioAppearance = selectedAppearance();
 }
 
-export function StudioAppearanceScope({ children }: { children: ReactNode }) {
+export function StudioAppearanceScope({ children, palette }: { children: ReactNode; palette?: "studio" }) {
   const appearance = useStudioAppearance();
-  return <div className="studio-appearance" data-studio-appearance={appearance} ref={applyOnMount}>{children}</div>;
+  return <div className={palette === "studio" ? "studio-appearance studio-palette" : "studio-appearance"} data-studio-appearance={appearance} ref={applyOnMount}>{children}</div>;
 }

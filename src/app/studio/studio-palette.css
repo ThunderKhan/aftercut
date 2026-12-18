@@ -1,0 +1,30 @@
+/*
+ * Studio neutrals are sampled from the two approved palette references only;
+ * Aftercut's action orange, type, artwork, and interaction language stay its own.
+ * The appearance scope still owns System / Light / Dark and its first paint.
+ */
+@supports (color: light-dark(black, white)) {
+  .studio-appearance.studio-palette[data-studio-appearance] {
+    --canvas: light-dark(#fcfcfc, #000000);
+    --ink: light-dark(#0d0d0d, #ededed);
+    --secondary: light-dark(#414141, #d4d4d4);
+    /* Caption grey in the light reference is not suitable for small text. */
+    --muted: light-dark(#686868, #afafaf);
+    --action: #ec4e02;
+    --studio-paper: light-dark(#ffffff, #1b1b1b);
+    --studio-raised: light-dark(#f1f1f1, #303030);
+    --studio-selection: light-dark(#efefef, #1a1a1a);
+    --studio-hairline: light-dark(#e9e9e9, #131313);
+    --studio-rule: light-dark(#e4e4e4, #232323);
+    --studio-field-border: light-dark(#858585, #7d7d7d);
+    --studio-action-hover: #eb5809;
+    --studio-link: light-dark(#a33300, #ffac78);
+    --studio-focus: var(--studio-link);
+    --studio-on-action: #0d0d0d;
+    --studio-workspace: light-dark(#f1f1f1, #1b1b1b);
+    --studio-workspace-rule: light-dark(#e4e4e4, #303030);
+    --studio-on-workspace: var(--ink);
+    --studio-on-workspace-muted: var(--muted);
+    --studio-on-workspace-action: var(--studio-link);
+  }
+}
