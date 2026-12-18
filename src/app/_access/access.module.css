@@ -1,5 +1,6 @@
 .page {
   --access-border: #aba8a3;
+  --access-field-border: #8f8982;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto auto;
@@ -77,7 +78,6 @@
 }
 
 .notice,
-.feedback,
 .hint {
   color: var(--secondary);
   font-size: .875rem;
@@ -87,7 +87,7 @@
 }
 
 .notice { margin-block-start: 1rem; }
-.notice[role="alert"], .feedback { color: var(--studio-error); }
+.notice[role="alert"] { color: var(--studio-error); }
 
 .actions {
   margin-block-start: clamp(1.5rem, 3.5svh, 2.125rem);
@@ -157,7 +157,7 @@
   min-inline-size: 0;
   min-block-size: 3.625rem;
   padding: 1.375rem 1rem .375rem;
-  border: 1px solid var(--access-border);
+  border: 1px solid var(--access-field-border);
   border-radius: .75rem;
   background: var(--studio-paper);
   font-size: 1rem;
@@ -184,6 +184,8 @@
 
 .field input:focus + span { color: var(--studio-link); }
 .password input { padding-inline-end: 3.5rem; }
+/* Keep Edge's native eye until the custom reveal control is hydrated. */
+.fields[novalidate] .password input::-ms-reveal { display: none; }
 
 .field input[aria-invalid="true"] { border-color: var(--studio-error); }
 

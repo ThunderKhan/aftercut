@@ -60,7 +60,9 @@ for (const signUp of [false, true]) {
       if (request.method() === "POST") requests.push(request.url());
     });
 
-    await expect(email.locator("xpath=ancestor::form")).toHaveJSProperty("noValidate", true);
+    const form = email.locator("xpath=ancestor::form");
+    await expect(form).toHaveJSProperty("noValidate", true);
+    await expect(email).toHaveCSS("border-top-color", "rgb(143, 137, 130)");
     await email.fill("not-an-email");
     await expect(email).not.toHaveAttribute("aria-invalid", "true");
     await email.clear();
@@ -88,7 +90,10 @@ for (const signUp of [false, true]) {
     await password.fill("example value");
     await expect(password).not.toHaveAttribute("aria-invalid", "true");
     await submit.click();
-    await expect(page.getByText("No details were sent. You can continue as a guest.")).toBeVisible();
+    const guidance = "No details were sent. You can continue as a guest.";
+    await expect(form.locator("p").filter({ hasText: guidance })).toBeVisible();
+    await expect(form.getByRole("status")).toHaveText(guidance);
+    await expect(form.getByRole("alert")).toHaveCount(0);
     expect(requests).toEqual([]);
   });
 }
