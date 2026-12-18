@@ -185,6 +185,24 @@
 .field input:focus + span { color: var(--studio-link); }
 .password input { padding-inline-end: 3.5rem; }
 
+.field input[aria-invalid="true"] { border-color: var(--studio-error); }
+
+.fieldError {
+  margin-block-start: .375rem;
+  color: var(--studio-error);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.visuallyHidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .reveal {
   position: absolute;
   inset-inline-end: .375rem;
