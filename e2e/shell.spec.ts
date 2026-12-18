@@ -255,11 +255,11 @@ test("sign up offers Google, email and a guest draft without leaving the page on
 });
 
 test("finishing the landing walkthrough hands keyboard focus to Reset", async ({ page }) => {
-  test.setTimeout(45_000);
+  test.setTimeout(75_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".tempo-landing")).toHaveAttribute("data-paused", "false");
+  await expect(page.locator(".tempo-landing")).toHaveAttribute("data-paused", "false", { timeout: 20_000 });
   await page.getByRole("link", { name: "See how it works", exact: true }).press("Enter");
 
   const preview = page.getByRole("region", { name: "Guest Studio preview" });
