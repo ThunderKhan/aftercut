@@ -4,6 +4,9 @@ import { useState } from "react";
 
 import styles from "./access.module.css";
 
+const signupAutofillHint = "new-password";
+const signinAutofillHint = "current-password";
+
 type AccessFormProps = {
   mode: "signup" | "login";
   google: boolean;
@@ -74,7 +77,7 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
           <div className={styles.password}>
             <label className={styles.field}>
               <input name={password ? "password" : undefined} type={visible ? "text" : "password"}
-                autoComplete={signUp ? "new-password" : "current-password"} autoCapitalize="none"
+                autoComplete={signUp ? signupAutofillHint : signinAutofillHint} autoCapitalize="none"
                 spellCheck={false} placeholder=" " required minLength={signUp ? 8 : 1} maxLength={256} />
               <span>Password</span>
             </label>
