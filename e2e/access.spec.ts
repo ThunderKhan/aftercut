@@ -135,3 +135,76 @@ test("sign-in stays reachable in a short viewport", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(320);
 });
+
+test.describe("account switch motion", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.addEventListener("animationstart", event => {
+        const panel = event.target;
+        if (!(panel instanceof HTMLElement) || !panel.dataset.authEntryMotion) return;
+        const animation = panel.getAnimations().find(item =>
+          item instanceof CSSAnimation && item.animationName === event.animationName);
+        const effect = animation?.effect;
+        if (!(effect instanceof KeyframeEffect)) return;
+        const offset = effect.getKeyframes()[0]?.transform;
+        if (typeof offset !== "string") return;
+        const root = document.documentElement;
+        root.dataset.authMotionTrace = (root.dataset.authMotionTrace ?? "") +
+          `${new DOMMatrixReadOnly(offset).m42};`;
+      });
+    });
+  });
+
+  test("switch links slide in opposite directions without replaying on history or reload", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/login");
+    const root = page.locator("html");
+    await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
+    await page.getByRole("link", { name: "Sign up", exact: true }).click();
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(root).toHaveAttribute("data-auth-motion-trace", "24;");
+    await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(root).toHaveAttribute("data-auth-motion-trace", "24;-24;");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+    await page.evaluate(() => new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(root).toHaveAttribute("data-auth-motion-trace", "24;-24;");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+    await expect(page.locator("[data-auth-entry-motion]")).toHaveCount(0);
+    await expect(root).not.toHaveAttribute("data-auth-motion-trace", /./);
+  });
+
+  test("switch links still navigate with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/login");
+    await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
+    await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+    await expect(page.locator("[data-auth-entry-motion]")).toHaveCount(0);
+    await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { name: "Sign in to Aftercut" })).toBeVisible();
+    await expect(page.locator("[data-auth-entry-motion]")).toHaveCount(0);
+    await expect(page.locator("html")).not.toHaveAttribute("data-auth-motion-trace", /./);
+  });
+});
+
+test("opening the sign-up link in a new tab does not animate either tab", async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/login");
+  await expect(page.locator('main form:has(input[type="email"])')).toHaveJSProperty("noValidate", true);
+  const popup = context.waitForEvent("page");
+  await page.getByRole("link", { name: "Sign up", exact: true }).click({ modifiers: ["ControlOrMeta"] });
+  const signup = await popup;
+  await expect(signup).toHaveURL(/\/signup$/);
+  await expect(signup.getByRole("heading", { name: "Create an account" })).toBeVisible();
+  await expect(signup.locator("[data-auth-entry-motion]")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator("[data-auth-entry-motion]")).toHaveCount(0);
+});

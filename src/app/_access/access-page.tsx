@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AccessEntry, AccessSwitchLink } from "./access-navigation";
 import styles from "./access.module.css";
 
 type AccessPageProps = {
@@ -20,18 +21,18 @@ export function AccessPage({ mode, children }: AccessPageProps) {
           <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} />
           Aftercut
         </Link>
-        <Link className={styles.switchLink} href={signUp ? "/login" : "/signup"} prefetch={false}>
+        <AccessSwitchLink href={signUp ? "/login" : "/signup"}>
           {signUp ? "Log in" : "Sign up"}
-        </Link>
+        </AccessSwitchLink>
       </header>
 
-      <main className={styles.entry} id="main" aria-labelledby="access-title">
+      <AccessEntry href={signUp ? "/signup" : "/login"}>
         <h1 id="access-title">{signUp ? "Create an account" : "Sign in to Aftercut"}</h1>
         {children}
         <Link className={styles.guest} href={signUp ? "/studio/new" : "/studio"} prefetch={false}>
           {signUp ? "Start a guest draft" : "Continue as a guest"}
         </Link>
-      </main>
+      </AccessEntry>
 
       <picture className={styles.still}>
         <source media="(min-width: 56rem) and (min-aspect-ratio: 1/1) and (max-aspect-ratio: 12/5)"
