@@ -253,3 +253,22 @@ test("sign up offers Google, email and a guest draft without leaving the page on
   await expect(page.getByRole("link", { name: "Start a guest draft", exact: true })).toHaveAttribute("href", "/studio/new");
   await expect(page.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
 });
+
+test("finishing the landing walkthrough hands keyboard focus to Reset", async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".tempo-landing")).toHaveAttribute("data-paused", "false");
+  await page.getByRole("link", { name: "See how it works", exact: true }).press("Enter");
+
+  const preview = page.getByRole("region", { name: "Guest Studio preview" });
+  const pause = preview.getByRole("button", { name: "Pause walkthrough", exact: true });
+  await expect(pause).toBeVisible();
+  await pause.focus();
+  await expect(pause).toBeFocused();
+  await expect(preview.getByRole("heading", { name: "Step 4 of 4 · Review", exact: true }))
+    .toBeVisible({ timeout: 25_000 });
+  await expect(pause).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: "Reset", exact: true })).toBeFocused();
+});
