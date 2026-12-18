@@ -1,0 +1,47 @@
+import Image from "next/image";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import styles from "./access.module.css";
+
+type AccessPageProps = {
+  mode: "login" | "signup";
+  intro: string;
+  children: ReactNode;
+};
+
+export function AccessPage({ mode, intro, children }: AccessPageProps) {
+  const signUp = mode === "signup";
+  const still = signUp ? "coast" : "screening";
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <Link className={styles.brand} href="/" aria-label="Aftercut home" prefetch={false}>
+          <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} />
+          Aftercut
+        </Link>
+        <Link className={styles.switchLink} href={signUp ? "/login" : "/signup"} prefetch={false}>
+          {signUp ? "Log in" : "Sign up"}
+        </Link>
+      </header>
+
+      <main className={styles.entry} id="main" aria-labelledby="access-title">
+        <h1 id="access-title">{signUp ? "Create an Aftercut account" : "Sign in to Aftercut"}</h1>
+        <p className={styles.intro}>{intro}</p>
+        {children}
+      </main>
+
+      <picture className={styles.still}>
+        <source media="(min-width: 56rem) and (min-aspect-ratio: 1/1) and (max-aspect-ratio: 12/5)"
+          srcSet={`/access/${still}.webp`} />
+        <Image src={`/access/${still}-wide.webp`} alt="" fill unoptimized loading="eager" />
+      </picture>
+
+      <footer className={styles.footer}>
+        <Link href="/docs" prefetch={false}>Docs</Link>
+        <Link href="/docs#privacy" prefetch={false}>Privacy</Link>
+      </footer>
+    </div>
+  );
+}
