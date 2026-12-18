@@ -46,3 +46,49 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
     await expect(page).toHaveURL(/\/login$/);
   });
 }
+
+for (const signUp of [false, true]) {
+  test(`inline validation on ${signUp ? "signup" : "login"}`, async ({ page }) => {
+    await page.goto(signUp ? "/signup" : "/login");
+    const email = page.getByLabel("Email", { exact: true });
+    const password = page.getByLabel("Password", { exact: true });
+    const first = page.getByLabel("First name", { exact: true });
+    const last = page.getByLabel("Last name", { exact: true });
+    const submit = page.getByRole("button", { name: signUp ? "Sign up" : "Sign in", exact: true });
+    const requests: string[] = [];
+    page.on("request", request => {
+      if (request.method() === "POST") requests.push(request.url());
+    });
+
+    await expect(email.locator("xpath=ancestor::form")).toHaveJSProperty("noValidate", true);
+    await email.fill("not-an-email");
+    await expect(email).not.toHaveAttribute("aria-invalid", "true");
+    await email.clear();
+    await submit.click();
+    await expect(signUp ? first : email).toBeFocused();
+    await expect(email).toHaveAccessibleDescription("Enter your email address.");
+    await expect(password).toHaveAccessibleDescription("Enter your password.");
+    if (signUp) {
+      await expect(first).toHaveAccessibleDescription("Enter your first name.");
+      await expect(last).toHaveAccessibleDescription("Enter your last name.");
+      await first.fill(" ");
+      await expect(first).toHaveAttribute("aria-invalid", "true");
+      await first.fill("Ari");
+      await last.fill("Example");
+      await expect(first).not.toHaveAttribute("aria-invalid", "true");
+      await password.fill("short");
+      await expect(password).toHaveAccessibleDescription("Use at least 8 characters.");
+    }
+
+    await email.fill("not-an-email");
+    await expect(email).toHaveAccessibleDescription("Enter a valid email address.");
+    await email.fill("ari@example.com");
+    await expect(email).not.toHaveAttribute("aria-invalid", "true");
+    await expect(email).not.toHaveAttribute("aria-describedby");
+    await password.fill("example value");
+    await expect(password).not.toHaveAttribute("aria-invalid", "true");
+    await submit.click();
+    await expect(page.getByText("No details were sent. You can continue as a guest.")).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+}
