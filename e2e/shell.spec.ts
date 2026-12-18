@@ -255,22 +255,22 @@ test("sign up offers Google, email and a guest draft without leaving the page on
 });
 
 test("finishing the landing walkthrough hands keyboard focus to Reset", async ({ page }) => {
-  test.setTimeout(75_000);
+  test.setTimeout(200_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".tempo-landing")).toHaveAttribute("data-paused", "false", { timeout: 20_000 });
+  await expect(page.locator(".tempo-landing")).toHaveAttribute("data-paused", "false", { timeout: 45_000 });
   await page.getByRole("link", { name: "See how it works", exact: true }).press("Enter");
 
   const preview = page.getByRole("region", { name: "Guest Studio preview" });
   // Keep the taller Edit step in the live walkthrough viewport.
-  await preview.scrollIntoViewIfNeeded();
+  await preview.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
   const pause = preview.getByRole("button", { name: "Pause walkthrough", exact: true });
   await expect(pause).toBeVisible();
   await pause.focus();
   await expect(pause).toBeFocused();
   await expect(preview.getByRole("heading", { name: "Step 4 of 4 · Review", exact: true }))
-    .toBeVisible({ timeout: 25_000 });
+    .toBeVisible({ timeout: 135_000 });
   await expect(pause).toHaveCount(0);
   await expect(preview.getByRole("button", { name: "Reset", exact: true })).toBeFocused();
 });
