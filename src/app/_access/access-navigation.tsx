@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import styles from "./access.module.css";
 
 type AccessPath = "/login" | "/signup";
-type LinkProps = { href: AccessPath; children: ReactNode; className?: string };
+type LinkProps = { href: AccessPath; children: ReactNode; className?: string | undefined };
 
 let activeTransition: ViewTransition | undefined;
 
