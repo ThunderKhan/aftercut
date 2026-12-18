@@ -115,7 +115,7 @@
 
 @media (min-width: 56rem) {
   .shell[data-studio-surface="new"] {
-    --rail-size: clamp(13rem, 13vw, 16rem);
+    --rail-size: clamp(11.75rem, 13vw, 14rem);
     --new-rail-paper: color-mix(in srgb, var(--studio-paper) 37%, var(--canvas));
   }
 
@@ -131,8 +131,13 @@
     padding-inline: 1.125rem;
   }
 
+  .shell[data-studio-surface="new"] .brand img { flex: none; }
+
   .newBrandLabel {
     display: flex;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
     flex-direction: column;
     gap: .125rem;
     line-height: 1;
@@ -148,26 +153,20 @@
     line-height: 1.4;
   }
 
-  .shell[data-studio-surface="new"] .newNavigation {
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.5rem .875rem 1rem;
-  }
-
   .newNavigationTop,
   .newNavigationBottom {
     display: grid;
     min-inline-size: 0;
-    gap: 1.25rem;
+    gap: .875rem;
   }
 
   .newNavigationBottom {
-    gap: .5rem;
+    gap: .1875rem;
   }
 
   .newNavigation .navigationLabel {
-    margin-block-end: .5rem;
-    padding-inline: .625rem;
+    margin-block-end: .25rem;
+    padding-inline: .5rem;
     color: var(--muted);
     font-size: .6875rem;
     font-weight: 650;
@@ -177,8 +176,8 @@
 
   .newNavigation :is(.navigationLink, .signIn) {
     min-block-size: 2.75rem;
-    gap: .625rem;
-    padding-inline: .625rem;
+    gap: .5rem;
+    padding: .375rem .5rem;
   }
 
   .newNavigation :is(.navigationLink, .signIn) svg {
@@ -211,8 +210,8 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: .625rem;
-    padding: .875rem .625rem 0;
+    gap: .5rem;
+    padding: .5rem .5rem 0;
     border-block-start: 1px solid var(--studio-rule);
     font-size: .875rem;
     font-weight: 600;
@@ -220,8 +219,8 @@
 
   .guestMark {
     display: grid;
-    inline-size: 2rem;
-    block-size: 2rem;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
     place-items: center;
     border-radius: 50%;
     color: var(--studio-link);
@@ -232,5 +231,80 @@
     margin-block-start: 0;
     border-top-color: transparent;
     border-radius: .6rem;
+  }
+}
+
+@media (min-width: 56rem) {
+  .shell[data-studio-surface="new"]:has(.railToggle[aria-expanded="false"]) {
+    --rail-size: 4.5rem;
+  }
+
+  .newRailContent {
+    position: sticky;
+    inset-block-start: 0;
+    min-inline-size: 0;
+    padding-block-start: .375rem;
+  }
+
+  .railToggle {
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    margin-inline-start: .8125rem;
+    border-radius: .6rem;
+    color: var(--muted);
+  }
+
+  .railToggle:hover {
+    color: var(--ink);
+    background: var(--studio-selection, var(--studio-paper));
+  }
+
+  .shell[data-studio-surface="new"] .newNavigation {
+    position: static;
+    min-block-size: calc(100svh - 7.625rem);
+    max-block-size: calc(100svh - 7.625rem);
+    gap: 1rem;
+    padding: .375rem .8125rem .75rem;
+  }
+
+  .railLabel {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shell[data-studio-surface="new"]:has(.railToggle[aria-expanded="false"]) :is(.newBrandLabel, .recentSection, .guestFoot) {
+    display: none;
+  }
+
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigation {
+    padding-inline: .375rem;
+    scrollbar-width: thin;
+  }
+
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigation :is(.navigationLink, .signIn) {
+    justify-content: center;
+    margin-inline: auto;
+    inline-size: 2.75rem;
+    padding-inline: 0;
+  }
+
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .railLabel {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 56rem) and (prefers-reduced-motion: no-preference) {
+  /* These tracks reserve real space for the rail so the canvas stays centered. */
+  .shell[data-studio-surface="new"],
+  .shell[data-studio-surface="new"] .appBar {
+    transition: grid-template-columns 220ms cubic-bezier(.32,.72,0,1);
   }
 }

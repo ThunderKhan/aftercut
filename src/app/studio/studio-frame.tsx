@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ThemeSwitch } from "./theme-switch";
+import { StudioRailToggle } from "./studio-rail-toggle";
 
 import styles from "./studio-workspace.module.css";
 
@@ -56,6 +57,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
           href={target.href}
           className={key === "login" ? styles.signIn : styles.navigationLink}
           aria-current={current}
+          title={newRail ? target.label : undefined}
           prefetch={false}
           {...(key === "projects" && onProjectExit ? { onNavigate: event => onProjectExit(event, target.href) } : {})}
           target={separate ? "_blank" : undefined}
@@ -63,7 +65,9 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
         >
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45"
             strokeLinecap="round" strokeLinejoin="round"><path d={target.icon} /></svg>
-          {target.label}{separate && <span className="sr-only"> (opens in a new tab)</span>}
+          <span className={newRail ? styles.railLabel : undefined}>
+            {target.label}{separate && <span className="sr-only"> (opens in a new tab)</span>}
+          </span>
         </Link>
       </li>
     );
@@ -74,19 +78,18 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
       <nav className={`${styles.navigation} ${styles.newNavigation}`} aria-label="Workspace">
         <div className={styles.newNavigationTop}>
           <div className={styles.navigationGroup}>
-            <p aria-hidden="true" className={styles.navigationLabel}>Workspace</p>
             <ul role="list">
               <li>
                 <span className={styles.navigationLink} aria-current="page">
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45"
                     strokeLinecap="round" strokeLinejoin="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
-                  New release
+                  <span className={styles.railLabel}>New release</span>
                 </span>
               </li>
               {entry("projects")}
             </ul>
           </div>
-          {recentDrafts}
+          {recentDrafts && <div className={styles.recentSection}>{recentDrafts}</div>}
         </div>
         <div className={styles.newNavigationBottom}>
           <ul role="list">{(["account", "generate", "settings", "help"] as const).map(entry)}</ul>
@@ -170,7 +173,15 @@ export function StudioFrame({
         </details>
       </header>
       <aside className={styles.rail}>
-        <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} newRail={surface === "new"} recentDrafts={recentDrafts} />
+        {surface === "new" ? (
+          <div className={styles.newRailContent}>
+            <StudioRailToggle controls="studio-primary-rail" />
+            <div id="studio-primary-rail">
+              <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit}
+                newRail recentDrafts={recentDrafts} />
+            </div>
+          </div>
+        ) : <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />}
       </aside>
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         {beforeIntro}

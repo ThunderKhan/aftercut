@@ -86,7 +86,7 @@ for (const { width, height } of [
     } else {
       await expect(navigation).toBeVisible();
       await expect(navigation.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
-      await expect(navigation.getByText("New release", { exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(navigation.locator('[aria-current="page"]')).toHaveText("New release");
     }
     await skip.focus();
     await page.keyboard.press("Enter");
