@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ThemeSwitch } from "./theme-switch";
 import { StudioRailToggle } from "./studio-rail-toggle";
+import { StudioRailLucidePaths, type StudioRailLucideIcon } from "./studio-rail-icons";
 
 import styles from "./studio-workspace.module.css";
 
@@ -19,6 +20,26 @@ const destinations = {
   help: { label: "Help and docs", href: "/docs", icon: "M4 4.5h5.5l1 2H16v9H4zm3.5 5h5m-5 3h5" },
   login: { label: "Sign in", href: "/login", icon: "M11.5 4.5H16v11h-4.5m-8-5.5h8m-3-3 3 3-3 3" },
 } satisfies Record<Destination, { label: string; href: string; icon: string }>;
+
+const collapsedRailIcons: Record<Destination, StudioRailLucideIcon> = {
+  projects: "folder",
+  account: "lock-keyhole",
+  generate: "sparkles",
+  settings: "sliders-horizontal",
+  help: "file-text",
+  login: "log-in",
+};
+
+function WorkspaceIcon({ path, collapsedIcon }: { path: string; collapsedIcon: StudioRailLucideIcon | undefined }) {
+  return (
+    <svg className={collapsedIcon ? styles.composerRailIcon : undefined}
+      aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+      strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round">
+      <path d={path} />
+      {collapsedIcon && <StudioRailLucidePaths icon={collapsedIcon} />}
+    </svg>
+  );
+}
 
 const labels: Record<Surface, string> = {
   projects: "This browser",
@@ -64,8 +85,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
           target={separate ? "_blank" : undefined}
           rel={separate ? "noopener noreferrer" : undefined}
         >
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45"
-            strokeLinecap="round" strokeLinejoin="round"><path d={target.icon} /></svg>
+          <WorkspaceIcon path={target.icon} collapsedIcon={newRail ? collapsedRailIcons[key] : undefined} />
           <span className={newRail ? styles.railLabel : undefined}>
             {target.label}{separate && !newRail && <span className="sr-only"> (opens in a new tab)</span>}
           </span>
@@ -82,8 +102,7 @@ function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = f
             <ul role="list">
               <li>
                 <span className={styles.navigationLink} aria-current="page">
-                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45"
-                    strokeLinecap="round" strokeLinejoin="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
+                  <WorkspaceIcon path="M10 4.5v11M4.5 10h11" collapsedIcon="square-pen" />
                   <span className={styles.railLabel}>New release</span>
                 </span>
               </li>

@@ -307,6 +307,15 @@
     white-space: nowrap;
   }
 
+  .composerRailIcon > [data-lucide],
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .composerRailIcon > path {
+    display: none;
+  }
+
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .composerRailIcon > [data-lucide] {
+    display: inline;
+  }
+
   /* Keep the current page legible without turning the icon-only rail into a CTA. */
   .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"] {
     position: relative;

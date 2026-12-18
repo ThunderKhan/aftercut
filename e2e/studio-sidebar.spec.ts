@@ -17,6 +17,14 @@ for (const { motion, theme } of [
     const settings = nav.getByRole("link", { name: /^Settings/ });
     const current = nav.locator('[aria-current="page"]').filter({ hasText: "New release" });
     const currentIcon = current.locator("svg");
+    const iconByDestination = {
+      "/studio/projects": "folder",
+      "/studio/account": "lock-keyhole",
+      "/studio/generate": "sparkles",
+      "/settings": "sliders-horizontal",
+      "/docs": "file-text",
+      "/login": "log-in",
+    } as const;
     const projectIcon = projects.locator("svg");
     const settingsIcon = settings.locator("svg");
     const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
@@ -31,6 +39,12 @@ for (const { motion, theme } of [
     const openBrand = (await brand.boundingBox())!;
     const openCurrent = (await currentIcon.boundingBox())!;
     const openCurrentHeight = (await current.boundingBox())!.height;
+    const legacyCurrent = currentIcon.locator(":scope > path");
+    const collapsedCurrent = currentIcon.locator('[data-lucide="square-pen"]');
+    await expect(legacyCurrent).toHaveAttribute("d", "M10 4.5v11M4.5 10h11");
+    await expect(legacyCurrent).not.toHaveCSS("display", "none");
+    await expect(collapsedCurrent).toHaveCSS("display", "none");
+    await expect(projectIcon.locator('[data-lucide="folder"]')).toHaveCSS("display", "none");
     await expect(current).toHaveCSS("border-top-color", theme === "dark" ? "rgb(255, 172, 120)" : "rgb(163, 51, 0)");
     const openProjects = (await projectIcon.boundingBox())!;
     const openSettings = (await settingsIcon.boundingBox())!;
@@ -96,6 +110,17 @@ for (const { motion, theme } of [
     await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBeLessThanOrEqual(72);
     await expect(current).toBeVisible();
     await expect(current).toHaveAttribute("aria-current", "page");
+    await expect(legacyCurrent).toHaveCSS("display", "none");
+    await expect(collapsedCurrent).toHaveCSS("display", "inline");
+    await expect(collapsedCurrent).toHaveAttribute("stroke-width", "2");
+    await expect(currentIcon).toHaveAttribute("aria-hidden", "true");
+    for (const [href, iconName] of Object.entries(iconByDestination)) {
+      const icon = nav.locator(`a[href="${href}"] > svg`);
+      await expect(icon).toHaveAttribute("aria-hidden", "true");
+      await expect(icon.locator(":scope > path")).toHaveCSS("display", "none");
+      await expect(icon.locator(`[data-lucide="${iconName}"]`)).toHaveCSS("display", "inline");
+      expect((await icon.boundingBox())!.width).toBe(18);
+    }
     await expect(current).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await expect(currentIcon).toHaveCSS("color", theme === "dark" ? "rgb(237, 237, 237)" : "rgb(13, 13, 13)");
     const currentFill = await current.evaluate(element => {
@@ -127,6 +152,9 @@ for (const { motion, theme } of [
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(brand).toBeVisible();
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
+    await expect(legacyCurrent).not.toHaveCSS("display", "none");
+    await expect(collapsedCurrent).toHaveCSS("display", "none");
+    await expect(projectIcon.locator('[data-lucide="folder"]')).toHaveCSS("display", "none");
     await expect(current).toHaveCSS("border-top-color", theme === "dark" ? "rgb(255, 172, 120)" : "rgb(163, 51, 0)");
     await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBe(Math.round(openRail!.width));
   });
@@ -140,6 +168,8 @@ test("mobile Studio keeps the existing Workspace disclosure, without an extra ra
   await disclosure.press("Enter");
   const projects = page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Projects", exact: true });
   await expect(projects).toBeVisible();
+  await expect(projects.locator("[data-lucide]")).toHaveCount(0);
+  await expect(projects.locator("svg path")).toHaveAttribute("d", "M3 5.5h4.5l1.7 2H17v8H3z");
   await projects.press("Enter");
   await expect(page).toHaveURL(/\/studio\/projects$/);
   await expect(page.getByRole("heading", { name: "Releases", level: 1 })).toBeVisible();
@@ -185,6 +215,7 @@ test("the collapsed desktop logo reveals the same stationary expand control on h
   await expand.hover();
   await expect(mark).toBeHidden();
   await expect(icon).toBeVisible();
+  await expect(icon.locator('[data-lucide="panel-left-open"]')).toBeVisible();
   await expect(hint).toBeVisible();
   await expect(hint).not.toContainText(/Ctrl|Shift/i);
 
@@ -194,11 +225,14 @@ test("the collapsed desktop logo reveals the same stationary expand control on h
   await expect(expand).toBeFocused();
   await expect(mark).toBeHidden();
   await expect(icon).toBeVisible();
+  await expect(icon.locator('[data-lucide="panel-left-open"]')).toBeVisible();
   await expect(hint).toBeVisible();
   await expand.press("Enter");
   await expect(collapse).toBeFocused();
   await expect(page.getByRole("link", { name: "Aftercut Studio home" })).toBeVisible();
   await expect(collapse.locator("img")).toHaveCount(0);
+  await expect(collapse.locator("[data-lucide]")).toHaveCount(0);
+  await expect(collapse.locator('svg path[d="M7.25 3.75v12.5"]')).toHaveCount(1);
   expect(await collapse.evaluate((button, original) => button === original, node)).toBe(true);
 });
 
