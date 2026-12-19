@@ -243,6 +243,18 @@ export function GuestProjectList() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [notice, setNotice] = useState("");
   const listHeading = useRef<HTMLHeadingElement>(null);
+  const shelf = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return;
+      const open = shelf.current?.querySelector<HTMLDetailsElement>('details[name="aftercut-saved-release-actions"][open]');
+      if (open && !open.contains(event.target)) open.open = false;
+    }
+
+    document.addEventListener("pointerdown", closeOutside, true);
+    return () => document.removeEventListener("pointerdown", closeOutside, true);
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -278,12 +290,14 @@ export function GuestProjectList() {
   const search = query.trim().normalize("NFC").toLowerCase();
   const matches = all.filter(({ project }) => project.topic.normalize("NFC").toLowerCase().includes(search));
   function manage(kind: Selection["kind"], project: GuestProject, button: HTMLButtonElement) {
-    const opener = button.closest("details")?.querySelector("summary") ?? button;
+    const disclosure = button.closest("details");
+    const opener = disclosure?.querySelector("summary") ?? button;
+    if (disclosure) disclosure.open = false;
     setSelection({ kind, project, opener });
   }
 
   return (
-    <section className={styles.shelf} aria-labelledby="guest-list-title">
+    <section ref={shelf} className={styles.shelf} aria-labelledby="guest-list-title">
       <h2 className={styles.listHeading} id="guest-list-title" ref={listHeading} tabIndex={-1}>Your projects</h2>
       <p className="guest-message" role="status">{notice || (outcome.kind === "loading"
         ? (attempt > 0 ? "Refreshing projects…" : "Opening browser storage…") : "")}</p>
@@ -350,7 +364,22 @@ export function GuestProjectList() {
                   </Link>
                   <div className={styles.rowActions}>
                     <Link className={styles.rowAction} href={route + "?view=brief"} aria-describedby={titleId} prefetch={false}>Open brief</Link>
-                    <details className={styles.manage} name="aftercut-saved-release-actions">
+                    <details className={styles.manage} name="aftercut-saved-release-actions"
+                      onBlur={event => {
+                        const disclosure = event.currentTarget;
+                        // Preserve Tab's destination, and don't interfere with
+                        // browsers that keep click focus outside buttons.
+                        if (disclosure.open && event.relatedTarget instanceof Node &&
+                          !disclosure.contains(event.relatedTarget)) disclosure.open = false;
+                      }}
+                      onKeyDown={event => {
+                        const disclosure = event.currentTarget;
+                        if (!disclosure.open || event.key !== "Escape") return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        disclosure.open = false;
+                        disclosure.querySelector("summary")?.focus();
+                      }}>
                       <summary className={styles.rowAction} aria-label={"Manage " + project.topic}>
                         Manage
                         <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"

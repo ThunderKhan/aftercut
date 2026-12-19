@@ -161,12 +161,39 @@
 @media(max-width:43rem) {
   .populated { gap:.875rem; }
   .toolbar,.controls { inline-size:100%; }
-  .controls { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
+  .controls { gap:.375rem; }
   .controls input { inline-size:100%; }
+  .controls > :is(button,:global(.studio-primary)) {
+    flex:0 1 auto;
+    max-inline-size:100%;
+    overflow-wrap:anywhere;
+    text-align:center;
+  }
+  .controls > :global(.studio-primary) { margin-inline-start:auto; }
   .releaseRow { grid-template-columns:minmax(0,1fr); padding:.375rem .5rem; }
   .rowActions { justify-content:flex-end; }
 }
+@media(max-width:32rem) {
+  .populated { gap:min(.875rem,14px); }
+  .banner { block-size:min(96px,30vw); }
+  .releaseRow { padding-inline:min(.5rem,8px); }
+  .releaseOpen { gap:min(.625rem,10px); padding-inline:min(.375rem,6px); }
+  .releaseMark { inline-size:min(2.25rem,36px); block-size:min(2.25rem,36px); }
+  .releaseMeta { display:grid; grid-template-columns:minmax(0,1fr); }
+  .releaseNext { display:block; }
+  .releaseNext svg { display:inline-block; margin-inline-start:.25rem; vertical-align:middle; }
+  .populated { container-type:inline-size; }
+  .rowActions > * { min-inline-size:min(44px,100%); max-inline-size:100%; }
+  .rowAction { min-block-size:44px; min-inline-size:44px; padding-block:min(.35rem,6px); }
+  .manage > summary { max-inline-size:100%; }
+}
 @media(max-width:25rem) {
-  .controls { grid-template-columns:minmax(0,1fr) auto; }
-  .controls input { grid-column:1 / -1; }
+  .controls input { flex:1 1 100%; }
+}
+@container (max-width:15rem) {
+  .releaseRow { padding-block:min(.375rem,6px); }
+  .releaseOpen { grid-template-columns:minmax(0,1fr); padding-block:min(.375rem,6px); }
+  .releaseMark { display:none; }
+  .releaseNext { grid-column:1; }
+  .rowActions { justify-content:flex-start; }
 }

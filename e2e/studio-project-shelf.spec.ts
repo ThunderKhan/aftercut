@@ -183,7 +183,7 @@ test("empty Projects keeps New release readable at 200% text size", async ({ pag
 for (const { width, height, textZoom } of [
   { width: 1440, height: 850, textZoom: false },
   { width: 390, height: 680, textZoom: false },
-  { width: 320, height: 650, textZoom: true },
+  { width: 320, height: 430, textZoom: true },
 ] as const) {
   test("populated Projects keeps actual draft routes and controls at " + width + "px" + (textZoom ? " with 200% text" : ""), async ({ page, context }) => {
     await page.setViewportSize({ width, height });
@@ -231,6 +231,37 @@ for (const { width, height, textZoom } of [
       await expect(row.getByLabel("Manage " + title, { exact: true })).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (textZoom) {
+      const bannerBounds = (await banner.boundingBox())!;
+      expect(bannerBounds.height).toBeLessThanOrEqual(height * 0.4);
+      const assertUnclipped = async (locators: typeof search[], within?: typeof search) => {
+        const container = within ? (await within.boundingBox())! : null;
+        const bounds = await Promise.all(locators.map(async locator => {
+          const rect = (await locator.boundingBox())!;
+          expect(rect.x).toBeGreaterThanOrEqual((container?.x ?? 0) - 1);
+          expect(rect.x + rect.width).toBeLessThanOrEqual((container ? container.x + container.width : width) + 1);
+          expect(rect.height).toBeGreaterThanOrEqual(44);
+          return rect;
+        }));
+        for (const [index, a] of bounds.entries()) {
+          for (const b of bounds.slice(index + 1)) {
+            const x = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+            const y = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+            expect(Math.min(x, y)).toBeLessThanOrEqual(1);
+          }
+        }
+      };
+      await assertUnclipped([search, refresh, create]);
+      const first = rows.first();
+      // An ordinary release must fit within one screen with one touch target
+      // worth of breathing room, not wrap to the height of a full viewport.
+      expect((await rows.nth(1).boundingBox())!.height).toBeLessThanOrEqual(height - 44);
+      await assertUnclipped([
+        first.getByRole("link", { name: newest, exact: true }),
+        first.getByRole("link", { name: /^Open brief(?: |$)/ }),
+        first.getByLabel("Manage " + newest, { exact: true }),
+      ], first);
+    }
     expect(await countDrafts(page)).toBe(2);
 
     await search.fill("nothing matches");
@@ -382,4 +413,75 @@ test("populated Projects renames and deletes only the selected browser draft by 
   await expect(namedRow(untouched).getByRole("link", { name: untouched, exact: true })).toHaveAttribute("href", untouchedPath);
   expect(await countDrafts(page)).toBe(1);
   expect(requests).toEqual([]);
+});
+
+
+test("populated Projects closes Manage without stealing focus or dismissing its edit dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.goto("/studio");
+  await page.clock.setFixedTime(new Date("2026-06-01T10:00:00Z"));
+  await seedBrowserDraft(page, { title: "Next focus target" });
+  await page.clock.setFixedTime(new Date("2026-06-01T10:01:00Z"));
+  await seedBrowserDraft(page, { title: "Browser-only draft" });
+  await page.goto("/studio/projects");
+
+  const shelf = page.getByRole("region", { name: "Your projects", exact: true });
+  const rows = shelf.getByRole("list", { name: "Saved releases", exact: true }).getByRole("listitem");
+  const row = rows.first();
+  const manage = row.getByLabel("Manage Browser-only draft", { exact: true });
+  const openBrief = row.getByRole("link", { name: /^Open brief(?: |$)/ });
+  const rename = row.getByRole("button", { name: "Rename Browser-only draft", exact: true });
+  const remove = row.getByRole("button", { name: "Delete Browser-only draft", exact: true });
+  const nextTitle = rows.nth(1).getByRole("link", { name: "Next focus target", exact: true });
+  const search = shelf.getByRole("searchbox", { name: "Find a release", exact: true });
+
+  await manage.focus();
+  await page.keyboard.press("Enter");
+  await expect(rename).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(rename).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(rename).toBeHidden();
+  await expect(manage).toBeFocused();
+
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(rename).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(remove).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(nextTitle).toBeFocused();
+  await expect(rename).toBeHidden();
+  await nextTitle.scrollIntoViewIfNeeded();
+  expect(await nextTitle.evaluate(link => {
+    const box = link.getBoundingClientRect();
+    return [0.3, 0.5, 0.7].every(offset =>
+      link.contains(document.elementFromPoint(box.left + box.width * offset, box.top + box.height / 2))
+    );
+  })).toBe(true);
+  await page.keyboard.press("Shift+Tab");
+  await expect(manage).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await expect(openBrief).toBeFocused();
+  await expect(rename).toBeHidden();
+
+  await manage.click();
+  await expect(rename).toBeVisible();
+  await search.click();
+  await expect(rename).toBeHidden();
+  await expect(search).toBeFocused();
+
+  await manage.click();
+  await rename.click();
+  const dialog = page.getByRole("dialog", { name: "Rename draft", exact: true });
+  const input = dialog.getByRole("textbox", { name: "Project name", exact: true });
+  await expect(input).toBeFocused();
+  await input.click();
+  await expect(dialog).toBeVisible();
+  await expect(input).toHaveValue("Browser-only draft");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(manage).toBeFocused();
+  expect(await countDrafts(page)).toBe(2);
 });
