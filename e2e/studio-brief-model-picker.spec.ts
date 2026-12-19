@@ -234,3 +234,64 @@ test("the narrow Studio model picker preserves full labels at 200% text zoom", a
   await expect(picker).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test("a missing local provider mark does not replace its identity or break picker navigation", async ({ page, baseURL }) => {
+  if (!baseURL) throw new Error("A local Playwright baseURL is required.");
+  const origin = new URL(baseURL).origin;
+  const markPath = "/ai-identity/brief-groq.svg";
+  const imagePaths: string[] = [];
+  const blocked: string[] = [];
+  await page.route("**/*", route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== origin || url.pathname.startsWith("/api/") || request.method() !== "GET") {
+      blocked.push(request.method() + " " + url.origin + url.pathname);
+      return route.abort();
+    }
+    if (request.resourceType() === "image") imagePaths.push(url.pathname);
+    if (url.pathname === markPath) return route.fulfill({ status: 404, body: "" });
+    return route.continue();
+  });
+
+  await page.setViewportSize({ width: 320, height: 750 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/studio");
+  const trigger = page.getByRole("button", { name: "Choose model", exact: true });
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.focus();
+  // The server-rendered button can appear before React attaches its handler.
+  await expect(async () => {
+    if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.press("Enter");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 300 });
+  }).toPass({ timeout: 5000 });
+  const picker = page.getByRole("region", { name: "Choose a model", exact: true });
+  const group = picker.getByRole("region", { name: "Groq", exact: true });
+  const heading = group.getByRole("heading", { name: "Groq", exact: true });
+  await expect(heading).toBeVisible();
+  await expect(heading.getByRole("img")).toHaveCount(0);
+  const missing = heading.locator("img");
+  await expect(missing).toHaveAttribute("src", markPath);
+  await expect.poll(() => missing.evaluate(node =>
+    node instanceof HTMLImageElement && node.complete && node.naturalWidth === 0,
+  )).toBe(true);
+  expect(imagePaths).toContain(markPath);
+  expect(imagePaths.filter(path => path.startsWith("/ai-identity/")).every(path =>
+    /^\/ai-identity\/[a-z-]+\.svg$/u.test(path),
+  )).toBe(true);
+  await expect.poll(() => picker.getByRole("heading", { name: "Google Gemini", exact: true })
+    .locator("img").evaluate(node =>
+      node instanceof HTMLImageElement && node.complete && node.naturalWidth > 0,
+    )).toBe(true);
+
+  const option = group.getByRole("button", { name: "GPT-OSS 20B", exact: true });
+  await expect(option).toBeVisible();
+  await expect(option).toBeDisabled();
+  await expect(option).toHaveAccessibleDescription("openai/gpt-oss-20b Unavailable");
+  await expect(group.getByText("openai/gpt-oss-20b", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(picker).toBeHidden();
+  expect(blocked).toEqual([]);
+});

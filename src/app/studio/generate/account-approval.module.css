@@ -36,3 +36,18 @@
 .copyActions label {
   max-inline-size: 18rem;
 }
+
+.deviceCopy {
+  display: grid;
+  gap: .5rem;
+  border-block-start: 1px solid var(--studio-rule);
+  padding-block-start: .75rem;
+  margin-block-start: 1rem;
+  color: var(--secondary);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.deviceCopy button[aria-disabled="true"] { cursor: default; }
+.deviceCopy a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.saveFailure { color: var(--studio-error); }

@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useMemo, useRef, useState } from "react";
 
+import { saveApprovedCopyAsBrowserDraft } from "@/browser/guest-project-create-storage";
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleaseSteps, type KitStage } from "@/browser/release-steps";
 import { ReleasePreview } from "@/browser/release-preview";
@@ -61,6 +63,12 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
   const [copyField, setCopyField] = useState<PublicCopyField>("kit");
   const [manualCopy, setManualCopy] = useState<{ revision: string; field: PublicCopyField; text: string } | null>(null);
   const actionSequence = useRef(0);
+  const saveOperation = useRef<string | null>(null);
+  const copiedRevisions = useRef(new Set<string>());
+  const [savingRevision, setSavingRevision] = useState<string | null>(null);
+  const [failedRevision, setFailedRevision] = useState<string | null>(null);
+  const [savedCopies, setSavedCopies] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const savedCopyId = savedCopies.get(draft.revision);
   const kitForExport = approvedPublicKit(draft, draft.revision);
   const check = useMemo(() => attempted && draft.approvedRevision !== draft.revision ? editorialProjection(draft) : null, [attempted, draft]);
   const problems = {
@@ -130,6 +138,24 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
       if (sequence !== actionSequence.current) return;
       setManualCopy({ revision: draft.revision, field, text });
       setStatus("Copy the approved " + publicCopyFieldNames[field] + " from the field below");
+    }
+  }
+
+  async function saveDeviceCopy() {
+    const revision = draft.revision;
+    if (!kitForExport || saveOperation.current || copiedRevisions.current.has(revision)) return;
+    saveOperation.current = revision;
+    setSavingRevision(revision);
+    setFailedRevision(null);
+    try {
+      const local = await saveApprovedCopyAsBrowserDraft(kitForExport);
+      copiedRevisions.current.add(revision);
+      setSavedCopies(previous => new Map(previous).set(revision, local.id));
+    } catch {
+      setFailedRevision(revision);
+    } finally {
+      saveOperation.current = null;
+      setSavingRevision(null);
     }
   }
 
@@ -247,6 +273,25 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
               </div>
             </div>
           } />
+          <section className={approval.deviceCopy} aria-label="Save a browser draft">
+            <p>Keep the four approved fields in a draft on this device. Approve the copy again before exporting from it.</p>
+            <div className={styles.actions}>
+              <button type="button" className="guest-quiet" aria-disabled={savingRevision !== null || Boolean(savedCopyId)}
+                onClick={() => void saveDeviceCopy()}>
+                {savingRevision === draft.revision ? "Saving copy…" : savedCopyId ? "Saved to this device" : "Save a copy to this device"}
+              </button>
+              {savedCopyId && (
+                <Link className="guest-text-link" href={"/studio/project/" + savedCopyId} prefetch={false}
+                  target="_blank" rel="noopener noreferrer">
+                  Open browser draft<span className="sr-only"> (opens in a new tab)</span>
+                </Link>
+              )}
+            </div>
+            <p className={failedRevision === draft.revision ? approval.saveFailure : "sr-only"} role="status">
+              {savedCopyId ? "Browser draft saved. The copy starts unapproved." :
+                failedRevision === draft.revision ? "This browser could not save the draft. Your copy is still available in this tab; try again." : ""}
+            </p>
+          </section>
           <p className={styles.status} role="status">{status}</p>
           {manualCopy?.revision === draft.revision && kitForExport && <label className={styles.field}>
             <span>Copy approved {publicCopyFieldNames[manualCopy.field]} manually</span><textarea value={manualCopy.text} readOnly rows={5} />

@@ -1,141 +1,21 @@
+import { GuestProjectError, manualCopyKey, transactForGuest, type StoreName } from "@/browser/guest-project-db";
 import { prepareArtwork } from "@/browser/prepare-artwork";
-import { artworkMetadata, artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
+import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
 import {
   approvedPublicKit, assessManualReadiness, editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFields, manualCopyProjection,
   type EditorialDraft, type EditorialFields, type ManualCopyDraft, type ManualCopyFields,
 } from "@/services/editorial-kit";
-import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
+import { guestProject, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit } from "@/services/generation/quick";
 import { changeSectionLock, type ReleaseSection } from "@/services/generation/section-change";
-import { preparedTextSource, privateTextBytes, privateTextSourceLimit, privateTextTotalByteLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
+import { privateTextBytes, privateTextSourceLimit, privateTextTotalByteLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
 import {
-  asReleaseContextDraft, normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
+  normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
 } from "@/services/release-context";
 
-type StorageIssue = "blocked" | "unavailable" | "write" | "unreadable" | "missing" | "stale";
-type StoreName = "projects" | "meta" | "kits" | "artwork";
-const databaseName = "aftercut-guest";
-const databaseVersion = 3;
-const guestKey = "owner";
-
-export class GuestProjectError extends Error {
-  constructor(readonly issue: StorageIssue) {
-    super(issue);
-  }
-}
-
-export function guestStorageMessage(error: unknown): string {
-  if (error instanceof GuestProjectError) {
-    switch (error.issue) {
-      case "blocked": return "Another Aftercut tab is holding browser storage open. Close that tab, then retry.";
-      case "unavailable": return "Browser storage is unavailable. Allow local site storage, then retry.";
-      case "unreadable": return "This browser could not read the saved draft. No stored data was changed.";
-      case "missing": return "This draft is no longer in this browser. Refresh your project list.";
-      case "stale": return "This draft changed in another tab. Refresh your project list before making changes.";
-      case "write": return "The change was not saved. Your last saved draft was not changed. Try again.";
-    }
-  }
-  return "Browser storage could not be used. Your last saved draft was not changed. Try again.";
-}
-
-function openGuestDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined") {
-      reject(new GuestProjectError("unavailable"));
-      return;
-    }
-    let request: IDBOpenDBRequest;
-    try {
-      request = window.indexedDB.open(databaseName, databaseVersion);
-    } catch {
-      reject(new GuestProjectError("unavailable"));
-      return;
-    }
-    let blocked = false;
-    request.onblocked = () => {
-      blocked = true;
-      reject(new GuestProjectError("blocked"));
-    };
-    request.onupgradeneeded = ({ oldVersion }) => {
-      if (blocked) {
-        request.transaction?.abort();
-        return;
-      }
-      if (oldVersion < 1) {
-        request.result.createObjectStore("projects", { keyPath: "id" });
-        request.result.createObjectStore("meta");
-      }
-      if (oldVersion < 2) request.result.createObjectStore("kits", { keyPath: "projectId" });
-      if (oldVersion < 3) request.result.createObjectStore("artwork", { keyPath: "projectId" });
-    };
-    request.onerror = () => reject(new GuestProjectError("unavailable"));
-    request.onsuccess = () => {
-      const db = request.result;
-      if (blocked) {
-        db.close();
-        return;
-      }
-      db.onversionchange = () => db.close();
-      resolve(db);
-    };
-  });
-}
-
-type Observe = <T>(request: IDBRequest<T>, consume: (value: T) => void) => void;
-
-async function transact<T>(
-  stores: StoreName[], mode: IDBTransactionMode,
-  work: (tx: IDBTransaction, observe: Observe, finish: (value: T) => void) => void,
-): Promise<T> {
-  const db = await openGuestDatabase();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const fail = () => new GuestProjectError(mode === "readonly" ? "unreadable" : "write");
-      let tx: IDBTransaction;
-      try {
-        tx = db.transaction(stores, mode);
-      } catch {
-        reject(fail());
-        return;
-      }
-      let result: { value: T } | undefined;
-      let failure: unknown;
-      function guard(step: () => void) {
-        try { step(); }
-        catch (error) { failure = error; tx.abort(); }
-      }
-      const observe: Observe = (request, consume) => {
-        request.onsuccess = () => guard(() => consume(request.result));
-      };
-      tx.onabort = () => reject(failure instanceof GuestProjectError ? failure : fail());
-      tx.oncomplete = () => result ? resolve(result.value) : reject(fail());
-      // A successful individual request is not proof the transaction committed.
-      guard(() => work(tx, observe, (value) => { result = { value }; }));
-    });
-  } finally {
-    db.close();
-  }
-}
-
-// Scope application reads and writes to the active local guest. This is not a
-// substitute for authenticated server authorization or same-origin isolation.
-function transactForGuest<T>(
-  stores: StoreName[], mode: IDBTransactionMode,
-  work: (ownerId: string | undefined, tx: IDBTransaction, read: Observe, finish: (value: T) => void) => void,
-): Promise<T> {
-  return transact<T>([...new Set<StoreName>([...stores, "meta"])], mode, (tx, read, finish) => {
-    read(tx.objectStore("meta").get(guestKey), (stored: unknown) => {
-      if (stored === undefined) {
-        work(undefined, tx, read, finish);
-        return;
-      }
-      const owner = guestProjectId.safeParse(stored);
-      if (!owner.success) throw new GuestProjectError("unreadable");
-      work(owner.data, tx, read, finish);
-    });
-  });
-}
+export { GuestProjectError, guestStorageMessage } from "@/browser/guest-project-db";
+export { createGuestProject } from "@/browser/guest-project-create-storage";
 
 function isGuestRowOwnedBy(row: unknown, ownerId: string): boolean {
   if (!row || typeof row !== "object" || !("owner" in row)) return false;
@@ -210,102 +90,6 @@ export function getGuestProject(id: string): Promise<GuestProject | null> {
     read(tx.objectStore("projects").get(parsed.data), (row: unknown) => finish(
       isGuestRowOwnedBy(row, ownerId) ? decodeProject(row) : null,
     ));
-  });
-}
-
-export async function createGuestProject(
-  input: unknown,
-  privateBrief = "",
-  reference?: { readonly prepared: Awaited<ReturnType<typeof prepareArtwork>>; readonly keepImage: boolean },
-  textReferences: readonly PreparedTextSource[] = [],
-  manual?: ManualCopyFields,
-): Promise<GuestProject> {
-  const draft = guestProjectDraft.parse(input);
-  const checkedManual = manual === undefined ? undefined : manualCopyFields.safeParse(manual);
-  if (checkedManual && !checkedManual.success) throw new GuestProjectError("write");
-  const authored = checkedManual?.data;
-  const hasAuthoredCopy = authored !== undefined && Object.values(authored).some(value => value.trim().length > 0);
-  const context = privateBrief.trim()
-    ? releaseContextDraft.parse({ ...asReleaseContextDraft(), brief: privateBrief })
-    : null;
-  if (textReferences.length > privateTextSourceLimit || privateTextBytes(textReferences) > privateTextTotalByteLimit) {
-    throw new GuestProjectError("write");
-  }
-  const preparedTexts: PreparedTextSource[] = [];
-  for (const textReference of textReferences) {
-    const parsed = preparedTextSource.safeParse(textReference);
-    if (!parsed.success || parsed.data.kind !== "txt") throw new GuestProjectError("write");
-    const prepared = parsed.data;
-    if (preparedTexts.some(({ name, kind, text }) =>
-      name === prepared.name && kind === prepared.kind && text === prepared.text)) throw new GuestProjectError("write");
-    preparedTexts.push(prepared);
-  }
-  let artwork: GuestProject["artwork"];
-  let resized: Blob | undefined;
-  if (reference) {
-    const preview = artworkMetadata.parse(reference.prepared.artwork);
-    if (preview.retention !== "keep-resized") throw new GuestProjectError("write");
-    artwork = { ...preview, retention: reference.keepImage ? "keep-resized" : "discard-image" };
-    if (reference.keepImage) {
-      const png = reference.prepared.resized;
-      if (!(png instanceof Blob) || png instanceof File || png.type !== "image/png" || !png.size || png.size > MAX_NORMALIZED_BYTES) {
-        throw new GuestProjectError("write");
-      }
-      const bytes = await png.arrayBuffer();
-      const image = inspectArtwork(bytes, "image/png");
-      if (image.width !== artwork.width || image.height !== artwork.height) throw new GuestProjectError("write");
-      // prepareArtwork provides pixel-only PNG, not the original or filename.
-      resized = new Blob([bytes], { type: "image/png" });
-    }
-  }
-  const stores: StoreName[] = ["projects", "meta"];
-  if (resized) stores.push("artwork");
-  if (hasAuthoredCopy) stores.push("kits");
-  return transact(stores, "readwrite", (tx, read, finish) => {
-    const meta = tx.objectStore("meta");
-    read(meta.get(guestKey), (savedOwner) => {
-      const ownerId = savedOwner === undefined ? crypto.randomUUID() : guestProjectId.safeParse(savedOwner).data;
-      if (!ownerId) throw new GuestProjectError("unreadable");
-      if (savedOwner === undefined) meta.add(ownerId, guestKey);
-      const now = new Date().toISOString();
-      const releaseContext = context
-        ? normalizeReleaseContext(context, undefined, () => crypto.randomUUID())
-        : undefined;
-      const sourceIds = releaseContextData(releaseContext).evidence.map(({ id }) => id);
-      if (artwork) sourceIds.push(artwork.id);
-      const textSources = preparedTexts.map(prepared => retainPrivateTextSource(prepared, "until-removed", now, () => crypto.randomUUID()));
-      for (const source of textSources) sourceIds.push(...source.spans.map(({ id }) => id));
-      const created = guestProject.parse({
-        ...draft,
-        ...(releaseContext ? { releaseContext } : {}),
-        ...(artwork ? { artwork } : {}),
-        ...(textSources.length ? { textSources } : {}),
-        ...(sourceIds.length ? { sourceIds } : {}),
-        schemaVersion: 1,
-        id: crypto.randomUUID(),
-        owner: { scope: "guest", id: ownerId },
-        revision: crypto.randomUUID(),
-        createdAt: now,
-        updatedAt: now,
-      });
-      tx.objectStore("projects").add(created);
-      if (artwork && resized) {
-        tx.objectStore("artwork").add({ projectId: created.id, ownerId, artworkId: artwork.id, blob: resized });
-      }
-      if (hasAuthoredCopy) {
-        const copy = manualCopyDraft.parse({
-          ...authored, schemaVersion: 1, origin: "manual",
-          revision: crypto.randomUUID(), approvedRevision: null,
-        });
-        // The first explicit save commits copy and inputs together. There is
-        // no project record to open if any part of this transaction aborts.
-        tx.objectStore("kits").add({
-          kind: "manual-copy-v1", projectId: manualCopyKey(created.id),
-          ownerProjectId: created.id, ownerId, inputRevision: created.revision, draft: copy,
-        });
-      }
-      finish(created);
-    });
   });
 }
 
@@ -489,9 +273,6 @@ export type ManualCopyStamp = Readonly<{ inputRevision: string; revision: string
 
 // Distinct keys keep legacy generated/template bytes intact. Existing IndexedDB
 // v3 uses a string keyPath; no schema upgrade or record conversion is needed.
-function manualCopyKey(projectId: string) {
-  return "manual:" + projectId;
-}
 
 function storedManualCopy(raw: unknown, project: GuestEditorialScope): StoredManualCopy | null {
   if (raw === undefined) return null;

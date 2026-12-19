@@ -96,13 +96,32 @@
   margin-block-end: .25rem;
 }
 
-.titleList li {
+.titleList li { border-block-start: 1px solid var(--studio-rule); }
+
+.titlePick {
   display: grid;
-  grid-template-columns: minmax(5.9rem, .2fr) minmax(0, 1fr);
-  padding: .4rem 0;
-  border-block-start: 1px solid var(--studio-rule);
+  grid-template-columns: max-content minmax(0, 1fr) .85rem;
+  gap: .375rem;
+  align-items: start;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: .55rem .35rem;
   overflow-wrap: anywhere;
+  border-radius: .35rem;
   font-size: .875rem;
+  text-align: start;
+  color: inherit;
+}
+
+.titlePick small { align-self: start; padding-block-start: .125rem; }
+.titlePick:hover { background: var(--studio-paper); }
+.titlePick[aria-pressed="true"] { background: color-mix(in srgb, var(--studio-paper), var(--action) 8%); }
+.titlePickMark { color: var(--studio-link); }
+
+@media (max-width: 29rem) {
+  .titlePick { grid-template-columns: minmax(0, 1fr) .85rem; gap: .125rem .375rem; }
+  .titlePick > :nth-child(2) { grid-column: 1; }
+  .titlePickMark { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
 
 .titleList small, .strategy, .copyHeader p {
@@ -198,6 +217,7 @@
 
 @media (forced-colors: active) {
   .card[data-selected] { border-color: Highlight; }
+  .titlePickMark { color: Highlight; }
   .choose[aria-disabled="true"] { color: ButtonText; }
   .audition :is(summary, button, select):focus-visible { outline-color: Highlight; }
 }

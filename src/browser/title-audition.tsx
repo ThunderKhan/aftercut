@@ -57,13 +57,20 @@ export function TitleAudition({ options, selected, onSelect }: {
             </label>
           ))}
         </fieldset>
-        <ol className={styles.titleList} role="list">
-          {options.map(option => (
-            <li key={option.strategy}>
-              <small>{option.strategy}</small>
-              <span dir="auto">{option.title || "Untitled"}</span>
-            </li>
-          ))}
+        <ol className={styles.titleList} role="list" aria-label="Choose from all titles">
+          {options.map(option => {
+            const chosen = selected === option.strategy;
+            return (
+              <li key={option.strategy}>
+                <button type="button" className={styles.titlePick} aria-pressed={chosen}
+                  onClick={() => { if (!chosen) onSelect(option.strategy); }}>
+                  <small>{option.strategy}</small>{" "}
+                  <span dir="auto">{option.title || "Untitled"}</span>
+                  <span className={styles.titlePickMark} aria-hidden="true">{chosen ? "✓" : null}</span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       </details>
       <div className={styles.cards}>

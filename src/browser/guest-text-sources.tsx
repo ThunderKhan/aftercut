@@ -31,7 +31,7 @@ function TextPassages({ passages }: { passages: Snippet[] }) {
       <ol className="private-text-passages">
         {(expanded ? passages : passages.slice(0, 3)).map(({ key, timing, text, evidenceId }) => (
           <li key={key}>
-            {timing && <p className="studio-marker">Cue {timing.cue} · {cueTime(timing.fromMs)} to {cueTime(timing.toMs)}</p>}
+            {timing && <p className="private-text-timing">Cue {timing.cue} · {cueTime(timing.fromMs)} to {cueTime(timing.toMs)}</p>}
             <p className="private-text-excerpt">{text}</p>
             {evidenceId && <p className="private-text-id">Source <code>{evidenceId}</code></p>}
           </li>

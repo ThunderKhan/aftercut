@@ -23,6 +23,7 @@ import styles from "./guest-project-workflow.module.css";
 
 const labels = { title: "Title", description: "Description", hashtags: "Hashtags", tags: "YouTube tags" } as const;
 const findingOrder = { blocking: 0, advisory: 1, unknown: 2 } as const;
+const findingLabel = { blocking: "Fix", advisory: "Review", unknown: "Not verified" } as const;
 const fields = manualCopyFieldOrder;
 const empty = { title: "", description: "", hashtags: "", tags: "" };
 const copyOptions = [["kit", "Whole kit"], ...fields.map(field => [field, labels[field]] as const)] as const;
@@ -54,7 +55,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
   const [approvalAttempted, setApprovalAttempted] = useState(false);
-  const [invalidFocus, setInvalidFocus] = useState<{ field: ManualCopyField } | null>(null);
+  const [fieldFocus, setFieldFocus] = useState<{ field: ManualCopyField; onlyIfInvalid?: boolean } | null>(null);
   const [needsLatest, setNeedsLatest] = useState(false);
   const [needsReopen, setNeedsReopen] = useState(false);
   const [copyField, setCopyField] = useState<PublicCopyField>("kit");
@@ -71,6 +72,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
   const dirty = fields.some(field => draft[field] !== currentFields[field]);
   const earlier = Boolean(base && base.inputRevision !== project.revision);
   const readiness = useMemo(() => assessManualReadiness(draft), [draft]);
+  const reviewFindings = [...readiness.findings].sort((a, b) => findingOrder[a.severity] - findingOrder[b.severity]);
   const invalidFields = fields.filter(field =>
     readiness.findings.some(finding => finding.field === field && finding.severity === "blocking"));
   const approved = base && !dirty && !earlier && !needsLatest && !comparing && !requiresFreshApproval
@@ -97,12 +99,12 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
     if (comparing) comparisonHeading.current?.focus();
   }, [comparing]);
   useEffect(() => {
-    if (!invalidFocus) return;
+    if (!fieldFocus) return;
     // The inline explanation and aria-invalid must be committed before focus
     // moves; a finding that was fixed in the meantime must not steal focus.
-    const field = document.getElementById(id + "-" + invalidFocus.field);
-    if (field?.getAttribute("aria-invalid") === "true") field.focus();
-  }, [id, invalidFocus]);
+    const field = document.getElementById(id + "-" + fieldFocus.field);
+    if (field && (!fieldFocus.onlyIfInvalid || field.getAttribute("aria-invalid") === "true")) field.focus();
+  }, [id, fieldFocus]);
   useEffect(() => {
     if (clipboard !== null) {
       feedback.current?.focus();
@@ -166,7 +168,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
         setProblem("");
         setNotice("");
         setStage("copy");
-        setInvalidFocus({ field: firstInvalid });
+        setFieldFocus({ field: firstInvalid, onlyIfInvalid: true });
         return;
       }
     }
@@ -258,6 +260,21 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
   function goTo(next: GuestStage) {
     setStage(next);
     requestAnimationFrame(() => document.getElementById("studio-release-copy")?.focus());
+  }
+
+  function reviewFindingRows(findings: typeof reviewFindings) {
+    return findings.map(finding => (
+      <li key={finding.field + "-" + finding.code + "-" + (finding.itemIndex ?? "field")}>
+        <button type="button" className={styles.findingJump} onClick={() => {
+          setStage("copy");
+          setFieldFocus({ field: finding.field });
+        }}>
+          <strong>{findingLabel[finding.severity]}:</strong>{" "}
+          <span>{labels[finding.field]}</span>
+          {" · "}{finding.itemIndex !== undefined && "Item " + (finding.itemIndex + 1) + ". "}{finding.message}
+        </button>
+      </li>
+    ));
   }
 
   return (
@@ -381,13 +398,13 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
                     </span> : field === "hashtags" ? "Optional. Separate with spaces or line breaks." : "Optional. One per line, without #."}
                     {visible.length > 0 && <ul className={styles.findings}>
                       {visible.slice(0, 3).map((finding, i) => <li key={finding.code + "-" + i}>
-                        <strong>{finding.severity === "blocking" ? "Fix:" : finding.severity === "advisory" ? "Review:" : "Not verified:"}</strong>{" "}
+                        <strong>{findingLabel[finding.severity]}:</strong>{" "}
                         {finding.itemIndex !== undefined && "Item " + (finding.itemIndex + 1) + ". "}{finding.message}
                       </li>)}
                     </ul>}
                     {visible.length > 3 && <details><summary>More findings</summary><ul className={styles.findings}>
                       {visible.slice(3).map((finding, i) => <li key={finding.code + "-" + i}>
-                        <strong>{finding.severity === "blocking" ? "Fix:" : finding.severity === "advisory" ? "Review:" : "Not verified:"}</strong>{" "}
+                        <strong>{findingLabel[finding.severity]}:</strong>{" "}
                         {finding.itemIndex !== undefined && "Item " + (finding.itemIndex + 1) + ". "}{finding.message}
                       </li>)}
                     </ul></details>}
@@ -407,14 +424,15 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
         {stage === "review" && !approved && (
           <section className={styles.readiness} aria-label="Before approval">
             {projection?.success && <PublicFields kit={projection.data} />}
-            {readiness.findings.length > 0 && (
-              <ul className={styles.findings}>
-                {readiness.findings.slice(0, 4).map((finding, i) => (
-                  <li key={i}>{labels[finding.field]} · {finding.message}</li>
-                ))}
-                {readiness.findings.length > 4 && <li>See the remaining checks in Release copy.</li>}
+            {reviewFindings.length > 0 && (
+              <ul className={styles.findingJumps} aria-label="Readiness findings">
+                {reviewFindingRows(reviewFindings.slice(0, 4))}
               </ul>
             )}
+            {reviewFindings.length > 4 && <details className={styles.findingDisclosure}>
+              <summary>More findings</summary>
+              <ul className={styles.findingJumps}>{reviewFindingRows(reviewFindings.slice(4))}</ul>
+            </details>}
             <p className={styles.note}>Check spoilers, claims and private details. Approval saves this revision in your browser and unlocks export.</p>
             <div className={styles.actions}>
               <button type="button" className="guest-quiet" disabled={busy} onClick={() => goTo("copy")}>Edit copy</button>

@@ -126,3 +126,59 @@ test("modified auth click and Open Studio do not start a landing transition", as
   await expect(page).toHaveURL(/\/studio$/);
   await expect(page.locator("html")).not.toHaveAttribute("data-landing-transition-starts", /./);
 });
+
+test("narrow enlarged-text landing keeps preview and Studio reachable by keyboard", async ({ page, baseURL }) => {
+  if (!baseURL) throw new Error("A local Playwright baseURL is required.");
+  const origin = new URL(baseURL).origin;
+  const external: string[] = [];
+  await page.route("**/*", request => {
+    const url = new URL(request.request().url());
+    if (url.origin === origin) return request.continue();
+    external.push(url.origin + url.pathname);
+    return request.abort();
+  });
+  await page.setViewportSize({ width: 320, height: 610 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+
+  const banner = page.getByRole("banner");
+  const toggle = banner.getByRole("button", { name: /^(Open|Close) menu$/ });
+  const menu = banner.getByRole("navigation", { name: "Main" });
+  const studio = banner.getByRole("link", { name: "Open Studio", exact: true });
+  await expect(toggle).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await expect(menu.getByRole("link", { name: "How it works" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await page.keyboard.press("Enter");
+  for (const label of ["How it works", "Docs", "Log in"]) {
+    await page.keyboard.press("Tab");
+    await expect(menu.getByRole("link", { name: label })).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(studio).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(studio).not.toBeFocused();
+
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/#guest-preview$/);
+  await expect(page.locator("#guest-preview")).toBeFocused();
+  await expect(page.locator("#guest-preview")).toBeInViewport();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await studio.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/studio$/);
+  expect(external).toEqual([]);
+});
