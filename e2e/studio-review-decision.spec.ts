@@ -61,12 +61,20 @@ for (const width of [320, 1440]) {
 
     const model = brief.getByRole("button", { name: "Choose model", exact: true });
     await model.press("Enter");
-    await expect(heading).toBeFocused();
-    await back.press("Enter");
+    const modelPicker = page.getByRole("dialog", { name: "Choose a model", exact: true });
+    await expect(modelPicker).toBeVisible();
     await expect(review).toBeHidden();
+    await modelPicker.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(modelPicker).toBeHidden();
     await expect(model).toBeFocused();
     await expect(prompt).toHaveValue(draftPrompt);
 
+    await arrow.press("Enter");
+    await expect(heading).toBeFocused();
+    await expect(modelPicker).toBeHidden();
+    await back.press("Enter");
+    await expect(review).toBeHidden();
+    await expect(arrow).toBeFocused();
     await arrow.press("Enter");
     await review.getByRole("textbox", { name: "Draft name (optional)", exact: true }).fill("Cassette rehearsal");
     await save.click();

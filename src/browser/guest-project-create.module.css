@@ -91,8 +91,9 @@
 .generate:not(:disabled):hover { background: color-mix(in srgb, var(--action) 87%, var(--studio-on-action)); }
 .toolbar button:disabled { opacity: .65; }
 .mode { color: var(--muted); font-size: .77rem; font-weight: 570; padding-inline: .35rem; }
-.modelButton { border-radius: .5rem; white-space: nowrap; }
-.inlinePicker { min-inline-size: 0; max-inline-size: min(15rem, 100%); }
+.modelButton { flex: 0 1 auto; max-inline-size: min(16rem, 100%); border-radius: .5rem; }
+.modelButton > span { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.modelButton > svg { flex: none; }
 .muted, .feedback, .field small { color: var(--muted); font-size: .83rem; line-height: 1.5; }
 .attachmentPanel {
   display: grid;

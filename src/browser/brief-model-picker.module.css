@@ -1,0 +1,184 @@
+.drawer {
+  position: fixed;
+  inset: auto;
+  inset-block-start: 1.25rem;
+  inset-inline-end: 1.25rem;
+  inline-size: min(29rem, calc(100% - 2.5rem));
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - 2.5rem);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 1.125rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-field-border);
+  border-radius: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.drawer[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: .75rem;
+}
+
+.drawer::backdrop { background: rgb(0 0 0 / .62); }
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .625rem;
+  min-inline-size: 0;
+}
+
+.header h2 {
+  min-inline-size: 0;
+  color: var(--ink);
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 620;
+  letter-spacing: -.025em;
+}
+
+.description, .status {
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.attribution { color: var(--muted); font-size: .75rem; line-height: 1.4; }
+
+.groupList, .models {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupList { gap: .75rem; }
+.models { gap: .125rem; }
+.group { min-inline-size: 0; }
+.group + .group { padding-block-start: .75rem; border-block-start: 1px solid var(--studio-rule); }
+
+.provider {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-inline-size: 0;
+  margin-block-end: .25rem;
+  color: var(--secondary);
+  font-size: .875rem;
+  font-weight: 620;
+}
+
+.providerMark, .modelMark {
+  display: block;
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  object-fit: contain;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr) minmax(0, 5.75rem);
+  align-items: start;
+  gap: .5rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding: .4375rem .5rem;
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  text-align: start;
+}
+
+.row[aria-pressed="true"] {
+  background: var(--studio-raised, var(--canvas));
+  border-color: var(--studio-field-border);
+}
+
+.row:is(:disabled, [aria-disabled="true"]) { color: var(--secondary); cursor: default; }
+
+.label {
+  display: block;
+  min-inline-size: 0;
+  font-size: .875rem;
+  line-height: 1.38;
+  font-weight: 580;
+}
+
+.route, .state {
+  display: block;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.row > .state { justify-self: end; padding-block-start: .0625rem; text-align: end; }
+.row > :nth-child(2) { min-inline-size: 0; }
+.row[aria-pressed="true"] .state { color: var(--secondary); }
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .625rem;
+  padding-block-start: .375rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+
+.quiet, .actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  min-inline-size: 2.75rem;
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding-inline: .625rem;
+  color: var(--secondary);
+  border-radius: .5rem;
+  font-size: .83rem;
+  font-weight: 560;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.actions a { text-decoration: underline; text-underline-offset: .17em; }
+.drawer :is(button, a):focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
+
+@media (hover: hover) {
+  button.row:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover,
+  .quiet:not(:disabled):hover,
+  .actions a:hover { background: var(--studio-selection, var(--canvas)); color: var(--ink); }
+}
+
+@media (max-width: 36rem) {
+  .drawer {
+    inset-block-start: auto;
+    inset-block-end: 0;
+    inset-inline: 0;
+    inline-size: 100%;
+    max-block-size: calc(100dvh - max(.75rem, env(safe-area-inset-top, 0px)));
+    padding-inline: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    padding-block-end: calc(.875rem + env(safe-area-inset-bottom, 0px));
+    border-radius: .875rem .875rem 0 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .drawer :is(button, a):focus-visible { outline-color: Highlight; }
+  .row[aria-pressed="true"] { border-color: Highlight; }
+}
