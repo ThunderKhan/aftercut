@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ThemeSwitch } from "./theme-switch";
+import { StudioProgressLink } from "./studio-progress-link";
 import { StudioRailToggle } from "./studio-rail-toggle";
 import { StudioNewReleaseShortcut } from "./studio-new-release-shortcut";
 import { StudioProfileMenu } from "./studio-profile-menu";
@@ -67,19 +68,19 @@ function WorkspaceNavigation({ surface, onProjectExit, onSettingsExit, onSignOut
             <li>
               {surface === "new"
                 ? <span className={styles.navigationLink} aria-current="page">{newRelease}</span>
-                : <Link className={styles.navigationLink} href="/studio" prefetch={false} data-studio-new-release=""
+                : <StudioProgressLink className={styles.navigationLink} href="/studio" prefetch={false} data-studio-new-release=""
                   {...(onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
                   {newRelease}
-                </Link>}
+                </StudioProgressLink>}
             </li>
             <li>
-              <Link href={projectsHref} className={styles.navigationLink} prefetch={false}
+              <StudioProgressLink href={projectsHref} className={styles.navigationLink} prefetch={false}
                 aria-current={surface === "projects" ? "page" : surface === "project" ? "location" : undefined}
                 aria-label={newRail ? "Projects" : undefined} title={newRail ? "Projects" : undefined}
                 {...(onProjectExit ? { onNavigate: event => onProjectExit(event, projectsHref) } : {})}>
                 <WorkspaceIcon path="M3 5.5h4.5l1.7 2H17v8H3z" railIcon={newRail ? "folder" : undefined} />
                 <span className={newRail ? styles.railLabel : undefined}>Projects</span>
-              </Link>
+              </StudioProgressLink>
             </li>
           </ul>
         </div>
@@ -113,13 +114,13 @@ export function StudioFrame({
 }) {
   const usesBriefRail = surface === "new" || surface === "projects" || surface === "settings";
   const brand = (
-    <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
+    <StudioProgressLink className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
       {...(surface === "project" && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
       <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
       {usesBriefRail
         ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
         : <span>Aftercut</span>}
-    </Link>
+    </StudioProgressLink>
   );
   const mobileNavigation = (
     <details className={styles.mobileNavigation}>
@@ -167,10 +168,10 @@ export function StudioFrame({
               </ol>
             </div>
             {actionHref && actionLabel && (
-              <Link className={`guest-quiet ${styles.secondaryAction}`} href={actionHref} prefetch={false}
+              <StudioProgressLink className={`guest-quiet ${styles.secondaryAction}`} href={actionHref} prefetch={false}
                 {...(actionHref === projectsHref && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
                 <span aria-hidden="true">←</span> {actionLabel}
-              </Link>
+              </StudioProgressLink>
             )}
             <ThemeSwitch />
           </div>

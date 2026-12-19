@@ -3,6 +3,7 @@
 import Avatar from "@mui/material/Avatar";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { StudioProgressLink } from "./studio-progress-link";
 import styles from "./studio-workspace.module.css";
 
 const settingsPath = "M3 6h14M3 10h14M3 14h14M7 4v4m6 0v4m-4 0v4";
@@ -86,7 +87,7 @@ export function StudioProfileMenu({ currentSettings, onSettingsNavigate, onSignO
         </span>
       </button>
       <div className={styles.profilePanel} id={id} hidden={!open}>
-        <Link className={action} href="/settings" prefetch={false} aria-current={currentSettings ? "page" : undefined}
+        <StudioProgressLink className={action} href="/settings" prefetch={false} aria-current={currentSettings ? "page" : undefined}
           onNavigate={event => {
             // Return cancellation focus to the visible avatar, not a closing panel item.
             trigger.current?.focus();
@@ -94,7 +95,7 @@ export function StudioProfileMenu({ currentSettings, onSettingsNavigate, onSignO
             onSettingsNavigate?.(event);
           }}>
           <MenuIcon path={settingsPath} /> Settings
-        </Link>
+        </StudioProgressLink>
         <Link className={action} href="/docs" prefetch={false} target="_blank" rel="noopener noreferrer"
           onClick={() => { setOpen(false); trigger.current?.focus(); }}>
           <MenuIcon path={helpPath} /> Help and docs<span className="sr-only"> (opens in a new tab)</span>

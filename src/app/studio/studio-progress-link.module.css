@@ -1,0 +1,35 @@
+.progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1000;
+  block-size: 2px;
+  pointer-events: none;
+  overflow: clip;
+  opacity: 0;
+  animation: route-reveal 0s step-end 160ms forwards;
+}
+
+.progress::before {
+  content: "";
+  display: block;
+  block-size: 100%;
+  inline-size: min(45vw, 32rem);
+  background: var(--action);
+  animation: route-sweep 1.15s linear infinite;
+}
+
+@keyframes route-reveal {
+  to { opacity: 1; }
+}
+
+@keyframes route-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100vw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress::before {
+    animation: none;
+    inline-size: 100%;
+  }
+}

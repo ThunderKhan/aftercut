@@ -59,6 +59,8 @@ Proof: [sidebar](../e2e/studio-sidebar.spec.ts), [mode picker](../e2e/studio-bri
 
 Proof: [project shelf](../e2e/studio-project-shelf.spec.ts), [copy/preview/export](../e2e/studio-release.spec.ts), [unsaved guard](../e2e/studio-draft-exit.spec.ts), [copy preparation](evidence/AC-039/IMPORT-PREPARATION.MD).
 
+For slower same-tab navigation through the Studio shell, avatar Settings, Settings **Back to Studio**, and Projects release links, an orange strip at the viewport top follows actual Next link pending state. It has no action and does not cover new-tab links or draft-discard router actions. [StudioProgressLink](../src/app/studio/studio-progress-link.tsx).
+
 ## Account, settings, and help
 
 | Route / section | Controls → owner |
