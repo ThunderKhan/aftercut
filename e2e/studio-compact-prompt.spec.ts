@@ -39,6 +39,12 @@ for (const width of [320, 1440]) {
       await expect(prompt).toHaveCSS("box-shadow", "none");
 
       await page.keyboard.press("Tab");
+      const mode = brief.getByRole("button", { name: "Generation mode: Quick", exact: true });
+      await expect(mode).toBeFocused();
+      await expect(mode).not.toHaveCSS("outline-style", "none");
+      await expect(brief).toHaveCSS("outline-style", "none");
+
+      await page.keyboard.press("Tab");
       const model = brief.getByRole("button", { name: "Choose model", exact: true });
       await expect(model).toBeFocused();
       await expect(model).not.toHaveCSS("outline-style", "none");
