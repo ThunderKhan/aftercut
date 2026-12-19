@@ -314,7 +314,7 @@ export function GuestProjectList() {
       )}
       {outcome.kind === "loaded" && <>
         {all.length === 0 && (
-          <div className={styles.empty}>
+          <div className={styles.empty} data-empty-release-layout>
             <div className={styles.emptyCopy}>
               <h3>Start your first release</h3>
               <Link className="studio-primary" href="/studio" prefetch={false}>New release</Link>

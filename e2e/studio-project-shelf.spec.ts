@@ -36,10 +36,12 @@ for (const { width, height, dark } of [
 
     const main = page.getByRole("main");
     const heading = main.getByRole("heading", { name: "Releases", level: 1 });
-    const hero = main.locator("[data-empty-release-hero]");
+    const layout = main.locator("[data-empty-release-layout]");
+    const hero = layout.locator("[data-empty-release-hero]");
     const action = main.getByRole("link", { name: "New release", exact: true });
     await expect(heading).toBeAttached();
     await expect(heading).toHaveClass(/\bsr-only\b/);
+    await expect(layout).toBeVisible();
     await expect(hero).toBeVisible();
     const emptyHeading = main.getByRole("heading", { name: "Start your first release", exact: true });
     await expect(emptyHeading).toBeVisible();
@@ -100,7 +102,7 @@ for (const { width, height, dark } of [
       await expect(expand).toBeVisible();
       await expect(projects).toHaveAttribute("aria-current", "page");
       await expect(action).toBeVisible();
-      expect((await hero.boundingBox())!.width).toBeLessThanOrEqual(901);
+      expect((await layout.boundingBox())!.width).toBeLessThanOrEqual(801);
       await expand.press("Enter");
       await expect(collapse).toBeVisible();
       await expect(projects).toHaveAttribute("aria-current", "page");
@@ -114,7 +116,29 @@ for (const { width, height, dark } of [
     }));
     expect(["cover", "contain"]).toContain(image.fit);
     expect(image.naturalWidth / image.naturalHeight).toBeCloseTo(16 / 9, 2);
-    expect((await hero.boundingBox())!.width).toBeLessThanOrEqual(Math.min(width, 901));
+    const deck = (await layout.boundingBox())!;
+    const artworkBounds = (await hero.boundingBox())!;
+    const actionBeforeScroll = (await action.boundingBox())!;
+    if (width >= 896) {
+      // Measure the entire paired layout, not just the art, with the rail open.
+      expect(deck.width).toBeLessThanOrEqual(801);
+      expect(artworkBounds.x).toBeGreaterThan(actionBeforeScroll.x + actionBeforeScroll.width);
+      const headingBounds = (await emptyHeading.boundingBox())!;
+      const visualBoxes = [headingBounds, actionBeforeScroll, artworkBounds];
+      const leadingEdge = Math.min(...visualBoxes.map(box => box.y));
+      const trailingEdge = Math.max(...visualBoxes.map(box => box.y + box.height));
+      if (height >= 800) {
+        expect(leadingEdge).toBeGreaterThanOrEqual(120);
+        expect(leadingEdge).toBeLessThanOrEqual(175);
+        expect((leadingEdge + trailingEdge) / 2).toBeLessThan(height * 0.43);
+      } else {
+        expect(leadingEdge).toBeGreaterThanOrEqual(0);
+        expect(leadingEdge).toBeLessThan(100);
+      }
+    } else {
+      expect(deck.width).toBeLessThanOrEqual(width);
+      expect(actionBeforeScroll.y + actionBeforeScroll.height).toBeLessThanOrEqual(artworkBounds.y + 1);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await action.scrollIntoViewIfNeeded();
     const bounds = (await action.boundingBox())!;
@@ -133,6 +157,28 @@ for (const { width, height, dark } of [
     expect(requests).toEqual([]);
   });
 }
+
+test("empty Projects keeps New release readable at 200% text size", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 430 });
+  await page.goto("/studio/projects");
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = "200%";
+    await document.fonts.ready;
+  });
+  const main = page.getByRole("main");
+  const action = main.getByRole("link", { name: "New release", exact: true });
+  await expect(main.getByRole("heading", { name: "Start your first release", exact: true })).toBeVisible();
+  await expect(action).toBeVisible();
+  const bounds = (await action.boundingBox())!;
+  const artwork = (await main.locator("[data-empty-release-hero]").boundingBox())!;
+  expect(bounds.height).toBeGreaterThanOrEqual(44);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(artwork.y + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  // Large text can use normal vertical scrolling rather than shrink or clip.
+  await action.focus();
+  await expect(action).toBeFocused();
+  await expect(action).toBeInViewport({ ratio: 1 });
+});
 
 test("a populated browser shelf preserves local search, management and refresh for drafts from another tab", async ({ page, context }) => {
   await page.goto("/studio");
