@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { saveBrowserDraft } from "./local-release";
+import { seedBrowserDraft } from "./local-release";
 
 function centerX(box: { x: number; width: number }) {
   return box.x + box.width / 2;
@@ -265,7 +265,7 @@ test("Resume draft uses the latest saved browser draft and keeps the other recen
   for (const draft of drafts) {
     await page.clock.setFixedTime(new Date(draft.savedAt));
     await page.goto("/studio");
-    await saveBrowserDraft(page, { title: draft.title, prompt: "Private rehearsal notes" });
+    await seedBrowserDraft(page, { title: draft.title, prompt: "Private rehearsal notes" });
     saves.unshift({ ...draft, path: new URL(page.url()).pathname });
   }
 

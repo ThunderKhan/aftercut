@@ -221,7 +221,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const draftExit = useGuestDraftExit({
     dirty: Boolean(prompt.trim() || quickTopic.trim() || hasManualEdits || format || languageChoice || references.length || preparing),
     heading, guardDocument: !showQuickResult || hasManualEdits,
-    description: "Your release prompt, copy, and attached files will be lost. Keep editing to save a draft first.",
+    description: "Your release prompt, copy, and attached files will be lost if you leave.",
   });
 
   function newReleaseFromShortcut() {
@@ -524,6 +524,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
               <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
             </button>
+            {mayCheckAccess && <button type="button" className={`${styles.quietLink} ${styles.modelSetup}`} aria-haspopup="dialog"
+              onClick={event => openProviderSettings(event.currentTarget)} disabled={!ready || preparing || saving || quickPending}>
+              Model setup
+            </button>}
             {quickPending && <div className={styles.inlineFeedback}>
               <p role="status" className={styles.muted}>Waiting for {quickProviderName}…</p>
               <button type="button" className={styles.quiet} onClick={quickStopWaiting}>Stop waiting</button>
@@ -531,20 +535,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             {quickProblem && <p className={"guest-error " + styles.inlineFeedback} role="alert">{quickProblem}</p>}
           </div>
         </section>
-
-        <div className={styles.briefNext}>
-          {mayCheckAccess && <button type="button" className={styles.quietLink} aria-haspopup="dialog"
-            onClick={event => openProviderSettings(event.currentTarget)} disabled={!ready || preparing || saving || quickPending}>
-            Model setup
-          </button>}
-          <div className={styles.manualEntry}>
-            <p id="studio-manual-path">Continue without sending or saving.</p>
-            <button className={styles.quietLink} type="button" aria-describedby="studio-manual-path"
-              onClick={() => moveToStage("copy")} disabled={!ready || preparing || saving || quickPending}>
-              Continue to titles &amp; copy
-            </button>
-          </div>
-        </div>
 
         <section className={styles.attachmentPanel} aria-labelledby="studio-reference-title"
           data-has-reference={references.length ? "true" : undefined}

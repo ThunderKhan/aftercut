@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { openReleaseReview } from "./local-release";
 
 const newReleaseShortcut = "Control+Shift+O";
 
@@ -84,21 +83,7 @@ test("the Studio shortcut does not intercept modifier variants, repeats, IME, or
   await expect(brief).toHaveValue("Keep this draft.");
 });
 
-test("the Studio shortcut guards the manual review and does not navigate from Settings", async ({ page }) => {
-  await page.goto("/studio");
-  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
-  await brief.fill("Preserve this while reviewing");
-  const review = await openReleaseReview(page);
-  await page.keyboard.press(newReleaseShortcut);
-  const guard = page.getByRole("dialog", { name: "Leave without saving?", exact: true });
-  await expect(guard).toBeVisible();
-  await guard.getByRole("button", { name: "Keep editing", exact: true }).click();
-  await expect(review).toBeVisible();
-  await review.getByRole("button", { name: "Back to titles & copy", exact: true }).click();
-  await page.getByRole("button", { name: "Back to brief", exact: true }).click();
-  await expect(brief).toHaveValue("Preserve this while reviewing");
-
-  const settings = await page.context().newPage();
+test("the Studio shortcut does not navigate from Settings", async ({ page: settings }) => {
   await settings.goto("/settings");
   await expect(settings.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   const prevented = await settings.evaluate(() => !document.body.dispatchEvent(new KeyboardEvent("keydown", {

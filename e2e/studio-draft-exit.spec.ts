@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { saveBrowserDraft } from "./local-release";
+import { seedBrowserDraft } from "./local-release";
 
 for (const width of [390, 1440]) {
   test(`leaving a dirty release draft from the workspace at ${width}px requires a decision`, async ({ page }) => {
@@ -8,7 +8,7 @@ for (const width of [390, 1440]) {
     const topic = "Studio navigation check";
     const savedTitle = "Saved release title";
     const changedTitle = "Unsaved release title";
-    await saveBrowserDraft(page, { title: topic, prompt: "Working copy test." });
+    await seedBrowserDraft(page, { title: topic, prompt: "Working copy test." });
     await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
     const projectUrl = page.url();
     const title = page.getByRole("textbox", { name: "Title", exact: true });
@@ -133,34 +133,36 @@ test("a selected still counts as unsaved even when the title is empty", async ({
   await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toHaveValue("");
 });
 
-test("manual copy alone counts as unsaved and New release resets it only after discard", async ({ page }) => {
+test("an unsaved reference file blocks the New release shortcut until discarded on a short phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 430 });
   await page.goto("/studio");
-  const go = page.getByRole("button", { name: "Continue to titles & copy", exact: true });
-  await expect(go).toBeEnabled();
-  await go.press("Enter");
-  const title = page.getByRole("textbox", { name: "Title", exact: true });
-  await expect(title).toHaveValue("");
-  const edited = "A private manual title";
-  await title.fill(edited);
+  const prompt = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  const references = page.getByRole("region", { name: "Reference files", exact: true });
+  const attach = references.getByRole("button", { name: "Attach files", exact: true });
+  const filename = "private-release-notes.txt";
+  await expect(attach).toBeEnabled();
+  await references.getByLabel("Reference files", { exact: true }).setInputFiles({
+    name: filename, mimeType: "text/plain", buffer: Buffer.from("PRIVATE: keep the release details local."),
+  });
+  const file = references.getByText(filename, { exact: true });
+  await expect(file).toBeVisible();
+  await expect(prompt).toHaveValue("");
   const dialog = page.getByRole("dialog", { name: "Leave without saving?", exact: true });
   const keep = dialog.getByRole("button", { name: "Keep editing", exact: true });
 
-  await title.press("Control+Shift+O");
+  await attach.press("Control+Shift+O");
   await expect(keep).toBeFocused();
+  await expect(dialog).toHaveAccessibleDescription("Your release prompt, copy, and attached files will be lost if you leave.");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(title).toBeFocused();
-  await expect(title).toHaveValue(edited);
+  await expect(attach).toBeFocused();
+  await expect(file).toBeVisible();
 
-  await title.press("Control+Shift+O");
+  await attach.press("Control+Shift+O");
   await expect(keep).toBeFocused();
   await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "What are you releasing?", exact: true })).toBeVisible();
-  const prompt = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await expect(prompt).toBeFocused();
   await expect(prompt).toHaveValue("");
-  await expect(go).toBeEnabled();
-  await go.press("Enter");
-  await expect(title).toHaveValue("");
+  await expect(file).toHaveCount(0);
 });

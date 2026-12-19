@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { saveBrowserDraft } from "./local-release";
+import { seedBrowserDraft } from "./local-release";
 
 test("an empty browser project shelf has one create action and can refresh for drafts from another tab", async ({ page, context }) => {
   await page.goto("/studio/projects");
@@ -15,7 +15,7 @@ test("an empty browser project shelf has one create action and can refresh for d
   const otherTab = await context.newPage();
   const topic = "Release from the other tab";
   await otherTab.goto("/studio");
-  await saveBrowserDraft(otherTab, { title: topic, prompt: "A sound test." });
+  await seedBrowserDraft(otherTab, { title: topic, prompt: "A sound test." });
   await expect(otherTab.getByRole("heading", { name: topic, level: 1 })).toBeVisible();
   await otherTab.close();
 

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openReleaseReview } from "./local-release";
 
 function briefControls(page: Page) {
   const brief = page.getByRole("region", { name: "Release brief", exact: true });
@@ -104,16 +103,11 @@ for (const width of [320, 1440]) {
     expect(await height()).toBe(empty);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await prompt.fill("A short film set at a railway station. Write in Hindi.");
-    const review = await openReleaseReview(page);
-    await review.getByText("Release options", { exact: true }).click();
-    await expect(review.getByRole("option", { name: "From prompt (Hindi)" })).toHaveCount(1);
-    await review.getByRole("combobox", { name: "Output language" }).selectOption("en");
-    await expect(review.getByRole("combobox", { name: "Output language" })).toHaveValue("en");
-    await review.getByRole("button", { name: "Back to titles & copy", exact: true }).press("Enter");
-    await expect(page.getByRole("heading", { name: "Titles & copy", exact: true })).toBeFocused();
-    await page.getByRole("button", { name: "Back to brief", exact: true }).press("Enter");
-    await expect(page.getByRole("heading", { name: "What are you releasing?", exact: true })).toBeFocused();
+    await arrow.focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Attach files", exact: true })).toBeFocused();
     await expect(prompt).toHaveValue("A short film set at a railway station. Write in Hindi.");
+    await expect(page.locator(":modal")).toHaveCount(0);
     expect(requests).toEqual([]);
   });
 }

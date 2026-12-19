@@ -1,9 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
-async function openManualReview(page: Page) {
-  await page.getByRole("button", { name: "Continue to titles & copy", exact: true }).click();
-  await page.getByRole("button", { name: "Review & export", exact: true }).click();
-  await expect(page.locator("[aria-current=step]")).toHaveText(/Review & export/);
-  return page;
+async function localRecordCounts(page: Page) {
+  return page.evaluate(async () => {
+    if (!(await indexedDB.databases()).some(database => database.name === "aftercut-guest")) return [0, 0, 0];
+    return new Promise<number[]>((resolve, reject) => {
+      const open = indexedDB.open("aftercut-guest");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const database = open.result;
+        const stores = ["projects", "kits", "artwork"];
+        const transaction = database.transaction(stores, "readonly");
+        const counts = stores.map(store => transaction.objectStore(store).count());
+        transaction.oncomplete = () => { database.close(); resolve(counts.map(count => count.result)); };
+        transaction.onabort = () => { database.close(); reject(transaction.error); };
+      };
+    });
+  });
 }
 
 async function imageFixtures(page: Page) {
@@ -26,7 +37,7 @@ async function imageFixtures(page: Page) {
   };
 }
 
-for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, retain: true }]) {
+for (const width of [390, 1440]) {
   test(`first release canvas safely handles mixed reference files at ${width}px`, async ({ page, context }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height: 900 });
@@ -36,6 +47,7 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
       return route.abort();
     });
     await page.goto("/studio");
+    const initialRecords = await localRecordCounts(page);
     const composer = page.getByRole("region", { name: "Release brief", exact: true });
     const brief = composer.getByRole("textbox", { name: "Release prompt", exact: true });
     const panel = page.getByRole("region", { name: "Reference files", exact: true });
@@ -104,66 +116,21 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     await expect(row(jpeg.name)).toBeVisible();
     await expect(row(textFile.name)).toBeVisible();
 
-    const review = await openManualReview(page);
-    const save = review.getByRole("button", { name: "Save draft on this device", exact: true });
-    await expect(save).toBeVisible();
+    await composer.getByRole("button", { name: "Generate release kit", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: /^No models available here\.$/u })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue to titles & copy", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Save draft/ })).toHaveCount(0);
     await expect(page.locator(":modal")).toHaveCount(0);
-    await expect(review.getByRole("button", { name: "Send and generate" })).toHaveCount(0);
-    expect(modelRequests).toEqual([]);
-
-    const keepImage = review.getByRole("checkbox", { name: /Keep a resized still/ });
-    const keepText = review.getByRole("checkbox", { name: /Keep text files in this browser/ });
-    await expect(keepImage).toBeVisible();
-    await expect(keepText).toBeVisible();
-    await expect(keepImage).toHaveAccessibleName(/pier-still\.jpg/);
-    await expect(keepImage).not.toBeChecked();
-    await expect(keepText).not.toBeChecked();
-    if (retain) {
-      await keepImage.check();
-      await keepText.check();
-    }
-    await review.getByRole("textbox", { name: "Draft name (optional)" }).fill("Ferry rehearsal");
-    await save.click();
-    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/);
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Ferry rehearsal", level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: "Release copy", exact: true }).click();
-    await page.getByRole("button", { name: "Show quick preview", exact: true }).click();
-    if (retain) {
-      const artwork = page.getByRole("checkbox", { name: "Show saved artwork here only" });
-      await expect(artwork).not.toBeChecked();
-      await artwork.check();
-      const savedImage = page.getByRole("img", { name: /Saved artwork/ });
-      await expect(savedImage).toBeVisible();
-      await expect(savedImage).toHaveJSProperty("width", 32);
-    } else {
-      await expect(page.getByText("Text only. No image was kept for this draft.")).toBeVisible();
-      await expect(page.getByRole("checkbox", { name: "Show saved artwork here only" })).toHaveCount(0);
-    }
-    await page.getByRole("button", { name: "Brief & artwork", exact: true }).click();
-    const privateBrief = page.getByRole("region", { name: "Brief and artwork", exact: true });
-    await expect(privateBrief.getByText("Private release inputs", { exact: true })).toBeVisible();
-    await privateBrief.getByText("Private text sources", { exact: true }).click();
-    if (retain) {
-      await privateBrief.getByText(textFile.name, { exact: true }).click();
-      await expect(privateBrief.getByText(transcriptText, { exact: true })).toBeVisible();
-    } else {
-      await expect(privateBrief.getByText(textFile.name, { exact: true })).toHaveCount(0);
-      await expect(privateBrief.getByText(transcriptText, { exact: true })).toHaveCount(0);
-    }
-    if (retain) {
-      await page.goto("/studio");
-      const recent = page.getByRole("list", { name: "Recent drafts", exact: true });
-      await expect(recent.getByRole("link", { name: /Ferry rehearsal/ })).toHaveAttribute("target", "_blank");
-      for (const privateValue of [png.name, jpeg.name, textFile.name, transcriptText]) {
-        await expect(recent).not.toContainText(privateValue);
-      }
-    }
+    await expect(page).toHaveURL(/\/studio$/);
+    await expect(brief).toHaveValue(/Private production/);
+    await expect(row(jpeg.name)).toBeVisible();
+    await expect(row(textFile.name)).toBeVisible();
+    expect(await localRecordCounts(page)).toEqual(initialRecords);
     expect(modelRequests).toEqual([]);
   });
 }
 
-test("roomier local brief accepts a mixed batch and retains the longer brief and opted-in notes", async ({ page, context }) => {
+test("roomier local brief keeps the longer text and mixed batch in the current session without writing a draft", async ({ page, context }) => {
   test.setTimeout(60_000);
   const modelRequests: string[] = [];
   await context.route("**/api/generate**", route => {
@@ -172,6 +139,7 @@ test("roomier local brief accepts a mixed batch and retains the longer brief and
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/studio");
+  const initialRecords = await localRecordCounts(page);
   const endOfBrief = "The last paragraph stays private.";
   const brief = "Describe character motivation, location, and how the tension builds. ".repeat(220)
     .slice(0, 12_000 - endOfBrief.length) + endOfBrief;
@@ -232,21 +200,12 @@ test("roomier local brief accepts a mixed batch and retains the longer brief and
   await expect(panel.getByRole("button", { name: "Remove file: " + excess.name, exact: true })).toBeVisible();
   await expect(panel.getByRole("alert").filter({ hasText: excess.name })).toHaveCount(0);
 
-  const review = await openManualReview(page);
-  await review.getByRole("checkbox", { name: /Keep text files in this browser/ }).check();
-  await review.getByRole("textbox", { name: "Draft name (optional)" }).fill("Roomier brief");
-  await review.getByRole("button", { name: "Save draft on this device", exact: true }).click();
-  await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/);
-  await page.reload();
-  await page.getByRole("button", { name: "Brief & artwork", exact: true }).click();
-  const saved = page.getByRole("region", { name: "Brief and artwork", exact: true });
-  await expect(saved.getByText("Private release inputs", { exact: true })).toBeVisible();
-  await saved.getByText("Release context", { exact: true }).click();
-  await expect(saved.getByRole("textbox", { name: "Creative brief", exact: true })).toHaveValue(brief);
-  await saved.getByText("Private text sources", { exact: true }).click();
+  await expect(prompt).toHaveValue(brief);
   for (const note of [...texts.slice(0, 7), excess]) {
-    await expect(saved.getByText(note.name, { exact: true })).toBeVisible();
+    await expect(panel.getByText(note.name, { exact: true })).toBeVisible();
   }
-  await expect(saved.getByText(dropped.name, { exact: true })).toHaveCount(0);
+  await expect(panel.getByText(dropped.name, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Continue to titles|Save draft/ })).toHaveCount(0);
+  expect(await localRecordCounts(page)).toEqual(initialRecords);
   expect(modelRequests).toEqual([]);
 });

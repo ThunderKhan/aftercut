@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { openReleaseReview } from "./local-release";
 
 for (const { width, theme } of [
   { width: 320, theme: "light" },
@@ -166,9 +165,10 @@ for (const { width, theme } of [
     await expect(page.getByRole("status").filter({ hasText: /^No models available here\.$/u })).toBeVisible();
     await expect(page.locator(":modal")).toHaveCount(0);
     await expect(review).toBeHidden();
-    await openReleaseReview(page);
-    await expect(review).toBeVisible();
-    await expect(review.getByRole("checkbox", { name: /Keep text files in this browser/ })).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "Continue to titles & copy", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Save draft/ })).toHaveCount(0);
+    await expect(prompt).toHaveValue(privatePrompt);
+    await expect(attachedFile).toBeVisible();
     expect(apiRequests).toEqual([]);
   });
 }

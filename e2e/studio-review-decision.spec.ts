@@ -20,7 +20,7 @@ async function countLocalDrafts(page: Page) {
 }
 
 for (const width of [320, 1440]) {
-  test(`unavailable Quick generation only shows a status, with separate local save, at ${width}px`, async ({ page, context }) => {
+  test(`unavailable Quick generation only shows a status without opening or saving a draft, at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 800 });
     const posted: string[] = [];
     // The production test server is intentionally not connected to any provider.
@@ -38,7 +38,6 @@ for (const width of [320, 1440]) {
     const draftPrompt = firstLine + "\n" + secondLine;
     await prompt.fill(firstLine);
     const arrow = brief.getByRole("button", { name: "Generate release kit", exact: true });
-    const enterManual = page.getByRole("button", { name: "Continue to titles & copy", exact: true });
     const referenceFiles = page.getByRole("region", { name: "Reference files", exact: true });
 
     // Enter is editing the local brief, not approval to send or to save.
@@ -78,32 +77,15 @@ for (const width of [320, 1440]) {
     await expect(model).toBeFocused();
     await expect(prompt).toHaveValue(draftPrompt);
 
-    await enterManual.press("Enter");
-    await expect(notice).toHaveCount(0);
-    await expect(page.locator("[aria-current=step]")).toHaveText(/Titles & copy/);
-    await expect(page.locator(":modal")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Save draft on this device", exact: true })).toHaveCount(0);
-    expect(await countLocalDrafts(page)).toBe(draftCount);
-    expect(posted).toEqual([]);
-
-    await page.getByRole("button", { name: "Back to brief", exact: true }).click();
-    await expect(prompt).toHaveValue(draftPrompt);
-    await enterManual.click();
-    await page.getByRole("button", { name: "Review & export", exact: true }).click();
-    await expect(page.locator("[aria-current=step]")).toHaveText(/Review & export/);
+    await expect(page.locator("[aria-current=step]")).toHaveText(/Brief/);
+    await expect(page.getByRole("button", { name: "Continue to titles & copy", exact: true })).toHaveCount(0);
+    await expect(page.getByText("Continue without sending or saving.", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Save draft|Review & export/ })).toHaveCount(0);
     await expect(page.locator(":modal")).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Public topic", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Approve for export|Download as/ })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/studio$/);
+    await expect(prompt).toHaveValue(draftPrompt);
     expect(await countLocalDrafts(page)).toBe(draftCount);
-    expect(posted).toEqual([]);
-    await page.getByRole("textbox", { name: "Draft name (optional)", exact: true }).fill("Cassette rehearsal");
-    await page.getByRole("button", { name: "Save draft on this device", exact: true }).click();
-    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/i);
-    await expect(page.getByRole("heading", { name: "Cassette rehearsal", level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: "Brief & artwork", exact: true }).click();
-    await page.getByText("Release context", { exact: true }).click();
-    await expect(page.getByRole("textbox", { name: "Creative brief", exact: true })).toHaveValue(draftPrompt);
-    expect(await countLocalDrafts(page)).toBe(draftCount + 1);
     expect(posted).toEqual([]);
   });
 }

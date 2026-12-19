@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { saveBrowserDraft } from "./local-release";
+import { seedBrowserDraft } from "./local-release";
 
 async function contrast(
   label: Locator,
@@ -163,11 +163,11 @@ for (const { width, height } of [
 
 
 for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film", "Night Ferry", 1440]] as const) {
-  test(`a guest can create a ${format.toLowerCase()} draft and reopen their written release copy`, async ({ page }) => {
+  test(`a guest can open a saved ${format.toLowerCase()} draft and reopen their written release copy`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/studio");
-    await saveBrowserDraft(page, { title: topic, prompt: "An offline creative note.", format: format.toLowerCase() });
+    await seedBrowserDraft(page, { title: topic, prompt: "An offline creative note.", format: format.toLowerCase() });
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
     await expect(page.getByText(`${format} release`, { exact: true })).toBeVisible();

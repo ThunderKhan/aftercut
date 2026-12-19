@@ -85,21 +85,8 @@
 .inlineSend { grid-row: 1; }
 .toolbar[data-inline-send] .generationControls, .toolbar[data-inline-send] .generate { grid-row: 2; }
 .toolbar[data-inline-send] .generate { border-radius: .55rem; padding-inline: .7rem; }
-/* Manual continuation sits outside the send controls and above the optional file list. */
-.briefNext, .manualEntry {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .125rem .75rem;
-  min-inline-size: 0;
-}
-.briefNext {
-  justify-content: space-between;
-  inline-size: min(100%, 56rem);
-  margin: .375rem auto 0;
-}
-.manualEntry { margin-inline-start: auto; justify-content: flex-end; }
-.manualEntry p, .stageLead { color: var(--muted); font-size: .875rem; line-height: 1.45; }
+.modelSetup { grid-column: 1 / -1; justify-self: start; }
+.stageLead { color: var(--muted); font-size: .875rem; line-height: 1.45; }
 .quietLink {
   display: inline-flex;
   align-items: center;
@@ -192,7 +179,7 @@
   justify-items: center;
   gap: .625rem;
   min-block-size: clamp(7.5rem, 17vw, 8.75rem);
-  margin-block-start: .5rem;
+  margin-block-start: 1rem;
   padding: clamp(.75rem, 2.4vw, 1.125rem);
   background: var(--studio-paper);
   border: 1px dashed var(--studio-field-border);
@@ -418,10 +405,6 @@
 .manualStage .check input { flex: none; margin-block-start: .22rem; }
 .manualStage .check span { min-inline-size: 0; overflow-wrap: anywhere; }
 .stageActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .625rem; }
-@media (max-width: 36rem) {
-  .manualEntry { justify-content: flex-start; margin-inline-start: 0; }
-  .manualEntry p { max-inline-size: 30ch; }
-}
 @media (max-width: 25rem) {
   .manualStage :global(.studio-primary) { inline-size: 100%; min-inline-size: 0; white-space: normal; }
 }
