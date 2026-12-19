@@ -8,6 +8,7 @@ import { ProviderKeyManager } from "@/app/settings/provider-settings";
 import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
+import { BriefGenerationDetails } from "@/browser/brief-generation-details";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
 import { BriefInlineSend } from "@/browser/brief-inline-send";
 import { BriefModelPicker } from "@/browser/brief-model-picker";
@@ -436,6 +437,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       headingRef={heading} actionHref="/studio/projects" actionLabel="Projects" onSettingsExit={draftExit.guardExit}
       {...(hasManualEdits ? { onSignOutConfirmed: draftExit.allowExit, onProjectExit: draftExit.guardExit } : {})}>
       {draftExit.prompt}
+      <BriefGenerationDetails receipt={quickResult.generation} theme={quickScheme} />
       <AccountQuickReview key={quickResult.kit.id} kit={quickResult.kit} />
       {hasManualEdits && <button className="guest-quiet" type="button" onClick={() => {
         setShowManualAfterSend(true);

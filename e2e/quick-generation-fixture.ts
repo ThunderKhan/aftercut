@@ -10,7 +10,9 @@ const grant = { provider: "groq", model: "openai/gpt-oss-20b" };
 
 // Exercise the real Studio components with synthetic responses on an isolated
 // origin. Every request that is not a fixture route is denied.
-export async function mountQuickGeneration(context: BrowserContext) {
+type ReceiptMetrics = Pick<Extract<ReleaseResult, { ok: true }>["generation"], "latencyMs" | "usage">;
+
+export async function mountQuickGeneration(context: BrowserContext, receiptMetrics?: ReceiptMetrics) {
   const root = process.cwd();
   const fixture = JSON.parse(await readFile(root + "/tests/fixtures/release-result.v1.json", "utf-8")) as Extract<ReleaseResult, { ok: true }>;
   const fixtureRoot = root + "/.device-copy-test/";
@@ -81,7 +83,7 @@ export async function mountQuickGeneration(context: BrowserContext) {
       } });
       if (url.pathname === "/api/generate" && method === "POST") {
         posts.push(request.postDataJSON());
-        return route.fulfill({ json: { ...fixture, generation: { ...fixture.generation, ...grant } } });
+        return route.fulfill({ json: { ...fixture, generation: { ...fixture.generation, ...grant, ...receiptMetrics } } });
       }
       const asset = emitted.get(url.pathname);
       if (method === "GET" && asset !== undefined) return route.fulfill({

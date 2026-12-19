@@ -53,7 +53,10 @@ for (const { width, height } of [
     await expect(steps.locator("li")).toHaveCount(3);
     await expect(steps.getByRole("listitem")).toHaveText(["01Brief", "02Titles & copy", "03Review & export"]);
     await expect(steps.locator("[aria-current=step]")).toHaveText(/Brief/);
-    await expect(steps.locator("button, a")).toHaveCount(0);
+    const manualStep = steps.getByRole("button", { name: "Titles & copy", exact: true });
+    await expect(steps.locator("button, a")).toHaveCount(1);
+    await expect(manualStep).toBeEnabled();
+    await expect(manualStep).toHaveAccessibleDescription("Write your own release copy without a model");
     expect(await steps.locator("li").evaluateAll(items => items.map(item => getComputedStyle(item, "::before").content)))
       .toEqual(["none", "none", "none"]);
     await expect(page.getByRole("banner", { name: "Studio toolbar" })).toHaveCount(0);
@@ -114,6 +117,8 @@ for (const { width, height } of [
     await skip.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("main")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(manualStep).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(input).toBeFocused();
     // Brief uses a single focus ring on the composer rather than two nested outlines.

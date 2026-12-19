@@ -5,7 +5,8 @@ import {
   approvedPublicKit, assessManualReadiness, editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFields, manualCopyProjection,
   type EditorialDraft, type EditorialFields, type ManualCopyDraft, type ManualCopyFields,
 } from "@/services/editorial-kit";
-import { guestProject, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
+import { guestLanguage } from "@/services/guest-language";
+import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit } from "@/services/generation/quick";
 import { changeSectionLock, type ReleaseSection } from "@/services/generation/section-change";
 import { privateTextBytes, privateTextSourceLimit, privateTextTotalByteLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
@@ -106,6 +107,26 @@ function changeDraft<T>(
       if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
       finish(update(projects, current, tx));
     });
+  });
+}
+
+const storedGuestPreferences = guestProjectDraft.pick({ type: true }).extend({ language: guestLanguage });
+
+export async function saveGuestProjectPreferences(project: GuestProject, values: unknown): Promise<GuestProject> {
+  const parsed = storedGuestPreferences.safeParse(values);
+  if (!parsed.success) throw new GuestProjectError("write");
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { language, type } = parsed.data;
+    if (current.language === language && current.type === type) return current;
+    // This only changes the local input edition. Keep existing copy, assets and
+    // sources; the old copy still needs the existing carry/re-approve workflow.
+    const updated = guestProject.parse({
+      ...current, language, type, revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+    });
+    if (type === undefined) delete updated.type;
+    destination.put(updated);
+    return updated;
   });
 }
 

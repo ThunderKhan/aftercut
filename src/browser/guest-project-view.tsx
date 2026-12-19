@@ -8,7 +8,8 @@ import { GuestArtworkPanel } from "@/browser/guest-artwork-panel";
 import { GuestContextEditor } from "@/browser/guest-context-editor";
 import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { GuestEvidenceLens } from "@/browser/guest-evidence-lens";
-import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestReleaseContext } from "@/browser/guest-project-store";
+import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestProjectPreferences, saveGuestReleaseContext } from "@/browser/guest-project-store";
+import { GuestProjectPreferences } from "@/browser/guest-project-preferences";
 import { GuestTextSources } from "@/browser/guest-text-sources";
 import { GuestReleaseWorkspace } from "@/browser/quick-kit";
 import { releaseLanguage } from "@/browser/guest-release-language";
@@ -32,10 +33,12 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
   const [inputNotice, setInputNotice] = useState("");
   const [manualDirty, setManualDirty] = useState(false);
   const [legacyDirty, setLegacyDirty] = useState(false);
-  const draftDirty = manualDirty || legacyDirty;
+  const [preferencesDirty, setPreferencesDirty] = useState(false);
+  const copyDirty = manualDirty || legacyDirty;
   const draftExit = useGuestDraftExit({
-    dirty: draftDirty, heading,
-    description: "Your unsaved release copy will be lost. Keep editing to save your draft before leaving.",
+    dirty: copyDirty || preferencesDirty, heading,
+    description: preferencesDirty ? "Your unsaved preference changes will be lost. Save them before leaving." :
+      "Your unsaved release copy will be lost. Keep editing to save your draft before leaving.",
   });
   const project = outcome.kind === "loaded" ? outcome.project : null;
   const projectId = project?.id;
@@ -59,7 +62,7 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
   }, [stage, projectId]);
 
   function navigate(value: GuestStage) {
-    if (busy) return;
+    if (busy || preferencesDirty) return;
     setStage(value);
     requestAnimationFrame(() => document.getElementById(value === "brief" ? "studio-private-inputs" : "studio-release-copy")?.focus());
   }
@@ -98,7 +101,7 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
     <StudioFrame title={project.topic} lead={releaseLanguage(project.type).desk}
       actionHref="/studio/projects" actionLabel="All projects" compact headingRef={heading} onProjectExit={draftExit.guardExit}>
       {draftExit.prompt}
-      <ReleaseSteps steps={["brief", "copy", "preview", "review"]} current={stage} onChange={navigate} disabled={busy} />
+      <ReleaseSteps steps={["brief", "copy", "preview", "review"]} current={stage} onChange={navigate} disabled={busy || preferencesDirty} />
       <p role="status" className={inputNotice && stage === "brief" ? "guest-message" : "sr-only"}>{stage === "brief" && inputNotice}</p>
       <div hidden={stage === "brief"}>
         <GuestReleaseWorkspace project={project} stage={stage} setStage={setStage} onBusyChange={setBusy}
@@ -114,8 +117,8 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
               <p className="guest-context-note">
                 Notes and artwork stay in this browser. Saving changes keeps your copy and requires a new review before export.
               </p>
-              {draftDirty && <p className="guest-context-note">Save your unsaved release copy before changing the brief.</p>}
-              <fieldset className={styles.inputs} disabled={draftDirty || busy}>
+              {copyDirty && <p className="guest-context-note">Save your unsaved release copy before changing the brief.</p>}
+              <fieldset className={styles.inputs} disabled={copyDirty || preferencesDirty || busy}>
                 <legend className="sr-only">Edit private release inputs</legend>
                 <GuestContextEditor
                   key={"context:" + project.id}
@@ -175,14 +178,26 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
             </details>
           </div>
           <aside className={styles.rail} aria-labelledby="studio-project-details">
-            <button type="button" className="studio-primary" disabled={busy} onClick={() => navigate("copy")}>Edit release copy →</button>
+            <button type="button" className="studio-primary" disabled={busy || preferencesDirty} onClick={() => navigate("copy")}>Edit release copy →</button>
             <h2 id="studio-project-details" tabIndex={-1}>Project details</h2>
             <dl>
               <div><dt>Draft storage</dt><dd>This browser</dd></div>
-              <div><dt>Draft language</dt><dd>{project.language === "en" ? "English" : project.language === "hi" ? "Hindi" : project.language}</dd></div>
               <div><dt>Private text files</dt><dd>{project.textSources?.length ?? 0}</dd></div>
               <div><dt>Artwork</dt><dd>{project.artwork ? "Saved details" : "None"}</dd></div>
             </dl>
+            <GuestProjectPreferences key={project.id} preferences={{ language: project.language, type: project.type }} disabled={copyDirty || busy}
+              onDirtyChange={setPreferencesDirty} onSave={async values => {
+                setBusy(true);
+                try {
+                  const updated = await saveGuestProjectPreferences(project, values);
+                  setOutcome({ kind: "loaded", project: updated });
+                  return { ok: true };
+                } catch (error) {
+                  return { ok: false, message: guestStorageMessage(error) };
+                } finally {
+                  setBusy(false);
+                }
+              }} />
             <h2>Account Studio</h2>
             <p>Use your provider after setup. You can also review and copy only the topic, format and language to your account. Nothing moves automatically.</p>
             <div className={styles.railLinks}>

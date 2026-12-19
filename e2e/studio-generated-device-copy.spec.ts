@@ -29,9 +29,12 @@ async function countSaved(page: Page) {
 // synthetic origin with network denied, not by switching on the production gate.
 test("approved generated copy can become an independent unapproved browser draft", async ({ page, context }) => {
   test.setTimeout(90_000);
-  const { fixture, origin, posts, denied, grant, accountStamp } = await mountQuickGeneration(context);
+  const { fixture, origin, posts, denied, grant, accountStamp } = await mountQuickGeneration(context, {
+    latencyMs: 137, usage: { inputTokens: 0, outputTokens: 44 },
+  });
 
   await page.setViewportSize({ width: 390, height: 820 });
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.addInitScript(() => {
     const add = IDBObjectStore.prototype.add;
     let fail = true;
@@ -58,11 +61,26 @@ test("approved generated copy can become an independent unapproved browser draft
   await page.getByRole("textbox", { name: "Public topic", exact: true }).fill(publicTopic);
   const saveName = "Save a copy to this device";
   expect(posts).toEqual([]);
+  await expect(page.getByText("Generation details", { exact: true })).toHaveCount(0);
   await button("Send to Groq and generate").click();
   await expect(button("Preview & review")).toBeEnabled();
   expect(posts).toHaveLength(1);
   expect(JSON.stringify(posts)).not.toContain(privateBrief);
   expect(JSON.stringify(posts)).not.toContain(privateFile);
+  const summary = page.getByText("Generation details", { exact: true });
+  await expect(summary).toBeVisible();
+  const disclosure = page.locator("details").filter({ has: summary });
+  await expect(disclosure).toHaveJSProperty("open", false);
+  await summary.press("Enter");
+  await expect(summary).toBeFocused();
+  await expect(disclosure).toHaveJSProperty("open", true);
+  for (const value of ["Inference host", "Groq", "Model developer", "OpenAI", grant.model, "137 ms", "Input tokens", "Output tokens", "0", "44"]) {
+    await expect(disclosure.getByText(value, { exact: true })).toBeVisible();
+  }
+  for (const forbidden of [privateBrief, privateFile, publicTopic, fixture.generation.id, accountStamp]) {
+    await expect(disclosure).not.toContainText(forbidden);
+  }
+  await summary.press("Enter");
 
   await page.getByLabel("Selected title", { exact: true }).fill(selectedTitle);
   await page.getByLabel("Description", { exact: true }).fill(editedDescription);
@@ -101,11 +119,35 @@ test("approved generated copy can become an independent unapproved browser draft
   await page.getByRole("link", { name: /Open browser draft/ }).click();
   const draft = await popup;
   await expect(draft.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(selectedTitle);
+  await expect(draft.getByText("Generation details", { exact: true })).toHaveCount(0);
   await expect(draft.getByRole("textbox", { name: "Description", exact: true })).toHaveValue(editedDescription);
   await draft.getByRole("button", { name: "Review & export", exact: true }).click();
   await expect(draft.getByRole("button", { name: "Download TXT", exact: true })).toHaveCount(0);
   await expect(draft.getByRole("button", { name: "Approve for export", exact: true })).toBeVisible();
   await expect(button("Saved to this device")).toBeVisible();
+  expect(posts).toHaveLength(1);
+  expect(denied).toEqual([]);
+});
+
+test("generation details omit missing receipt metrics", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const { origin, posts, denied, grant } = await mountQuickGeneration(context);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(origin + "/studio");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Model setup").click();
+  await button("Check account access").click();
+  await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
+  await button("Close settings").click();
+  await button("Choose model").click();
+  await button("GPT-OSS 20B").click();
+  await page.getByRole("textbox", { name: "Public topic", exact: true }).fill(publicTopic);
+  await button("Send to Groq and generate").click();
+  const summary = page.getByText("Generation details", { exact: true });
+  await summary.press("Enter");
+  const disclosure = page.locator("details").filter({ has: summary });
+  await expect(disclosure.getByText(grant.model, { exact: true })).toBeVisible();
+  await expect(disclosure.getByText(/Recorded duration|Input tokens|Output tokens/u)).toHaveCount(0);
   expect(posts).toHaveLength(1);
   expect(denied).toEqual([]);
 });
