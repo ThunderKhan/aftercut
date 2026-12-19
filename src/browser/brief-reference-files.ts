@@ -12,7 +12,7 @@ export type BriefText = { id: string; kind: "text"; name: string; prepared: Prep
 export type BriefReference = BriefImage | BriefText;
 export type BriefReferenceIssue = { id: string; name: string; message: string };
 
-export const briefReferenceAccept = "image/png,image/jpeg,text/plain,.png,.jpg,.jpeg,.txt";
+export const briefReferenceAccept = "image/png,image/jpeg,text/plain,application/x-subrip,.png,.jpg,.jpeg,.txt,.srt";
 export const briefReferenceLimit = privateTextSourceLimit;
 const batchLimit = 32;
 const resizedImageTotalByteLimit = 24 * 1024 * 1024;
@@ -63,11 +63,16 @@ export async function prepareBriefReferenceFiles(files: readonly File[], existin
         reject(file.name, error instanceof LocalArtworkError && (error.code === "size" || error.code === "dimensions")
           ? "This image is too large or empty. Try a smaller JPG or PNG." : artworkErrorMessage(error));
       }
-    } else if (/\.txt$/iu.test(file.name)) {
+    } else if (/\.(txt|srt)$/iu.test(file.name)) {
+      const isSubtitle = /\.srt$/iu.test(file.name);
       try {
-        if (mime && mime !== "text/plain") throw new TextSourceError("The file type does not match this text file extension.");
-        if (!file.size) throw new TextSourceError("Choose a .txt file with some text in it.");
-        if (file.size > privateTextByteLimit) throw new TextSourceError("This note is too large. Try splitting it into smaller .txt files.");
+        // The shared subtitle parser owns its MIME and syntax rules. Preserve
+        // the ordinary TXT preflight so mislabeled TXT is not read at all.
+        if (!isSubtitle && mime && mime !== "text/plain") throw new TextSourceError("The file type does not match this text file extension.");
+        if (!file.size) throw new TextSourceError(isSubtitle ? "Choose a .srt file with some captions in it." : "Choose a .txt file with some text in it.");
+        if (file.size > privateTextByteLimit) throw new TextSourceError(isSubtitle
+          ? "This subtitle file is too large. Try attaching a shorter .srt file."
+          : "This note is too large. Try splitting it into smaller .txt files.");
         if (textBytes + file.size > privateTextTotalByteLimit) {
           throw new TextSourceError("These notes are too large together. Remove one or attach a shorter note.");
         }
@@ -79,12 +84,15 @@ export async function prepareBriefReferenceFiles(files: readonly File[], existin
         texts.push(prepared);
         textBytes += prepared.bytes;
       } catch (error) {
-        reject(file.name, error instanceof TextSourceError
-          ? error.message.includes("UTF-8") ? "We couldn’t read this note. Save it as a plain-text (.txt) file and try again." : error.message
-          : "Could not read this text file.");
+        const message = error instanceof TextSourceError
+          ? !isSubtitle && error.message.includes("UTF-8")
+            ? "We couldn’t read this note. Save it as a plain-text (.txt) file and try again."
+            : error.message
+          : "Could not read this text file.";
+        reject(file.name, message);
       }
     } else {
-      reject(file.name, "Choose a JPG or PNG image, or a plain-text (.txt) file.");
+      reject(file.name, "Choose a JPG or PNG image, a plain-text (.txt) note, or an .srt subtitle file.");
     }
   }
   if (files.length > batchLimit) {

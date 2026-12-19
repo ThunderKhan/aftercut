@@ -585,7 +585,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           }}>
           <div className={styles.attachmentIntro}>
             <h2 id="studio-reference-title">Reference files</h2>
-            <p id="studio-reference-help">Drop in images or text notes about your release. Files stay on this device.</p>
+            <p id="studio-reference-help">Drop in artwork, notes, or subtitles. Files stay on this device.</p>
           </div>
           <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference files"
             accept={briefReferenceAccept} multiple disabled={!ready || preparing} aria-describedby="studio-reference-help"
@@ -604,10 +604,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
                   <div id={"studio-reference-" + item.id} hidden={!previewOpen}>
                     {previewOpen && <ReferenceStill blob={item.prepared.resized} />}
                   </div>
-                ) : <span className={styles.fileType}>TXT</span>}
+                ) : <span className={styles.fileType}>{item.prepared.kind.toUpperCase()}</span>}
                 <div className={styles.referenceMeta}>
                   <p dir="auto" title={item.name} className={styles.filename}>{item.name}</p>
-                  <p className={styles.muted}>{item.kind === "text" ? "Private text" : isPrimary ? "Draft reference" : "This tab only"}</p>
+                  <p className={styles.muted}>{item.kind === "text"
+                    ? item.prepared.kind === "srt" ? "Private subtitles" : "Private text"
+                    : isPrimary ? "Draft reference" : "This tab only"}</p>
                 </div>
                 <div className={styles.referenceActions}>
                   {item.kind === "image" && <button type="button" className={styles.quiet} aria-expanded={previewOpen}

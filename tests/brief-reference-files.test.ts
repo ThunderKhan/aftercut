@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { briefReferenceLimit, prepareBriefReferenceFiles } from "@/browser/brief-reference-files";
+import { briefReferenceAccept, briefReferenceLimit, prepareBriefReferenceFiles } from "@/browser/brief-reference-files";
 import { briefArtworkLimits, checkedDimensions, LocalArtworkError } from "@/services/artwork";
 import { privateTextByteLimit, privateTextTotalByteLimit } from "@/services/private-text";
 import { asReleaseContextDraft, contextScalarFields, normalizeReleaseContext, privateBriefLimit, releaseContextDraft, savedReleaseContext } from "@/services/release-context";
@@ -8,6 +8,44 @@ import { asReleaseContextDraft, contextScalarFields, normalizeReleaseContext, pr
 function txt(name: string, content: string = "Local release note.") {
   return new File([content], name, { type: "text/plain" });
 }
+
+const captions = "1\r\n00:00:01,500 --> 00:00:02,750\r\nFirst caption.\r\n\r\n" +
+  "2\r\n00:00:04,000 --> 00:00:05,500\r\nSecond caption.\r\n";
+
+it("accepts bounded SRT locally using the same filename, MIME and chronological timing checks", async () => {
+  expect(briefReferenceAccept.split(",")).toContain(".srt");
+  const timing = new File([captions], "cut.srt", { type: "application/x-subrip" });
+  const absentMime = new File([captions], "other.SRT");
+  const invalid = new File(["1\n00:00:02,000 --> 00:00:01,000\nReversed."], "timing.srt");
+  const unsafeType = new File([captions], "bad-type.srt", { type: "text/html" });
+  const duplicate = new File([captions.replaceAll("\r\n", "\n")], "cut.srt", { type: "text/plain" });
+  const result = await prepareBriefReferenceFiles([timing, absentMime, invalid, unsafeType, duplicate], []);
+  expect(result.items.map(({ name }) => name)).toEqual(["cut.srt", "other.SRT"]);
+  for (const item of result.items) {
+    if (item.kind !== "text") throw new Error("Expected a local subtitle input");
+    const { kind, text, spans } = item.prepared;
+    expect(kind).toBe("srt");
+    expect(text).not.toContain("\r");
+    expect(spans.map(({ start, end, timing }) => ({ body: text.slice(start, end), timing }))).toEqual([
+      { body: "First caption.", timing: { cue: 1, fromMs: 1_500, toMs: 2_750 } },
+      { body: "Second caption.", timing: { cue: 2, fromMs: 4_000, toMs: 5_500 } },
+    ]);
+  }
+  expect(result.issues.map(({ name, message }) => [name, message])).toEqual([
+    ["timing.srt", "Subtitle block 1 has an invalid cue number, timestamp or caption."],
+    ["bad-type.srt", "The file type does not match this text file extension."],
+    ["cut.srt", "This text file is already attached."],
+  ]);
+});
+
+it("rejects an oversized subtitle before reading it", async () => {
+  const large = new File(["x".repeat(privateTextByteLimit + 1)], "large.srt");
+  const read = vi.spyOn(large, "arrayBuffer");
+  const result = await prepareBriefReferenceFiles([large], []);
+  expect(result.items).toEqual([]);
+  expect(result.issues).toEqual([expect.objectContaining({ name: "large.srt", message: expect.stringContaining("too large") })]);
+  expect(read).not.toHaveBeenCalled();
+});
 
 it("accepts valid text in a mixed batch, keeps same-name files distinct and rejects invalid data locally", async () => {
   const invalid = new File([new Uint8Array([0xc3, 0x28])], "broken.txt", { type: "text/plain" });

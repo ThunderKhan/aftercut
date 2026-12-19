@@ -16,9 +16,10 @@ export function BriefPublicReferenceControls({ files, topic, onChange, disabled 
   const colorCue = briefImageColorCue(files.flatMap(file => file.kind === "image" ?
     file.prepared.artwork.palette.slice(0, 1).map(({ hex }) => hex) : []));
   const excerpts = files.flatMap(file => {
-    if (file.kind !== "text") return [];
+    if (file.kind !== "text" || file.prepared.kind !== "txt") return [];
     return [{ id: file.id, name: file.name, excerpt: briefReferenceExcerpt(file.prepared.text) }];
   });
+  if (!colorCue && !excerpts.length) return null;
 
   function insert(cue: string) {
     const result = appendBriefPublicCue(topic, cue);

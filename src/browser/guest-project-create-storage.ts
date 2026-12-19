@@ -27,7 +27,7 @@ export async function createGuestProject(
   const preparedTexts: PreparedTextSource[] = [];
   for (const textReference of textReferences) {
     const parsed = preparedTextSource.safeParse(textReference);
-    if (!parsed.success || parsed.data.kind !== "txt") throw new GuestProjectError("write");
+    if (!parsed.success) throw new GuestProjectError("write");
     const prepared = parsed.data;
     if (preparedTexts.some(({ name, kind, text }) =>
       name === prepared.name && kind === prepared.kind && text === prepared.text)) throw new GuestProjectError("write");

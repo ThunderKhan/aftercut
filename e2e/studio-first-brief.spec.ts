@@ -57,14 +57,15 @@ for (const width of [390, 1440]) {
     const row = (name: string) => attached.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
     await expect(composer).toBeVisible();
     await expect(panel).toBeVisible();
-    await expect(attach).toHaveAccessibleDescription("Drop in images or text notes about your release. Files stay on this device.");
+    await expect(attach).toHaveAccessibleDescription("Drop in artwork, notes, or subtitles. Files stay on this device.");
     await expect(panel).toHaveCSS("border-top-style", "dashed");
     await expect(composer.getByRole("button", { name: "Attach files", exact: true })).toHaveCount(0);
     await expect(file).toHaveAttribute("type", "file");
     await expect(file).toHaveJSProperty("multiple", true);
     const accepted = (await file.getAttribute("accept"))!.split(",").map(type => type.trim().toLowerCase());
-    expect(accepted).toEqual(expect.arrayContaining(["image/png", "image/jpeg", "text/plain", ".txt"]));
-    expect(accepted.every(type => ["image/png", "image/jpeg", "text/plain", ".png", ".jpg", ".jpeg", ".txt"].includes(type))).toBe(true);
+    expect([...accepted].sort()).toEqual([
+      "image/png", "image/jpeg", "text/plain", "application/x-subrip", ".png", ".jpg", ".jpeg", ".txt", ".srt",
+    ].sort());
     const composerBox = (await composer.boundingBox())!;
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.y).toBeGreaterThanOrEqual(composerBox.y + composerBox.height);
