@@ -10,14 +10,35 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
       return route.abort();
     });
     await page.goto("/studio");
-    const brief = page.getByRole("textbox", { name: "Release prompt" });
-    const reference = page.getByRole("region", { name: "Optional reference" });
+    const composer = page.getByRole("region", { name: "Release brief", exact: true });
+    const brief = composer.getByRole("textbox", { name: "Release prompt" });
+    const attachmentPanel = page.getByRole("region", { name: "Reference artwork", exact: true });
+    const attach = attachmentPanel.getByRole("button", { name: "Attach reference", exact: true });
+    const replace = attachmentPanel.getByRole("button", { name: "Replace reference", exact: true });
+    const reference = attachmentPanel.getByRole("region", { name: "Optional reference", exact: true });
+    await expect(composer).toBeVisible();
+    await expect(attachmentPanel.getByRole("heading", { name: "Add a reference still", exact: true })).toBeVisible();
+    await expect(attachmentPanel).toHaveCSS("border-top-style", "dashed");
+    await expect(composer.getByRole("button", { name: /^(Attach|Replace) reference$/ })).toHaveCount(0);
     await expect(reference).toHaveCount(0);
+    const composerBox = (await composer.boundingBox())!;
+    const panelBox = (await attachmentPanel.boundingBox())!;
+    expect(panelBox.y).toBeGreaterThanOrEqual(composerBox.y + composerBox.height);
+    expect(panelBox.x).toBeGreaterThanOrEqual(0);
+    expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(page.locator("[aria-current=step]")).toHaveText(/Brief/);
     await brief.fill("Private production note. Never transfer this with the release title.");
-    const file = page.getByLabel("Reference still");
-    await file.setInputFiles({ name: "invalid.png", mimeType: "image/png", buffer: Buffer.from("invalid") });
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("PNG or JPEG");
+    const file = attachmentPanel.getByLabel("Reference still", { exact: true });
+    await expect(file).toHaveAttribute("type", "file");
+    const accepted = (await file.getAttribute("accept"))!.split(",").map(type => type.trim().toLowerCase());
+    expect(accepted).toEqual(expect.arrayContaining(["image/png", "image/jpeg"]));
+    expect(accepted.every(type => ["image/png", "image/jpeg", ".png", ".jpg", ".jpeg"].includes(type))).toBe(true);
+
+    const invalidImage = { name: "invalid.png", mimeType: "image/png", buffer: Buffer.from("invalid") };
+    await file.setInputFiles(invalidImage);
+    const alert = attachmentPanel.getByRole("alert");
+    await expect(alert).toContainText("PNG or JPEG");
     await expect(reference).toHaveCount(0);
     const pixels = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -26,14 +47,38 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
       const context = canvas.getContext("2d")!;
       context.fillStyle = "#214578";
       context.fillRect(0, 0, 24, 16);
-      return canvas.toDataURL().split(",")[1];
+      return {
+        png: canvas.toDataURL("image/png").split(",")[1]!,
+        jpeg: canvas.toDataURL("image/jpeg").split(",")[1]!,
+      };
     });
+    const still = { name: "ferry-still.png", mimeType: "image/png", buffer: Buffer.from(pixels.png, "base64") };
     const choose = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: "Attach reference" }).click();
-    await (await choose).setFiles({ name: "ferry-still.png", mimeType: "image/png", buffer: Buffer.from(pixels!, "base64") });
+    if (width === 1440) await attach.press("Enter");
+    else await attach.click();
+    await (await choose).setFiles(still);
     const thumbnail = reference.getByRole("img", { name: "Selected reference still" });
     await expect(thumbnail).toHaveJSProperty("width", 24);
+    await expect(attachmentPanel.getByRole("heading", { name: "Reference still", exact: true })).toBeVisible();
     await expect(reference).toContainText("ferry-still.png");
+    await expect(alert).toHaveCount(0);
+
+    const invalidReplacement = page.waitForEvent("filechooser");
+    await replace.press("Enter");
+    await (await invalidReplacement).setFiles(invalidImage);
+    await expect(alert).toContainText("PNG or JPEG");
+    await expect(reference).toContainText("ferry-still.png");
+    await expect(thumbnail).toHaveJSProperty("width", 24);
+    await expect(replace).toBeEnabled();
+
+    const replacement = page.waitForEvent("filechooser");
+    await replace.press("Enter");
+    await (await replacement).setFiles({
+      name: "ferry-replacement.jpg", mimeType: "image/jpeg", buffer: Buffer.from(pixels.jpeg, "base64"),
+    });
+    await expect(reference).toContainText("ferry-replacement.jpg");
+    await expect(reference).not.toContainText("ferry-still.png");
+    await expect(alert).toHaveCount(0);
     await reference.getByRole("button", { name: "Hide reference" }).press("Enter");
     await expect(thumbnail).toHaveCount(0);
     await expect(reference.getByRole("button", { name: "Show reference" })).toBeFocused();
@@ -52,8 +97,10 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     if (!retain) {
       await reference.getByRole("button", { name: "Remove reference", exact: true }).click();
       await expect(reference).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Attach reference" })).toBeFocused();
-      await file.setInputFiles({ name: "ferry-still.png", mimeType: "image/png", buffer: Buffer.from(pixels!, "base64") });
+      await expect(attach).toBeFocused();
+      await expect(attachmentPanel.getByRole("heading", { name: "Add a reference still", exact: true })).toBeVisible();
+      await expect(attachmentPanel).toHaveCSS("border-top-style", "dashed");
+      await file.setInputFiles(still);
       await expect(thumbnail).toHaveJSProperty("width", 24);
     }
     await openReleaseReview(page);
@@ -79,6 +126,7 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
       const recent = page.getByRole("list", { name: "Recent drafts" });
       await expect(recent.getByRole("link", { name: /Ferry rehearsal/ })).toHaveAttribute("target", "_blank");
       await expect(recent).not.toContainText("ferry-still.png");
+      await expect(recent).not.toContainText("ferry-replacement.jpg");
     }
     expect(modelRequests).toEqual([]);
   });

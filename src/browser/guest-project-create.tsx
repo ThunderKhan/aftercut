@@ -221,6 +221,44 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
 
         <section className={styles.composer} aria-labelledby="studio-brief-title">
           <h2 id="studio-brief-title" className="sr-only">Release brief</h2>
+          <div className={styles.writing}>
+            <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
+            <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={prompt} autoComplete="off"
+              maxLength={promptLimit} readOnly={!ready} aria-describedby="studio-prompt-guidance"
+              onChange={event => { setPrompt(event.currentTarget.value); setError(""); }}
+              placeholder="Describe your release…" />
+            <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
+          </div>
+          <div className={styles.toolbar}>
+            <div className={styles.generationControls}>
+              <span className={styles.mode} title="Quick makes a release kit from a short public topic. Deep is not available yet.">Quick</span>
+              {quickAccess.state === "ready" && !reviewOpen ? <div className={styles.inlinePicker}>{picker(true)}</div> : (
+                <button type="button" className={styles.modelButton} aria-haspopup="dialog"
+                  disabled={!ready} onClick={event => review(event.currentTarget)}>
+                  Choose model<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
+                    strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
+                </button>
+              )}
+            </div>
+            <button ref={arrow} type="button" className={styles.generate} aria-haspopup="dialog"
+              disabled={!ready || preparing} aria-label="Generate release kit" title="Generate release kit"
+              onClick={event => review(event.currentTarget)}>
+              <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
+            </button>
+          </div>
+        </section>
+
+        <section className={styles.attachmentPanel} aria-label="Reference artwork"
+          data-has-reference={reference ? "true" : undefined}>
+          <div className={styles.attachmentIntro}>
+            <h2>{reference ? "Reference still" : "Add a reference still"}</h2>
+            <p id="studio-reference-help">Optional. PNG or JPEG up to 5 MiB and 12 megapixels. Files stay on this device.</p>
+          </div>
+          <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference still"
+            accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={!ready || preparing}
+            onChange={event => { const file = event.currentTarget.files?.item(0); event.currentTarget.value = "";
+              if (file) void chooseReference(file); }} />
           {reference && (
             <section className={styles.reference} aria-label="Optional reference">
               <div id="studio-reference-image" hidden={!previewOpen}>{previewOpen && <ReferenceStill blob={reference.prepared.resized} />}</div>
@@ -240,43 +278,10 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
               </button>
             </section>
           )}
-          <div className={styles.writing}>
-            <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
-            <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={prompt} autoComplete="off"
-              maxLength={promptLimit} readOnly={!ready} aria-describedby="studio-prompt-guidance"
-              onChange={event => { setPrompt(event.currentTarget.value); setError(""); }}
-              placeholder="Describe your release…" />
-            <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
-          </div>
-          <div className={styles.toolbar}>
-            <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference still"
-              accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={!ready || preparing}
-              onChange={event => { const file = event.currentTarget.files?.item(0); event.currentTarget.value = "";
-                if (file) void chooseReference(file); }} />
-            <button ref={attach} type="button" className={styles.attach} onClick={() => fileInput.current?.click()}
-              disabled={!ready || preparing} aria-label={reference ? "Replace reference" : "Attach reference"}
-              title={reference ? "Replace reference" : "Attach reference"} aria-describedby="studio-reference-help">
-              <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor"
-                strokeWidth="1.5" strokeLinecap="round"><path d="M10 4.5v11m-5.5-5.5h11" /></svg>
-            </button>
-            <div className={styles.generationControls}>
-              <span className={styles.mode} title="Quick makes a release kit from a short public topic. Deep is not available yet.">Quick</span>
-              {quickAccess.state === "ready" && !reviewOpen ? <div className={styles.inlinePicker}>{picker(true)}</div> : (
-                <button type="button" className={styles.modelButton} aria-haspopup="dialog"
-                  disabled={!ready} onClick={event => review(event.currentTarget)}>
-                  Choose model<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
-                    strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
-                </button>
-              )}
-            </div>
-            <button ref={arrow} type="button" className={styles.generate} aria-haspopup="dialog"
-              disabled={!ready || preparing} aria-label="Generate release kit" title="Generate release kit"
-              onClick={event => review(event.currentTarget)}>
-              <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
-                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
-            </button>
-          </div>
-          <p id="studio-reference-help" className="sr-only">Optional private PNG or JPEG. Up to 5 MiB and 12 megapixels.</p>
+          <button ref={attach} type="button" className={styles.attachmentButton} onClick={() => fileInput.current?.click()}
+            disabled={!ready || preparing} aria-describedby="studio-reference-help">
+            {reference ? "Replace reference" : "Attach reference"}
+          </button>
           {preparing && <p role="status" className={styles.feedback}>Preparing reference on this device…</p>}
           {artworkError && <p role="alert" className={styles.feedback}>{artworkError}</p>}
         </section>
