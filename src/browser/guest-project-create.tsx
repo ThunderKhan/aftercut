@@ -51,6 +51,16 @@ function ReferenceStill({ blob }: { blob: Blob }) {
 }
 
 export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean }) {
+  const [release, setRelease] = useState(0);
+  return <GuestProjectComposer key={release} mayCheckAccess={mayCheckAccess}
+    focusOnOpen={release > 0} startNewRelease={() => setRelease(previous => previous + 1)} />;
+}
+
+function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: {
+  mayCheckAccess: boolean;
+  focusOnOpen: boolean;
+  startNewRelease: () => void;
+}) {
   const router = useRouter();
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
   const {
@@ -117,11 +127,20 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
   useEffect(() => {
     if (quickResult) heading.current?.focus();
   }, [quickResult]);
+  useEffect(() => {
+    if (focusOnOpen && ready) briefInput.current?.focus();
+  }, [focusOnOpen, ready]);
   const draftExit = useGuestDraftExit({
     dirty: Boolean(prompt.trim() || manualTitle.trim() || format || languageChoice || references.length || preparing),
     heading, guardDocument: !quickResult,
     description: "Your release prompt and any attached files will be lost. Keep editing to save a draft first.",
   });
+
+  function newReleaseFromShortcut() {
+    if (!ready || busy.current || reading.current || quickPending) return false;
+    if (quickResult || !draftExit.guardAction(startNewRelease)) startNewRelease();
+    return true;
+  }
 
   async function chooseReferences(files: File[]) {
     if (!files.length || reading.current || busy.current) return;
@@ -207,6 +226,7 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
 
   if (quickResult) return (
     <StudioFrame compact surface="generate" title={quickTopic} lead="This kit stays in this tab. Check the copy before exporting."
+      onNewReleaseShortcut={newReleaseFromShortcut}
       headingRef={heading} actionHref="/studio/projects" actionLabel="Projects">
       <AccountQuickReview key={quickResult.kit.id} kit={quickResult.kit} />
       <p><Link className="guest-text-link" href="/studio" prefetch={false} target="_blank" rel="noopener noreferrer">
@@ -218,6 +238,7 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
   return (
     <div className={styles.surface}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
+        onNewReleaseShortcut={newReleaseFromShortcut}
         beforeIntro={
           <ol className={styles.steps} aria-label="Release progress" role="list">
             <li aria-current="step"><span aria-hidden="true">01</span>Brief</li>

@@ -14,7 +14,7 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
   const dialog = useRef<HTMLDialogElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
-  const pendingHref = useRef<string | null>(null);
+  const pendingExit = useRef<(() => void) | null>(null);
   const allowDocumentExit = useRef(false);
 
   useEffect(() => {
@@ -28,17 +28,21 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty, guardDocument]);
 
-  function guardExit(event: { preventDefault: () => void }, href: string) {
+  function guardAction(action: () => void) {
     const target = dialog.current;
-    if (!dirty || !target) return;
-    event.preventDefault();
-    if (target.open) return;
-    pendingHref.current = href;
+    if (!dirty || !target) return false;
+    if (target.open) return true;
+    pendingExit.current = action;
     const active = document.activeElement;
     previousFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
     target.returnValue = "";
     target.showModal();
     keepEditing.current?.focus();
+    return true;
+  }
+
+  function guardExit(event: { preventDefault: () => void }, href: string) {
+    if (guardAction(() => router.push(href))) event.preventDefault();
   }
 
   function allowExit() {
@@ -48,7 +52,7 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
   function restoreFocus(target: HTMLDialogElement) {
     const active = previousFocus.current;
     previousFocus.current = null;
-    pendingHref.current = null;
+    pendingExit.current = null;
     if (target.returnValue === "discard") return;
     if (active?.isConnected) active.focus();
     // A mobile navigation disclosure can collapse while the dialog is open.
@@ -63,15 +67,15 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
       <div className="guest-actions">
         <button ref={keepEditing} type="button" className="studio-primary" onClick={() => dialog.current?.close()}>Keep editing</button>
         <button type="button" className="guest-quiet guest-delete-trigger" onClick={() => {
-          const href = pendingHref.current;
-          if (!href) return;
+          const exit = pendingExit.current;
+          if (!exit) return;
           allowExit();
           dialog.current?.close("discard");
-          router.push(href);
+          exit();
         }}>Discard and leave</button>
       </div>
     </dialog>
   );
 
-  return { guardExit, allowExit, prompt };
+  return { guardExit, guardAction, allowExit, prompt };
 }

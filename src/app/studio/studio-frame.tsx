@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ThemeSwitch } from "./theme-switch";
 import { StudioRailToggle } from "./studio-rail-toggle";
+import { StudioNewReleaseShortcut } from "./studio-new-release-shortcut";
 import { StudioProfileMenu } from "./studio-profile-menu";
 import { StudioRailLucidePaths, type StudioRailLucideIcon } from "./studio-rail-icons";
 
@@ -65,7 +66,7 @@ function WorkspaceNavigation({ surface, onProjectExit, onSignOutConfirmed, newRa
             <li>
               {surface === "new"
                 ? <span className={styles.navigationLink} aria-current="page">{newRelease}</span>
-                : <Link className={styles.navigationLink} href="/studio" prefetch={false}
+                : <Link className={styles.navigationLink} href="/studio" prefetch={false} data-studio-new-release=""
                   {...(onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
                   {newRelease}
                 </Link>}
@@ -90,7 +91,7 @@ function WorkspaceNavigation({ surface, onProjectExit, onSignOutConfirmed, newRa
 
 export function StudioFrame({
   title, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit,
-  beforeIntro, recentDrafts, onSignOutConfirmed,
+  beforeIntro, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut,
 }: {
   title: string;
   lead?: string;
@@ -104,6 +105,7 @@ export function StudioFrame({
   beforeIntro?: ReactNode;
   recentDrafts?: ReactNode;
   onSignOutConfirmed?: () => void;
+  onNewReleaseShortcut?: () => boolean;
 }) {
   const isComposer = surface === "new";
   const brand = (
@@ -130,6 +132,7 @@ export function StudioFrame({
 
   return (
     <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined} data-studio-surface={surface}>
+      <StudioNewReleaseShortcut onNewRelease={onNewReleaseShortcut} />
       <a className="studio-skip" href="#studio-main">Skip to content</a>
       {isComposer ? (
         <div className={styles.composerMobileNav}>{brand}{mobileNavigation}</div>
