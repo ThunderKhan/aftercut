@@ -338,7 +338,7 @@ test("mobile Studio keeps the existing Workspace disclosure, without an extra ra
   await expect(projects.locator("svg path")).toHaveAttribute("d", "M3 5.5h4.5l1.7 2H17v8H3z");
   await projects.press("Enter");
   await expect(page).toHaveURL(/\/studio\/projects$/);
-  await expect(page.getByRole("heading", { name: "Releases", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Releases", level: 1 })).toHaveClass("sr-only");
 });
 
 test("the collapsed desktop rail stays usable at the desktop breakpoint with a short viewport", async ({ page }) => {

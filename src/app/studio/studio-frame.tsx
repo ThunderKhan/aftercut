@@ -107,12 +107,12 @@ export function StudioFrame({
   onSignOutConfirmed?: () => void;
   onNewReleaseShortcut?: () => boolean;
 }) {
-  const isComposer = surface === "new";
+  const usesBriefRail = surface === "new" || surface === "projects";
   const brand = (
     <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
       {...(surface === "project" && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
       <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
-      {isComposer
+      {usesBriefRail
         ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
         : <span>Aftercut</span>}
     </Link>
@@ -131,10 +131,11 @@ export function StudioFrame({
   );
 
   return (
-    <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined} data-studio-surface={surface}>
+    <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined}
+      data-studio-surface={surface} data-studio-chrome={usesBriefRail ? "brief-rail" : undefined}>
       <StudioNewReleaseShortcut onNewRelease={onNewReleaseShortcut} />
       <a className="studio-skip" href="#studio-main">Skip to content</a>
-      {isComposer ? (
+      {usesBriefRail ? (
         <div className={styles.composerMobileNav}>{brand}{mobileNavigation}</div>
       ) : (
         <header className={styles.appBar} aria-label="Studio toolbar">
@@ -146,7 +147,7 @@ export function StudioFrame({
                 <li><span aria-hidden="true">›</span><span aria-current="page">{labels[surface]}</span></li>
               </ol>
             </div>
-            {surface !== "projects" && actionHref && actionLabel && (
+            {actionHref && actionLabel && (
               <Link className={`guest-quiet ${styles.secondaryAction}`} href={actionHref} prefetch={false}
                 {...(actionHref === projectsHref && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
                 <span aria-hidden="true">←</span> {actionLabel}
@@ -158,7 +159,7 @@ export function StudioFrame({
         </header>
       )}
       <aside className={styles.rail}>
-        {isComposer ? (
+        {usesBriefRail ? (
           <div className={styles.newRailContent}>
             <div className={styles.composerRailHeader}>
               {brand}
@@ -173,16 +174,14 @@ export function StudioFrame({
       </aside>
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         {beforeIntro}
-        <div className={`studio-intro ${styles.intro}`}>
-          <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
-          {surface === "projects" && actionHref && actionLabel && <Link className="studio-primary" href={actionHref} prefetch={false}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-              <path d="M8 2v12M2 8h12" />
-            </svg>
-            {actionLabel}
-          </Link>}
-          {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
-        </div>
+        {surface === "projects" ? (
+          <h1 dir="auto" className="sr-only" id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+        ) : (
+          <div className={`studio-intro ${styles.intro}`}>
+            <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+            {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
+          </div>
+        )}
         {children}
       </main>
     </div>

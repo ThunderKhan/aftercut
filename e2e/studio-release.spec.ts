@@ -11,7 +11,7 @@ for (const width of [390, 1440]) {
       return route.abort();
     });
     await page.goto("/studio/projects");
-    await page.getByRole("link", { name: "New draft" }).click();
+    await page.getByRole("main").getByRole("link", { name: "New release", exact: true }).click();
     const startingBrief = "She watches the last ferry leave. Keep her reason and the final shot out of the public copy.";
     await seedBrowserDraft(page, { title: "Blue Hour", prompt: startingBrief, format: "film" });
 

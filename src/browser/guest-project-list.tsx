@@ -290,6 +290,7 @@ export function GuestProjectList() {
   const matches = all.filter(({ project }) => project.topic.normalize("NFC").toLowerCase().includes(search));
   const featured = search ? undefined : matches[0];
   const others = featured ? matches.slice(1) : matches;
+  const newRelease = <Link className={styles.newRelease} href="/studio" prefetch={false}>New release</Link>;
 
   function actions(project: GuestProject) {
     return (
@@ -314,14 +315,19 @@ export function GuestProjectList() {
       {outcome.kind === "loaded" && <>
         {all.length === 0 && (
           <div className={styles.empty}>
-            <Image loading="eager" alt="" src="/landing-tempo/media/form.webp" width={440} height={248} unoptimized />
-            <div>
-              <h3>No local drafts yet.</h3>
-              <p>Choose New draft and start with a working title. Write, preview and export your YouTube copy in this browser without signing in.</p>
-              <Link href="/studio/generate" prefetch={false}>Explore account generation <span aria-hidden="true">→</span></Link>
+            <h3 className="sr-only">No local drafts yet.</h3>
+            <div className={styles.emptyHero} data-empty-release-hero>
+              <Image loading="eager" alt="" src="/landing-tempo/media/form.webp" width={1152} height={648} unoptimized />
             </div>
+            {newRelease}
           </div>
         )}
+        {all.length > 0 && <div className={styles.controls}>
+          <input type="search" aria-label="Find a release" placeholder="Find a release" value={query}
+            onChange={event => setQuery(event.target.value)} />
+          <button type="button" onClick={refresh}>Refresh list</button>
+          {newRelease}
+        </div>}
         {featured && <article className={styles.feature}>
           <Image loading="eager" src={illustration(featured.project)} alt="" width={960} height={540} unoptimized />
           <details className={styles.more}>
@@ -329,7 +335,6 @@ export function GuestProjectList() {
             {actions(featured.project)}
           </details>
           <div className={styles.featureText}>
-            <p>{featured.next === "Approved" ? "Approved in this browser" : "Continue working"}</p>
             <h3 dir="auto">{featured.project.topic}</h3>
             <p>{format(featured.project)}</p>
             <div className={styles.featureActions}>
@@ -340,12 +345,6 @@ export function GuestProjectList() {
             </div>
           </div>
         </article>}
-        <div className={styles.controls}>
-          <span>This browser</span>
-          {all.length > 0 && <input type="search" aria-label="Find a release" placeholder="Find a release" value={query}
-            onChange={event => setQuery(event.target.value)} />}
-          <button type="button" onClick={refresh}>Refresh list</button>
-        </div>
         {search && !matches.length && <p className="guest-message">No releases match this search.</p>}
         {others.length > 0 && <ul className={styles.list} aria-label={search ? "Search results" : "Other releases"}>
           {others.map(({ project, next }) => (

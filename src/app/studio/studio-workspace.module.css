@@ -99,13 +99,6 @@
 }
 .shell[data-studio-surface] main .lead { font-size:.95rem; color:var(--muted); margin-top:.5rem; max-inline-size:64ch; }
 .shell[data-studio-surface="project"] .intro { padding-block-end:1rem; }
-.shell[data-studio-surface="projects"] main .title { font-size:clamp(2rem,3.25vw,3rem); letter-spacing:-.06em; }
-.shell[data-studio-surface="projects"] main .lead { display:none; }
-.shell[data-studio-surface="projects"] main .intro { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem; }
-@media(max-width:24rem) {
-  .shell[data-studio-surface="projects"] .intro a { font-size:.8rem; }
-  .shell[data-studio-surface="projects"] .intro a svg { display:none; }
-}
 @media(max-width:25rem) {
   .brand { font-size:1.22rem; gap:.375rem; }
   .brand img { width:1.55rem; }
@@ -137,7 +130,7 @@
     overflow:auto; margin:0; box-shadow:0 .375rem 1.25rem #0002;
   }
   .navigationLabel { font-size:1.45rem; }
-  .shell[data-studio-surface]:not([data-studio-surface="projects"]) main .title { font-size:2.25rem; }
+  .shell[data-studio-surface] main .title { font-size:2.25rem; }
 }
 
 .newBrandSubtitle { display: none; }
@@ -154,7 +147,7 @@
 @media (min-width: 56rem) {
   .composerMobileNav { display: none; }
 
-  .shell[data-studio-surface="new"] {
+  .shell[data-studio-chrome="brief-rail"] {
     grid-template: "rail canvas" 1fr / var(--rail-size) minmax(0,1fr);
     --rail-size: clamp(11.75rem, 13vw, 14rem);
     --sb-pad: .625rem;
@@ -169,13 +162,13 @@
     --new-rail-paper: color-mix(in srgb, var(--studio-paper) 37%, var(--canvas));
   }
 
-  .shell[data-studio-surface="new"] .rail {
+  .shell[data-studio-chrome="brief-rail"] .rail {
     /* The separator doesn't consume a pixel from the 44px collapsed controls. */
     background: var(--new-rail-paper);
     border: 0;
   }
 
-  .shell[data-studio-surface="new"] .rail::after {
+  .shell[data-studio-chrome="brief-rail"] .rail::after {
     position: absolute;
     z-index: 0;
     inset-block: 0;
@@ -185,7 +178,7 @@
     content: "";
   }
 
-  .shell[data-studio-surface="new"] main.canvas { padding-block-start: clamp(1.25rem, 2vw, 1.875rem); }
+  .shell[data-studio-chrome="brief-rail"] main.canvas { padding-block-start: clamp(1.25rem, 2vw, 1.875rem); }
 
   .composerRailHeader {
     position: relative;
@@ -345,7 +338,7 @@
 }
 
 @media (min-width: 56rem) {
-  .shell[data-studio-surface="new"]:has(.railToggle[aria-expanded="false"]) {
+  .shell[data-studio-chrome="brief-rail"]:has(.railToggle[aria-expanded="false"]) {
     --rail-size: var(--sb-band);
   }
 
@@ -380,7 +373,7 @@
     background: var(--studio-selection, var(--studio-paper));
   }
 
-  .shell[data-studio-surface="new"] .newNavigation {
+  .shell[data-studio-chrome="brief-rail"] .newNavigation {
     position: static;
     block-size: calc(100svh - var(--sb-band));
     min-block-size: 0;
@@ -429,7 +422,7 @@
 
 @media (min-width: 56rem) and (prefers-reduced-motion: no-preference) {
   /* The rail reflows the canvas, but the left icon track never changes. */
-  .shell[data-studio-surface="new"] {
+  .shell[data-studio-chrome="brief-rail"] {
     transition: grid-template-columns 200ms cubic-bezier(.23,1,.32,1);
   }
 
@@ -490,7 +483,7 @@
 }
 
 @media (min-width: 56rem) and (forced-colors: active) {
-  .shell[data-studio-surface="new"] .rail::after { border-color: CanvasText; }
+  .shell[data-studio-chrome="brief-rail"] .rail::after { border-color: CanvasText; }
   .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"]::before {
     border: 1px solid CanvasText;
   }

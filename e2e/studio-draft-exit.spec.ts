@@ -82,7 +82,7 @@ for (const width of [390, 1440]) {
     await projects.click();
     await expect(page).toHaveURL(/\/studio\/projects$/);
     await expect(dialog).toHaveCount(0);
-    await page.getByRole("link", { name: "New draft", exact: true }).click();
+    await page.getByRole("main").getByRole("link", { name: "New release", exact: true }).click();
     const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
     await brief.fill("Private working notes");
     const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
@@ -104,7 +104,7 @@ for (const width of [390, 1440]) {
     await expect(keep).toBeFocused();
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/studio\/projects$/);
-    await page.getByRole("link", { name: "New draft", exact: true }).click();
+    await page.getByRole("main").getByRole("link", { name: "New release", exact: true }).click();
     await expect(brief).toHaveValue("");
   });
 }

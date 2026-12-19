@@ -17,23 +17,43 @@
 .featureText h3 { font-size:clamp(2.25rem,4vw,4.25rem); font-weight:490; line-height:1.05; letter-spacing:-.06em; margin:.85rem 0; text-wrap:balance; }
 .featureActions,.controls,.manage,.list li { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.25rem; }
 .featureActions { margin-top:1.4rem; }
-.featureActions a,.empty a,.controls button,.manage button { display:inline-flex; gap:.65rem; align-items:center; min-height:44px; font-size:.875rem; font-weight:550; }
+.featureActions a,.controls button,.manage button { display:inline-flex; gap:.65rem; align-items:center; min-height:44px; font-size:.875rem; font-weight:550; }
 .featureActions a:first-child { color:#111; background:white; border-radius:30px; padding:.6rem 1.3rem; }
 .featureActions a:first-child:hover { background:#fff1e7; }
 .featureActions a:focus-visible { outline-color:white; }
-.empty { display:flex; gap:clamp(1.5rem,4vw,4rem); align-items:center; padding:clamp(2rem,5vw,6rem); border-radius:1.25rem; background:var(--panel); }
-.empty img { width:42%; height:auto; aspect-ratio:1.5; object-fit:cover; border-radius:.875rem; }
-.empty h3 { font-size:clamp(1.85rem,2.7vw,3rem); font-weight:530; line-height:1.1; letter-spacing:-.05em; margin-bottom:.8rem; }
-.empty p { max-width:42ch; color:var(--muted); line-height:1.6; }
-.empty a { color:var(--studio-link); margin-top:.875rem; }
-.controls { padding:1rem 0; border-bottom:1px solid var(--studio-rule); }
-.controls span { font-size:1.125rem; font-weight:590; letter-spacing:-.035em; margin-right:auto; }
+.empty { display:grid; justify-items:center; gap:1rem; }
+.emptyHero {
+  inline-size:100%;
+  aspect-ratio:9/4;
+  max-block-size:34rem;
+  overflow:hidden;
+  border-radius:.875rem;
+  background:var(--studio-paper);
+}
+.emptyHero img { display:block; inline-size:100%; block-size:100%; object-fit:cover; object-position:50% 52%; }
+.newRelease {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-block-size:2.75rem;
+  padding-inline:1rem;
+  border:1px solid var(--studio-field-border);
+  border-radius:.5rem;
+  color:var(--ink);
+  background:var(--studio-paper);
+  font-size:.875rem;
+  font-weight:560;
+}
+.newRelease:hover { background:var(--studio-selection, var(--canvas)); }
+.newRelease:focus-visible { outline:2px solid var(--studio-focus, var(--ink)); outline-offset:2px; }
+.controls { margin-block-end:1rem; }
+.controls .newRelease { margin-inline-start:auto; }
 .controls input { padding:.6rem .9rem; border-radius:.625rem; border:1px solid var(--studio-rule); width:14rem; min-height:44px; max-width:100%; background:var(--panel); }
 .controls input::placeholder { color:var(--muted); }
 .controls button,.manage button { font-size:.84rem; color:var(--secondary); }
 .manage { gap:1rem; }
 .manage button:last-child { color:var(--studio-error); }
-.controls button:hover,.manage button:hover,.empty a:hover,.featureActions a:last-child:hover { text-decoration:underline; text-underline-offset:.18em; }
+.controls button:hover,.manage button:hover,.featureActions a:last-child:hover { text-decoration:underline; text-underline-offset:.18em; }
 .list li { border-bottom:1px solid var(--hairline); padding:1rem 0; }
 .list a { flex:1 1 22rem; min-width:0; align-items:center; display:flex; gap:1rem; overflow-wrap:anywhere; }
 .list img { width:6rem; border-radius:.5rem; aspect-ratio:16/9; object-fit:cover; }
@@ -46,8 +66,8 @@
   .list time { display:none; }
 }
 @media(max-width:42rem) {
-  .empty { display:grid; background:none; padding:1.6rem 0; }
-  .empty img { width:min(70%,16rem); aspect-ratio:16/9; }
+  .emptyHero { aspect-ratio:16/10; border-radius:.75rem; }
+  .empty { gap:.75rem; }
   .feature { align-items:flex-end; min-height:20rem; }
   .feature img { width:100%; height:72%; }
   .feature::after { background:linear-gradient(0deg,#111926 4rem,#111926df 48%,transparent 85%); }
@@ -57,8 +77,7 @@
   .featureActions a { font-size:.8125rem; }
   .featureActions a:first-child { padding-inline:1rem; }
   .controls { gap:.25rem .75rem; }
-  .controls input { width:100%; order:3; }
-  .controls:has(input) span { display:none; }
+  .controls input { width:100%; }
   .manage { margin-left:auto; }
   .list a { display:grid; grid-template-columns:5rem 1fr; gap:.25rem 1rem; }
   .list img { grid-row:span 2; width:5rem; }
