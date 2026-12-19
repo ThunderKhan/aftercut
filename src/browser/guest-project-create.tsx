@@ -259,7 +259,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
 
   const manualSave = (
     <div className={styles.manual}>
-      <p className={styles.muted}>Your draft stays in this browser. Nothing is sent to a provider when you save.</p>
+      <p className={styles.muted}>Save in this browser without sending your brief or files to a provider.</p>
       <label className={styles.field}>
         <span>Draft name (optional)</span>
         <input value={manualTitle} maxLength={guestTopicLimit} autoComplete="off" disabled={saving}
@@ -429,7 +429,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           <div className={styles.dialogHeader}>
             <h2 id="studio-send-title" ref={reviewTitle} tabIndex={-1}>{canGenerate ? "Review what will be sent" : "Save draft on this device"}</h2>
             <button type="button" className={styles.quiet} disabled={saving || quickPending}
-              onClick={() => dialog.current?.close()}>Back to prompt</button>
+              aria-label="Back to prompt" onClick={() => dialog.current?.close()}>Back</button>
           </div>
           <p role="status" className={styles.muted}>{reviewStatus}</p>
           {canGenerate && <form className={styles.reviewForm} method="post" onSubmit={event => void quickSubmit(event)}>
@@ -479,14 +479,18 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           ) : manualSave)}
           {!quickPending && (
             <div className={styles.reviewSupport}>
-              <div className={styles.dialogLinks}>
+              <div className={styles.dialogLinks} data-review-external-links={!mayCheckAccess ? "" : undefined}>
                 {(unavailableHere || quickAccess.state === "sign-in") && (
-                  <Link href="/login" target="_blank" rel="noopener noreferrer" prefetch={false}>Sign in (opens in a new tab)</Link>
+                  <Link href="/login" target="_blank" rel="noopener noreferrer" prefetch={false}>
+                    Sign in<span className={!mayCheckAccess ? "sr-only" : undefined}> (opens in a new tab)</span>
+                  </Link>
                 )}
                 {!mayCheckAccess && <>
                   <a href="https://github.com/ThunderKhan/aftercut/blob/main/docs/BYOK-OWNER-PREVIEW.MD"
-                    target="_blank" rel="noopener noreferrer">Owner setup (opens in a new tab)</a>
-                  <Link href="/settings" target="_blank" rel="noopener noreferrer" prefetch={false}>Settings (opens in a new tab)</Link>
+                    target="_blank" rel="noopener noreferrer">Owner setup<span className="sr-only"> (opens in a new tab)</span></a>
+                  <Link href="/settings" target="_blank" rel="noopener noreferrer" prefetch={false}>
+                    Settings<span className="sr-only"> (opens in a new tab)</span>
+                  </Link>
                 </>}
                 {mayCheckAccess && <>
                   <button className="guest-quiet" type="button" onClick={quickCheckAccess}
@@ -501,6 +505,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
                   }}>Provider settings</button>
                 </>}
               </div>
+              {!mayCheckAccess && <p className={styles.reviewLinkNote} aria-hidden="true">Links open in new tabs</p>}
             </div>
           )}
         </dialog>

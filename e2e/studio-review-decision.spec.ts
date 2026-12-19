@@ -29,11 +29,29 @@ for (const width of [320, 1440]) {
     await expect(save).toBeEnabled();
     await expect(review.getByRole("button", { name: "Send and generate" })).toHaveCount(0);
     await expect(review.getByRole("textbox", { name: "Public topic" })).toHaveCount(0);
-    const settings = review.getByRole("link", { name: /Settings/ });
-    await expect(settings).toBeVisible();
+    const back = review.getByRole("button", { name: "Back to prompt", exact: true });
+    await expect(back).toHaveText("Back");
+    const note = review.getByText("Links open in new tabs", { exact: true });
+    await expect(note).toHaveCount(1);
+    await expect(note).toBeVisible();
     const saveBox = (await save.boundingBox())!;
-    const settingsBox = (await settings.boundingBox())!;
-    expect(settingsBox.y).toBeGreaterThanOrEqual(saveBox.y + saveBox.height);
+    await save.focus();
+    for (const [name, href] of [
+      ["Sign in", "/login"],
+      ["Owner setup", "https://github.com/ThunderKhan/aftercut/blob/main/docs/BYOK-OWNER-PREVIEW.MD"],
+      ["Settings", "/settings"],
+    ] as const) {
+      const link = review.getByRole("link", { name: name + " (opens in a new tab)", exact: true });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute("href", href);
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", /noopener/);
+      const box = (await link.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(saveBox.y + saveBox.height);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+    }
     expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 
     await page.keyboard.press("Escape");
@@ -44,7 +62,7 @@ for (const width of [320, 1440]) {
     const model = brief.getByRole("button", { name: "Choose model", exact: true });
     await model.press("Enter");
     await expect(heading).toBeFocused();
-    await review.getByRole("button", { name: "Back to prompt", exact: true }).press("Enter");
+    await back.press("Enter");
     await expect(review).toBeHidden();
     await expect(model).toBeFocused();
     await expect(prompt).toHaveValue(draftPrompt);

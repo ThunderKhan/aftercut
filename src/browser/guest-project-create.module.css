@@ -351,8 +351,7 @@
   font-size: .83rem;
   line-height: 1.45;
 }
-.transferSummary :is(h3, legend) { font-weight: 620; }
-.transferSummary :is(dl, dl > div) { display: grid; min-inline-size: 0; gap: .25rem .75rem; }
+.transferSummary > div { display: grid; min-inline-size: 0; gap: .25rem .75rem; }
 .transferSummary dt { color: var(--muted); font-weight: 560; }
 .transferSummary :is(dd, code) { min-inline-size: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -378,8 +377,25 @@
   min-block-size: 2.75rem;
 }
 
+.reviewSupport .dialogLinks[data-review-external-links] { min-inline-size: 0; gap: .125rem .5rem; }
+.reviewSupport .dialogLinks[data-review-external-links] > a {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 2.75rem;
+  padding-inline: 0 .25rem;
+  color: var(--secondary);
+  text-decoration-thickness: 1px;
+}
+.reviewSupport .dialogLinks[data-review-external-links] > a:hover { color: var(--ink); }
+.reviewLinkNote {
+  inline-size: 100%;
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.4;
+}
+
 @media (min-width: 24rem) {
-  .transferSummary :is(dl:has(> dt), dl > div) { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
+  .transferSummary > div { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
 }
 @media (max-width: 25rem) {
   .review[aria-labelledby="studio-send-title"] :global(.studio-primary) {
