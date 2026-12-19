@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { saveBrowserDraft } from "./local-release";
 
 function centerX(box: { x: number; width: number }) {
   return box.x + box.width / 2;
@@ -207,6 +208,83 @@ for (const { motion, theme } of [
     expectWithinPixel((await avatarLabel.boundingBox())!.x, railOrigin + 50);
   });
 }
+
+test("Resume draft uses the latest saved browser draft and keeps the other recent drafts", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/studio");
+  const workspace = page.getByRole("navigation", { name: "Workspace", exact: true });
+  const resume = workspace.getByRole("link", { name: /Resume draft/i });
+  await expect(workspace.getByText("No saved drafts yet.", { exact: true })).toBeVisible();
+  await expect(workspace.getByText("Resume draft", { exact: true })).toHaveCount(0);
+  await expect(resume).toHaveCount(0);
+
+  const drafts = [
+    { title: "First rehearsal", savedAt: "2026-09-23T10:15:00.000Z" },
+    { title: "Second rehearsal", savedAt: "2026-09-23T11:35:00.000Z" },
+    { title: "Final rehearsal", savedAt: "2026-09-23T12:45:00.000Z" },
+  ];
+  const saves: { title: string; savedAt: string; path: string }[] = [];
+  for (const draft of drafts) {
+    await page.clock.setFixedTime(new Date(draft.savedAt));
+    await page.goto("/studio");
+    await saveBrowserDraft(page, { title: draft.title, prompt: "Private rehearsal notes" });
+    saves.unshift({ ...draft, path: new URL(page.url()).pathname });
+  }
+
+  const [latest, ...older] = saves;
+  const copy = "Last rehearsal: saved release title";
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill(copy);
+  await page.getByRole("textbox", { name: "Description", exact: true }).fill("The latest saved release description.");
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved your copy to this browser." })).toBeVisible();
+
+  await page.goto("/studio");
+  const recent = workspace.getByRole("list", { name: "Recent drafts", exact: true });
+  await expect(resume).toBeVisible();
+  await expect(resume).toContainText(latest!.title);
+  await expect(resume).not.toContainText("Private rehearsal notes");
+  await expect(resume.locator("time[datetime]")).toHaveAttribute("datetime", latest!.savedAt);
+  await expect(resume.locator("time[datetime]")).toBeVisible();
+  await expect(resume.locator("time[datetime]")).not.toBeEmpty();
+  await expect(resume.locator("img, svg, canvas, video")).toHaveCount(0);
+  await expect(resume).toHaveAttribute("target", "_blank");
+  await expect(resume).toHaveAttribute("rel", /noopener/);
+  await expect(workspace.locator(`a[href="${latest!.path}"]`)).toHaveCount(1);
+  await expect(recent.getByRole("link")).toHaveCount(3);
+  expect(await recent.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("href"))))
+    .toEqual(saves.map(draft => draft.path));
+  for (const draft of older) {
+    await expect(recent.getByRole("link", { name: new RegExp(draft.title) })).toHaveAttribute("href", draft.path);
+  }
+
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  await brief.fill("A different unsaved brief should stay here.");
+  const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
+  await collapse.press("Enter");
+  await expect(resume).toBeHidden();
+  const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+  await expand.press("Enter");
+  await expect(resume).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("summary").filter({ hasText: /^Workspace$/ }).press("Enter");
+  await expect(resume).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await expect(resume).toBeVisible();
+  await workspace.getByRole("link", { name: "Projects", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(resume).toBeFocused();
+  const opened = page.waitForEvent("popup");
+  await page.keyboard.press("Enter");
+  const editor = await opened;
+  expect(new URL(editor.url()).pathname).toBe(latest!.path);
+  await expect(editor.getByRole("heading", { name: latest!.title, level: 1 })).toBeVisible();
+  await expect(editor.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(copy);
+  await expect(page).toHaveURL(/\/studio$/);
+  await expect(brief).toHaveValue("A different unsaved brief should stay here.");
+  await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toHaveCount(0);
+});
 
 test("mobile Studio keeps the existing Workspace disclosure, without an extra rail toggle", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -310,6 +310,36 @@
 
   .recentEmpty { padding-inline: var(--sb-inset); }
 
+  .recentSection .navigationLink.recentResume {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recentSection .navigationLink.recentResume:has(.recentResumeTime) {
+    block-size: calc(var(--sb-row) + var(--sb-inset));
+  }
+
+  .recentResume .recentCopy {
+    gap: .0625rem;
+    line-height: 1.25;
+  }
+
+  .recentResume .recentCopy > [dir="auto"] {
+    color: var(--ink);
+    font-weight: 560;
+  }
+
+  .recentResume :is(.recentResumeLabel, .recentResumeTime) {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: .75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .recentResumeLabel { font-weight: 600; }
+
 }
 
 @media (min-width: 56rem) {
