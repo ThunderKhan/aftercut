@@ -6,6 +6,7 @@ import { useModelAccess } from "@/app/settings/model-access";
 import { useStudioScheme } from "@/browser/studio-appearance";
 import type { ProviderPickerSelection } from "@/components/inference-identity/ProviderModelPicker";
 import { byokPublicInput, byokRequest, type ByokPublicInput } from "@/services/generation/byok-quick";
+import type { NamedProviderSelection } from "@/services/generation/provider-catalog";
 import { resolveProviderIdentity } from "@/services/identity/registry";
 import { releaseResult, type ReleaseResult } from "@/services/release-contract";
 
@@ -79,10 +80,10 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
     models.reset();
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (operation.current || pending || result || access.state !== "ready" || !selected || !consent) return;
-    const input = byokPublicInput.safeParse({ topic, ...(type ? { type } : {}), language });
+  async function dispatch(candidate: unknown, expectedSelection: NamedProviderSelection, approved: true) {
+    if (operation.current || pending || result || access.state !== "ready" || !selected ||
+        selected.provider !== expectedSelection.provider || selected.model !== expectedSelection.model) return;
+    const input = byokPublicInput.safeParse(candidate);
     const secretField = keyInput.current;
     const credential = usingSaved && saved && account?.accountStamp ?
       { source: "saved", version: saved.version, accountStamp: account.accountStamp } :
@@ -94,7 +95,8 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
       return;
     }
     const parsed = byokRequest.safeParse({
-      schemaVersion: 2, profileRevision: access.profileRevision, consent, input: input.data, selection: selected, credential,
+      schemaVersion: 2, profileRevision: access.profileRevision, consent: approved,
+      input: input.data, selection: selected, credential,
     });
     if (!parsed.success) {
       setProblem("Check the selected provider and key before continuing.");
@@ -142,6 +144,18 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
     }
   }
 
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!consent || !selected) return;
+    await dispatch({ topic, ...(type ? { type } : {}), language }, selected, consent);
+  }
+
+  // Studio supplies the public input and exact route shown before the user clicks.
+  // This path does not use the legacy form's checkbox or queue a future send.
+  function sendFromStudio(input: ByokPublicInput, expectedSelection: NamedProviderSelection) {
+    return dispatch(input, expectedSelection, true);
+  }
+
   function stopWaiting() {
     operation.current?.abort();
     operation.current = null;
@@ -154,6 +168,6 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
   return {
     scheme, prefix, models, access, selected, providerName, saved, usingSaved, choice,
     topic, setTopic, type, setType, language, setLanguage, consent, setConsent, pending, problem, result,
-    connectKeyInput, clearCredential, setSingleUse, setProblem, choose, checkAccess, resetSelection, submit, stopWaiting,
+    connectKeyInput, clearCredential, setSingleUse, setProblem, choose, checkAccess, resetSelection, submit, sendFromStudio, stopWaiting,
   };
 }

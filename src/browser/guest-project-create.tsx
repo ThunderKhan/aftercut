@@ -8,6 +8,7 @@ import { ProviderKeyManager } from "@/app/settings/provider-settings";
 import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
+import { BriefInlineSend } from "@/browser/brief-inline-send";
 import { BriefModelPicker } from "@/browser/brief-model-picker";
 import { BriefPublicReferenceControls } from "@/browser/brief-public-reference-controls";
 import {
@@ -17,8 +18,7 @@ import {
 import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
 import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
-import { ProviderModelPicker } from "@/components/inference-identity/ProviderModelPicker";
-import { byokPublicInput, byokTopicLength } from "@/services/generation/byok-quick";
+import { byokPublicInput } from "@/services/generation/byok-quick";
 import { getProviderCapability, type NamedProviderSelection } from "@/services/generation/provider-catalog";
 import { requestedOutputLanguage } from "@/services/generation/quick-language";
 import { guestProjectDraft, guestProjectFormats, guestTopicLimit, type GuestProject } from "@/services/guest-project";
@@ -66,12 +66,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const router = useRouter();
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
   const {
-    access: quickAccess, checkAccess: quickCheckAccess, choice: quickChoice, choose: quickChoose,
-    clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, consent: quickConsent, models: quickModels,
+    access: quickAccess, checkAccess: quickCheckAccess, choose: quickChoose,
+    clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
     pending: quickPending, problem: quickProblem, providerName: quickProviderName, resetSelection: quickResetSelection,
     result: quickResult, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
-    setConsent: quickSetConsent, setLanguage: quickSetLanguage, setProblem: quickSetProblem, setSingleUse: quickSetSingleUse,
-    setTopic: quickSetTopic, setType: quickSetType, stopWaiting: quickStopWaiting, submit: quickSubmit,
+    sendFromStudio: quickSendFromStudio, setProblem: quickSetProblem, setSingleUse: quickSetSingleUse,
+    setTopic: quickSetTopic, stopWaiting: quickStopWaiting,
     topic: quickTopic, usingSaved: quickUsingSaved,
   } = useQuickGeneration(mayCheckAccess);
   const [prompt, setPrompt] = useState("");
@@ -91,7 +91,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const images = references.filter(item => item.kind === "image");
   const textFiles = references.filter(item => item.kind === "text");
   const primaryImage = images.find(item => item.id === primaryId) ?? images[0];
-  const [reviewOpen, setReviewOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -105,7 +104,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const settingsOpener = useRef<HTMLButtonElement | null>(null);
   const reviewTitle = useRef<HTMLHeadingElement>(null);
   const reviewOpener = useRef<HTMLElement | null>(null);
-  const preparedPrompt = useRef<string | null>(null);
   const busy = useRef(false);
   const selection = useRef(0);
   const reading = useRef(false);
@@ -208,7 +206,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     };
   }, [modelsOpen]);
   const draftExit = useGuestDraftExit({
-    dirty: Boolean(prompt.trim() || manualTitle.trim() || format || languageChoice || references.length || preparing),
+    dirty: Boolean(prompt.trim() || quickTopic.trim() || manualTitle.trim() || format || languageChoice || references.length || preparing),
     heading, guardDocument: !quickResult,
     description: "Your release prompt and any attached files will be lost. Keep editing to save a draft first.",
   });
@@ -256,20 +254,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     const next = dialog.current;
     if (!ready || !next || next.open || settings.current?.open || busy.current || reading.current || quickPending) return;
     setModelsOpen(false);
-    if (preparedPrompt.current !== prompt) {
-      // This is a fresh Studio prompt, never a loaded browser draft. A short
-      // valid candidate is visible and editable before the user explicitly
-      // approves it. Long/private or invalid material isn't sent or truncated.
-      const input = byokPublicInput.safeParse({ topic: prompt, language, ...(format ? { type: format } : {}) });
-      quickSetTopic(input.success ? input.data.topic : "");
-      preparedPrompt.current = prompt;
-    }
-    quickSetType(format);
-    quickSetLanguage(language);
-    quickSetConsent(false);
-    quickSetProblem("");
     reviewOpener.current = trigger;
-    setReviewOpen(true);
     next.showModal();
     reviewTitle.current?.focus();
   }
@@ -295,7 +280,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     const next = settings.current;
     if (!next || next.open || quickPending || busy.current) return;
     quickClearCredential();
-    quickSetConsent(false);
     settingsOpener.current = opener;
     setSettingsOpen(true);
     next.showModal();
@@ -326,22 +310,23 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     }
   }
 
-  const canGenerate = quickAccess.state === "ready" && quickAccess.selections.length > 0;
+  const hasVerifiedModels = quickAccess.state === "ready" && quickAccess.selections.length > 0;
   const selectedModelLabel = getProviderCapability(quickSelected)?.displayName;
   const unavailableHere = quickAccess.state === "closed" && !mayCheckAccess;
-  const reviewStatus = quickPending ? "Waiting for " + quickProviderName + "…" :
-    unavailableHere ? "Quick generation isn’t available here." : quickModels.message;
+  const reviewStatus = unavailableHere ? "Quick generation isn’t available here." : quickModels.message;
+  const publicInput = byokPublicInput.safeParse({ topic: quickTopic, ...(format ? { type: format } : {}), language });
+  const sendLabel = quickSelected ? "Send to " + quickProviderName + " and generate" : "Generate release kit";
 
-  useEffect(() => {
-    if (canGenerate && reviewOpen && !busy.current && dialog.current?.open && !settings.current?.open) {
-      reviewTitle.current?.focus();
+  function sendOrReview(trigger: HTMLButtonElement) {
+    if (!quickSelected) {
+      review(trigger);
+      return;
     }
-  }, [canGenerate, reviewOpen]);
-
-  const picker = () => canGenerate
-    ? <ProviderModelPicker providers={quickModels.groups} selection={quickChoice} onChange={quickChoose}
-        theme={quickScheme} disabled={quickPending || saving} />
-    : null;
+    if (!ready || dialog.current?.open || settings.current?.open || !publicInput.success ||
+      busy.current || reading.current || quickPending) return;
+    setModelsOpen(false);
+    void quickSendFromStudio(publicInput.data, quickSelected);
+  }
 
   const releaseOptions = (
     <div className={styles.optionsGrid}>
@@ -349,7 +334,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
         <span>Release format</span>
         <select value={format} disabled={saving || quickPending} onChange={event => {
           const chosen = guestProjectFormats.find(([id]) => id === event.currentTarget.value);
-          setFormat(chosen?.[0] ?? ""); quickSetType(chosen?.[0] ?? ""); quickSetConsent(false);
+          setFormat(chosen?.[0] ?? "");
         }}>
           <option value="">No format</option>
           {guestProjectFormats.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -359,7 +344,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
         <span>Output language</span>
         <select value={languageChoice} disabled={saving || quickPending} onChange={event => {
           const chosen = event.currentTarget.value === "hi" ? "hi" : event.currentTarget.value === "en" ? "en" : "";
-          setLanguageChoice(chosen); quickSetLanguage(chosen || requestedOutputLanguage(prompt)); quickSetConsent(false);
+          setLanguageChoice(chosen);
         }}>
           <option value="">From prompt ({requestedOutputLanguage(prompt) === "hi" ? "Hindi" : "English"})</option>
           <option value="en">English</option><option value="hi">Hindi</option>
@@ -376,10 +361,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
         <input value={manualTitle} maxLength={guestTopicLimit} autoComplete="off" disabled={saving}
           onChange={event => setManualTitle(event.currentTarget.value)} placeholder="Untitled release" />
       </label>
-      {!canGenerate && <details className={styles.options}>
+      <details className={styles.options}>
         <summary>Release options</summary>
         {releaseOptions}
-      </details>}
+      </details>
       {primaryImage && (
         <label className={styles.check}>
           <input type="checkbox" checked={keepStill} disabled={saving || preparing}
@@ -394,7 +379,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           <span>Keep text files in this browser until I remove them or delete the draft.</span>
         </label>
       )}
-      <button type="button" className={canGenerate ? "guest-quiet" : "studio-primary"} onClick={() => void saveLocal()} disabled={saving || preparing}>
+      <button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>
         {saving ? "Saving draft…" : "Save draft on this device"}
       </button>
       {error && <p className="guest-error" role="alert">{error}</p>}
@@ -441,7 +426,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
               placeholder="Describe your release…" />
             <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
           </div>
-          <div className={styles.toolbar} onKeyDown={event => {
+          <div className={styles.toolbar} data-inline-send={quickSelected ? "" : undefined} onKeyDown={event => {
             if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement) ||
               (event.target !== modelTrigger.current && !event.target.closest("#studio-brief-model-picker"))) return;
             event.preventDefault();
@@ -461,12 +446,45 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             <BriefModelPicker open={modelsOpen} onSelect={chooseBriefModel} {...(quickSelected ? { selection: quickSelected } : {})}
               verifiedRoutes={quickAccess.state === "ready" ? quickAccess.selections : []}
               state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing} />
-            <button ref={arrow} type="button" className={styles.generate} aria-haspopup="dialog"
-              disabled={!ready || preparing} aria-label="Generate release kit" title="Generate release kit"
-              onClick={event => review(event.currentTarget)}>
+            {quickSelected && <div className={styles.inlineSend}>
+              <BriefInlineSend topic={quickTopic} onTopicChange={value => { quickSetTopic(value); quickSetProblem(""); }}
+                disabled={quickPending || saving} providerName={quickProviderName} modelId={quickSelected.model}
+                releaseOptions={releaseOptions}
+                referenceControls={<BriefPublicReferenceControls files={references} topic={quickTopic} disabled={quickPending || saving}
+                  onChange={value => { quickSetTopic(value); quickSetProblem(""); }} />}
+                credentialControls={!quickPending && <>
+                  {quickSaved && <label className={styles.check}>
+                    <input type="checkbox" checked={quickUsingSaved} onChange={event => {
+                      quickClearCredential();
+                      quickSetSingleUse(!event.currentTarget.checked);
+                      quickSetProblem("");
+                    }} />
+                    <span>Use my saved {quickProviderName} key (fingerprint <code>{quickSaved.fingerprint}</code>)</span>
+                  </label>}
+                  {!quickUsingSaved && <label className={styles.field}>
+                    <span>{quickProviderName} key for this request</span>
+                    <input type="password" ref={quickConnectKeyInput} autoComplete="off" spellCheck={false}
+                      autoCapitalize="none" maxLength={256} required onChange={() => quickSetProblem("")} />
+                  </label>}
+                </>} />
+            </div>}
+            <button ref={arrow} type="button" className={styles.generate} aria-haspopup={quickSelected ? undefined : "dialog"}
+              disabled={!ready || preparing || quickPending || saving || Boolean(quickSelected && !publicInput.success)}
+              aria-label={sendLabel} title={sendLabel} aria-describedby={quickSelected ? "studio-inline-send-approval" : undefined}
+              onClick={event => sendOrReview(event.currentTarget)}>
+              {quickSelected && <span>Send</span>}
               <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
             </button>
+            {quickSelected && !quickPending && <button type="button" className={styles.inlineSave}
+              aria-haspopup="dialog" onClick={event => review(event.currentTarget)} disabled={preparing || saving}>
+              Save a local draft instead
+            </button>}
+            {quickPending && <div className={styles.inlineFeedback}>
+              <p role="status" className={styles.muted}>Waiting for {quickProviderName}…</p>
+              <button type="button" className={styles.quiet} onClick={quickStopWaiting}>Stop waiting</button>
+            </div>}
+            {quickProblem && <p className={"guest-error " + styles.inlineFeedback} role="alert">{quickProblem}</p>}
           </div>
         </section>
 
@@ -543,8 +561,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
         <dialog ref={dialog} className={styles.review} aria-labelledby="studio-send-title"
           onCancel={event => { if (saving || quickPending) event.preventDefault(); }}
           onClose={() => {
-            setReviewOpen(false);
-            quickSetConsent(false);
             quickClearCredential();
             const opener = reviewOpener.current;
             requestAnimationFrame(() => {
@@ -553,56 +569,15 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             });
           }}>
           <div className={styles.dialogHeader}>
-            <h2 id="studio-send-title" ref={reviewTitle} tabIndex={-1}>{canGenerate ? "Review what will be sent" : "Save draft on this device"}</h2>
+            <h2 id="studio-send-title" ref={reviewTitle} tabIndex={-1}>Save draft on this device</h2>
             <button type="button" className={styles.quiet} disabled={saving || quickPending}
               aria-label="Back to prompt" onClick={() => dialog.current?.close()}>Back</button>
           </div>
           <p role="status" className={styles.muted}>{reviewStatus}</p>
-          {canGenerate && <form className={styles.reviewForm} method="post" onSubmit={event => void quickSubmit(event)}>
-            <div className={styles.field}>
-              <label htmlFor="studio-public-topic">Public topic</label>
-              <input id="studio-public-topic" value={quickTopic} maxLength={byokTopicLength} autoComplete="off"
-                required disabled={quickPending || saving} aria-describedby="studio-public-topic-help"
-                onChange={event => { quickSetTopic(event.currentTarget.value); quickSetConsent(false); }} />
-              <small id="studio-public-topic-help">Keep it to one public line, up to 280 characters. From your brief, only this topic, format, and language are sent. Files stay on this device.</small>
-            </div>
-            {releaseOptions}
-            <BriefPublicReferenceControls files={references} topic={quickTopic} disabled={quickPending || saving}
-              onChange={value => { quickSetTopic(value); quickSetConsent(false); }} />
-            {reviewOpen && picker()}
-            {quickSelected && <dl className={styles.transferSummary}>
-              <div><dt>Provider</dt><dd>{quickProviderName}</dd></div>
-              <div><dt>Model</dt><dd><code>{quickSelected.model}</code></dd></div>
-            </dl>}
-            {quickSelected && !quickPending && <>
-              {quickSaved && <label className={styles.check}>
-                <input type="checkbox" checked={quickUsingSaved} onChange={event => {
-                  quickClearCredential();
-                  quickSetSingleUse(!event.currentTarget.checked); quickSetConsent(false); quickSetProblem("");
-                }} />
-                <span>Use my saved {quickProviderName} key (fingerprint <code>{quickSaved.fingerprint}</code>)</span>
-              </label>}
-              {!quickUsingSaved && <label className={styles.field}>
-                <span>{quickProviderName} key for this request</span>
-                <input type="password" ref={quickConnectKeyInput} autoComplete="off" spellCheck={false}
-                  autoCapitalize="none" maxLength={256} required onChange={() => quickSetConsent(false)} />
-              </label>}
-              <p className={styles.muted}>Aftercut can’t verify your billing plan. Failed attempts count too.</p>
-              <label className={styles.check}>
-                <input type="checkbox" checked={quickConsent} onChange={event => quickSetConsent(event.currentTarget.checked)} />
-                <span>Send this public topic, format and language to {quickProviderName} once using {quickSelected.model}. I’ve checked the provider’s free allowance and data terms.</span>
-              </label>
-              <button type="submit" className="studio-primary" disabled={!quickConsent || saving}>Send and generate</button>
-            </>}
-            {quickPending && <button type="button" className="guest-quiet" onClick={quickStopWaiting}>Stop waiting</button>}
-            {quickProblem && <p className="guest-error" role="alert">{quickProblem}</p>}
-          </form>}
-          {!quickPending && (canGenerate ? (
-            <details className={styles.options}>
-              <summary>Save a local draft instead</summary>
-              {manualSave}
-            </details>
-          ) : manualSave)}
+          {!quickPending && manualSave}
+          {hasVerifiedModels && !quickSelected && (
+            <p className={styles.muted}>To generate instead, go back and choose a verified model.</p>
+          )}
           {!quickPending && (
             <div className={styles.reviewSupport}>
               <div className={styles.dialogLinks} data-review-external-links={!mayCheckAccess ? "" : undefined}>

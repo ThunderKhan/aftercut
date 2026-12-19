@@ -14,12 +14,24 @@ for (const width of [320, 1440]) {
 
     const brief = page.getByRole("region", { name: "Release brief", exact: true });
     const prompt = brief.getByRole("textbox", { name: "Release prompt", exact: true });
-    const draftPrompt = "A musician finds a forgotten cassette on her way home.";
-    await prompt.fill(draftPrompt);
+    const firstLine = "A musician finds a forgotten cassette on her way home.";
+    const secondLine = "Keep the ending private until release day.";
+    const draftPrompt = firstLine + "\n" + secondLine;
+    await prompt.fill(firstLine);
     const arrow = brief.getByRole("button", { name: "Generate release kit", exact: true });
     const review = page.getByRole("dialog", { name: "Save draft on this device", exact: true });
     const heading = review.getByRole("heading", { name: "Save draft on this device", exact: true });
     const save = review.getByRole("button", { name: "Save draft on this device", exact: true });
+
+    // Enter is editing the local brief, not approval to send or to save.
+    await prompt.press("End");
+    await prompt.press("Enter");
+    await expect(prompt).toHaveValue(firstLine + "\n");
+    await expect(prompt).toBeFocused();
+    await expect(page.locator(":modal")).toHaveCount(0);
+    expect(posted).toEqual([]);
+    await page.keyboard.insertText(secondLine);
+    await expect(prompt).toHaveValue(draftPrompt);
 
     await arrow.press("Enter");
     await expect(review).toBeVisible();
