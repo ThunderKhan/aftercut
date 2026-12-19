@@ -161,8 +161,12 @@ for (const { width, theme } of [
     await trigger.click();
     await expect(picker).toBeVisible();
     await arrow.click();
-    await expect(review).toBeVisible();
     await expect(picker).toBeHidden();
+    await expect(page.getByRole("status").filter({ hasText: /^No models available here\.$/u })).toBeVisible();
+    await expect(page.locator(":modal")).toHaveCount(0);
+    await expect(review).toBeHidden();
+    await brief.getByRole("button", { name: "Save draft", exact: true }).click();
+    await expect(review).toBeVisible();
     await expect(review.getByRole("checkbox", { name: /Keep text files in this browser/ })).not.toBeChecked();
     expect(apiRequests).toEqual([]);
   });

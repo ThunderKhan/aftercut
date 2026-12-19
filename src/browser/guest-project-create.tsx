@@ -93,6 +93,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const primaryImage = images.find(item => item.id === primaryId) ?? images[0];
   const [modelsOpen, setModelsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [modelNotice, setModelNotice] = useState<{ access: typeof quickAccess; text: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const briefInput = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -107,6 +108,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const busy = useRef(false);
   const selection = useRef(0);
   const reading = useRef(false);
+  const noticeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   useEffect(() => () => { selection.current += 1; }, []);
   useEffect(() => {
     const node = briefInput.current;
@@ -250,9 +253,25 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     attach.current?.focus();
   }
 
-  function review(trigger: HTMLElement) {
+  function clearModelNotice() {
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = undefined;
+    setModelNotice(null);
+  }
+
+  function showModelNotice(text: string) {
+    window.clearTimeout(noticeTimer.current);
+    setModelNotice({ access: quickAccess, text });
+    noticeTimer.current = window.setTimeout(() => {
+      noticeTimer.current = undefined;
+      setModelNotice(null);
+    }, 5000);
+  }
+
+  function openSaveDraft(trigger: HTMLElement) {
     const next = dialog.current;
     if (!ready || !next || next.open || settings.current?.open || busy.current || reading.current || quickPending) return;
+    clearModelNotice();
     setModelsOpen(false);
     reviewOpener.current = trigger;
     next.showModal();
@@ -261,6 +280,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
 
   function toggleModels() {
     if (!ready || dialog.current?.open || settings.current?.open || busy.current || reading.current || quickPending) return;
+    clearModelNotice();
     setModelsOpen(open => !open);
   }
 
@@ -272,13 +292,16 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   function chooseBriefModel(selection: NamedProviderSelection) {
     if (!modelsOpen || quickPending || busy.current || reading.current || quickAccess.state !== "ready" ||
       !quickAccess.selections.some(entry => entry.provider === selection.provider && entry.model === selection.model)) return;
+    clearModelNotice();
     quickChoose({ providerId: selection.provider, modelId: selection.model });
     closeModels();
   }
 
   function openProviderSettings(opener: HTMLButtonElement) {
     const next = settings.current;
-    if (!next || next.open || quickPending || busy.current) return;
+    if (!ready || !next || next.open || quickPending || busy.current || reading.current) return;
+    clearModelNotice();
+    setModelsOpen(false);
     quickClearCredential();
     settingsOpener.current = opener;
     setSettingsOpen(true);
@@ -313,18 +336,26 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const hasVerifiedModels = quickAccess.state === "ready" && quickAccess.selections.length > 0;
   const selectedModelLabel = getProviderCapability(quickSelected)?.displayName;
   const unavailableHere = quickAccess.state === "closed" && !mayCheckAccess;
-  const reviewStatus = unavailableHere ? "Quick generation isn’t available here." : quickModels.message;
+  const activeNotice = !quickSelected && modelNotice?.access === quickAccess ? modelNotice.text : "";
   const publicInput = byokPublicInput.safeParse({ topic: quickTopic, ...(format ? { type: format } : {}), language });
   const sendLabel = quickSelected ? "Send to " + quickProviderName + " and generate" : "Generate release kit";
 
-  function sendOrReview(trigger: HTMLButtonElement) {
+  function generateOrNotify() {
+    if (!ready || dialog.current?.open || settings.current?.open || busy.current || reading.current || quickPending) return;
+    setModelsOpen(false);
     if (!quickSelected) {
-      review(trigger);
+      const message = hasVerifiedModels ? "Choose a model first." :
+        quickAccess.state === "checking" ? "Checking model access…" :
+        quickAccess.state === "sign-in" ? "Sign in to check model access." :
+        quickAccess.state === "unchecked" && mayCheckAccess ? "Open Model setup to get started." :
+        quickAccess.state === "ready" ? "No models are ready for this account." :
+        quickAccess.state === "spent" ? "Generation isn’t available for this account right now." :
+        "No models available here.";
+      showModelNotice(message);
       return;
     }
-    if (!ready || dialog.current?.open || settings.current?.open || !publicInput.success ||
-      busy.current || reading.current || quickPending) return;
-    setModelsOpen(false);
+    if (!publicInput.success) return;
+    clearModelNotice();
     void quickSendFromStudio(publicInput.data, quickSelected);
   }
 
@@ -415,6 +446,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           else draftExit.guardExit(event, href);
         }}>
         {draftExit.prompt}
+        <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
+          {activeNotice}
+        </p>
 
         <section className={styles.composer} aria-labelledby="studio-brief-title">
           <h2 id="studio-brief-title" className="sr-only">Release brief</h2>
@@ -468,18 +502,24 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
                   </label>}
                 </>} />
             </div>}
-            <button ref={arrow} type="button" className={styles.generate} aria-haspopup={quickSelected ? undefined : "dialog"}
+            <button ref={arrow} type="button" className={styles.generate}
               disabled={!ready || preparing || quickPending || saving || Boolean(quickSelected && !publicInput.success)}
               aria-label={sendLabel} title={sendLabel} aria-describedby={quickSelected ? "studio-inline-send-approval" : undefined}
-              onClick={event => sendOrReview(event.currentTarget)}>
+              onClick={generateOrNotify}>
               {quickSelected && <span>Send</span>}
               <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
             </button>
-            {quickSelected && !quickPending && <button type="button" className={styles.inlineSave}
-              aria-haspopup="dialog" onClick={event => review(event.currentTarget)} disabled={preparing || saving}>
-              Save a local draft instead
-            </button>}
+            <div className={styles.briefActions}>
+              <button type="button" className={styles.inlineSave} aria-haspopup="dialog"
+                onClick={event => openSaveDraft(event.currentTarget)} disabled={!ready || preparing || saving || quickPending}>
+                Save draft
+              </button>
+              {mayCheckAccess && <button type="button" className={styles.inlineSave} aria-haspopup="dialog"
+                onClick={event => openProviderSettings(event.currentTarget)} disabled={!ready || preparing || saving || quickPending}>
+                Model setup
+              </button>}
+            </div>
             {quickPending && <div className={styles.inlineFeedback}>
               <p role="status" className={styles.muted}>Waiting for {quickProviderName}…</p>
               <button type="button" className={styles.quiet} onClick={quickStopWaiting}>Stop waiting</button>
@@ -573,11 +613,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             <button type="button" className={styles.quiet} disabled={saving || quickPending}
               aria-label="Back to prompt" onClick={() => dialog.current?.close()}>Back</button>
           </div>
-          <p role="status" className={styles.muted}>{reviewStatus}</p>
           {!quickPending && manualSave}
-          {hasVerifiedModels && !quickSelected && (
-            <p className={styles.muted}>To generate instead, go back and choose a verified model.</p>
-          )}
           {!quickPending && (
             <div className={styles.reviewSupport}>
               <div className={styles.dialogLinks} data-review-external-links={!mayCheckAccess ? "" : undefined}>
@@ -616,7 +652,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           <div className={styles.dialogHeader}>
             <h2 id="studio-provider-settings">Settings</h2>
             <button type="button" className={styles.quiet} onClick={() => settings.current?.close()}>
-              Back to review
+              Close settings
             </button>
           </div>
           {settingsOpen && <ProviderKeyManager models={quickModels} checkAccess={quickCheckAccess} onKeysChanging={quickResetSelection} inStudio />}

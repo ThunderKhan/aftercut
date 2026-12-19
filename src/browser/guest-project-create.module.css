@@ -76,15 +76,63 @@
 .inlineSend { grid-row: 1; }
 .toolbar[data-inline-send] .generationControls, .toolbar[data-inline-send] .generate { grid-row: 2; }
 .toolbar[data-inline-send] .generate { border-radius: .55rem; padding-inline: .7rem; }
-.inlineSave {
+.briefActions {
+  display: flex;
   grid-column: 1 / -1;
-  justify-self: end;
+  min-inline-size: 0;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 .25rem;
+}
+.inlineSave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  max-inline-size: 100%;
   padding-inline: .625rem;
   color: var(--muted);
+  border-radius: .5rem;
   font-size: .82rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-align: center;
   text-decoration: underline;
   text-underline-offset: .15em;
+}
+.inlineSave:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
+.modelNotice {
+  --notice-left: max(.75rem, env(safe-area-inset-left, 0px));
+  --notice-right: max(.75rem, env(safe-area-inset-right, 0px));
+  position: fixed;
+  z-index: 8;
+  top: calc(env(safe-area-inset-top, 0px) + .875rem);
+  left: var(--notice-left);
+  right: var(--notice-right);
+  inline-size: fit-content;
+  max-inline-size: min(24rem, calc(100% - var(--notice-left) - var(--notice-right)));
+  margin-inline: auto;
+  padding: .625rem .875rem;
+  color: var(--ink);
+  background: var(--studio-raised, var(--studio-paper));
+  border: 1px solid var(--studio-field-border);
+  border-radius: .625rem;
+  font-size: .875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+@media (width < 56rem) {
+  .modelNotice { top: calc(env(safe-area-inset-top, 0px) + 3.75rem); }
+}
+@media (max-height: 28rem) {
+  .modelNotice { top: calc(env(safe-area-inset-top, 0px) + .5rem); }
+}
+@media (forced-colors: active) {
+  .modelNotice { color: CanvasText; background: Canvas; border-color: CanvasText; }
+  .inlineSave:focus-visible { outline-color: Highlight; }
 }
 .inlineFeedback { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
 .generationControls {

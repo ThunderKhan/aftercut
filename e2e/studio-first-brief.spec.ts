@@ -103,7 +103,6 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     const save = review.getByRole("button", { name: "Save draft on this device", exact: true });
     await expect(review).toHaveAccessibleName("Save draft on this device");
     await expect(save).toBeVisible();
-    await expect(review.getByText("Quick generation isn’t available here", { exact: false })).toBeVisible();
     await expect(review.getByText("Write manually", { exact: true })).toHaveCount(0);
     const primary = await save.elementHandle();
     for (const name of ["Sign in", "Owner setup", "Settings"]) {
@@ -115,6 +114,7 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     await expect(review.getByRole("button", { name: "Send and generate" })).toHaveCount(0);
     expect(modelRequests).toEqual([]);
     await review.getByRole("button", { name: "Back to prompt", exact: true }).click();
+    await expect(composer.getByRole("button", { name: "Save draft", exact: true })).toBeFocused();
     await expect(brief).toHaveValue(/Private production/);
     await expect(row(jpeg.name)).toBeVisible();
     await expect(row(textFile.name)).toBeVisible();
