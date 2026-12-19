@@ -55,7 +55,7 @@
 .navigationLink[aria-current] svg { color:var(--studio-link); }
 .profileDisclosure { position:relative; flex:none; min-inline-size:0; }
 .guestFoot {
-  display:grid; inline-size:100%; grid-template-columns:var(--new-rail-icon-track,2.625rem) minmax(0,1fr);
+  display:grid; inline-size:100%; grid-template-columns:2.625rem minmax(0,1fr);
   align-items:center; gap:.3125rem; min-block-size:3.25rem; padding:.375rem 0;
   color:var(--ink); border:1px solid transparent; border-radius:.6rem; background:transparent;
   text-align:start; font-size:.875rem; font-weight:600;
@@ -128,9 +128,6 @@
     inline-size:min(14rem,calc(100vw - 2rem)); max-block-size:calc(100svh - 5rem);
     overflow:auto; margin:0; box-shadow:0 .375rem 1.25rem #0002;
   }
-  .newRailContent:has(.railToggle[aria-expanded="false"]) .profilePanel {
-    inset-inline-start:calc(var(--new-rail-icon-track) + .375rem); inset-block-end:0;
-  }
   .navigationLabel { font-size:1.45rem; }
   .shell[data-studio-surface]:not([data-studio-surface="projects"]) main .title { font-size:2.25rem; }
 }
@@ -152,39 +149,60 @@
   .shell[data-studio-surface="new"] {
     grid-template: "rail canvas" 1fr / var(--rail-size) minmax(0,1fr);
     --rail-size: clamp(11.75rem, 13vw, 14rem);
-    --new-rail-header: 3.875rem;
-    --new-rail-inset: .625rem;
-    --new-rail-icon-track: 2.625rem;
+    --sb-pad: .625rem;
+    --sb-icon: 1.25rem;
+    --sb-gap: .5rem;
+    --sb-row: 2.75rem;
+    --sb-radius: .6rem;
+    --sb-inset: calc((var(--sb-row) - var(--sb-icon)) / 2);
+    --sb-band: calc(var(--sb-row) + 2 * var(--sb-pad));
+    --sb-section: calc(var(--sb-row) / 2);
+    --sb-active-mark: calc(var(--sb-row) - var(--sb-inset));
     --new-rail-paper: color-mix(in srgb, var(--studio-paper) 37%, var(--canvas));
   }
 
   .shell[data-studio-surface="new"] .rail {
+    /* The separator doesn't consume a pixel from the 44px collapsed controls. */
     background: var(--new-rail-paper);
+    border: 0;
+  }
+
+  .shell[data-studio-surface="new"] .rail::after {
+    position: absolute;
+    z-index: 0;
+    inset-block: 0;
+    inset-inline-end: 0;
     border-inline-end: 1px solid var(--studio-rule);
+    pointer-events: none;
+    content: "";
   }
 
   .shell[data-studio-surface="new"] main.canvas { padding-block-start: clamp(1.25rem, 2vw, 1.875rem); }
 
   .composerRailHeader {
-    display: grid;
-    grid-template-columns: 2.75rem minmax(0,1fr);
-    align-items: center;
-    gap: .375rem;
+    position: relative;
     min-inline-size: 0;
-    block-size: var(--new-rail-header);
-    padding-inline: var(--new-rail-inset) .375rem;
+    block-size: var(--sb-band);
+    padding: var(--sb-pad);
   }
 
   .composerRailHeader .brand {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    padding-inline: 0;
+    display: grid;
+    grid-template-columns: var(--sb-icon) minmax(0, 1fr);
+    gap: var(--sb-gap);
+    inline-size: max-content;
+    max-inline-size: calc(100% - var(--sb-row));
+    min-block-size: var(--sb-row);
+    padding-inline: var(--sb-inset);
     overflow: hidden;
-    gap: .375rem;
+    border-radius: var(--sb-radius);
     font-size: 1.28rem;
   }
 
-  .composerRailHeader .brand img { flex: none; width: 1.55rem; }
+  .composerRailHeader .brand img {
+    inline-size: var(--sb-icon);
+    block-size: var(--sb-icon);
+  }
 
   .newBrandLabel {
     display: flex;
@@ -205,44 +223,69 @@
     line-height: 1.4;
   }
 
-  .newNavigationTop {
+  .rail .newNavigation > .newNavigationTop {
     display: grid;
-    grid-template-columns: minmax(0,1fr);
+    grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
-    gap: .875rem;
+    gap: var(--sb-section);
+    overflow-x: hidden;
+    padding-inline: var(--sb-pad);
   }
 
-  .newNavigation .navigationLabel {
-    margin-block-end: .25rem;
-    padding-inline: .5rem;
+  .newNavigationTop .navigationGroup li+li { margin-block-start: 0; }
+
+  .newNavigationTop .navigationLink,
+  .newNavigation .guestFoot {
+    display: grid;
+    grid-template-columns: var(--sb-icon) minmax(0, 1fr);
+    gap: var(--sb-gap);
+    inline-size: 100%;
+    min-block-size: 0;
+    block-size: var(--sb-row);
+    padding: 0 var(--sb-inset);
+    border: 0;
+    border-radius: var(--sb-radius);
+  }
+
+  .newNavigationTop .navigationLink {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .newNavigationTop .navigationLink svg,
+  .newNavigation .guestMark {
+    inline-size: var(--sb-icon);
+    block-size: var(--sb-icon);
+  }
+
+  .newNavigation .guestMark {
+    font-size: calc(var(--sb-icon) / 2);
+    line-height: 1;
+  }
+
+  .newNavigationTop .navigationLink[aria-current="page"] { box-shadow: none; }
+  .newNavigationTop .navigationLink[aria-current="page"] svg { color: var(--ink); }
+
+  .newNavigation .profileDisclosure { margin-inline: var(--sb-pad); }
+  .rail .newNavigation .profilePanel { inset-block-end: calc(100% + var(--sb-gap) / 2); }
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigation .profilePanel {
+    inset-inline-start: calc(var(--sb-row) + var(--sb-pad) + var(--sb-gap) / 2);
+    inset-block-end: 0;
+  }
+
+  .recentSection { min-inline-size: 0; }
+
+  .recentSection .navigationLabel {
+    margin-block-end: calc(var(--sb-gap) / 2);
+    padding-inline: calc(var(--sb-inset) + var(--sb-icon) / 20);
     overflow: hidden;
-    white-space: nowrap;
     color: var(--muted);
     font-size: .6875rem;
     font-weight: 650;
     letter-spacing: .1em;
+    white-space: nowrap;
     text-transform: uppercase;
   }
-
-  .newNavigation .navigationLink {
-    display: grid;
-    grid-template-columns: var(--new-rail-icon-track) minmax(0,1fr);
-    min-block-size: 2.75rem;
-    gap: .25rem;
-    padding: .375rem 0;
-  }
-
-  .newNavigation .navigationLink svg {
-    justify-self: center;
-  }
-
-  .newNavigation .navigationLink[aria-current="page"] {
-    border-color: transparent;
-    box-shadow: none;
-  }
-  .newNavigation .navigationLink[aria-current="page"] svg { color: var(--ink); }
-
-  .recentSection { min-inline-size: 0; }
 
   .recentCopy {
     position: relative;
@@ -265,28 +308,39 @@
     text-overflow: ellipsis;
   }
 
-  .recentEmpty { padding-inline: .625rem; }
+  .recentEmpty { padding-inline: var(--sb-inset); }
 
 }
 
 @media (min-width: 56rem) {
   .shell[data-studio-surface="new"]:has(.railToggle[aria-expanded="false"]) {
-    --rail-size: 4.5rem;
+    --rail-size: var(--sb-band);
   }
 
   .newRailContent {
     position: sticky;
+    z-index: 1;
     inset-block-start: 0;
     min-inline-size: 0;
   }
 
   .railToggle {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: var(--sb-pad);
+    inset-inline-end: var(--sb-pad);
     display: grid;
     place-items: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border-radius: .6rem;
+    inline-size: var(--sb-row);
+    block-size: var(--sb-row);
+    border-radius: var(--sb-radius);
     color: var(--muted);
+  }
+
+  .railToggle > :is(.railToggleMark, .railToggleIcon) {
+    grid-area: 1 / 1;
+    inline-size: var(--sb-icon);
+    block-size: var(--sb-icon);
   }
 
   .railToggle:hover {
@@ -296,11 +350,10 @@
 
   .shell[data-studio-surface="new"] .newNavigation {
     position: static;
-    min-block-size: calc(100svh - var(--new-rail-header));
-    max-block-size: calc(100svh - var(--new-rail-header));
-    gap: 1rem;
-    padding: .375rem .375rem .75rem var(--new-rail-inset);
-    scrollbar-width: thin;
+    block-size: calc(100svh - var(--sb-band));
+    min-block-size: 0;
+    gap: var(--sb-section);
+    padding: 0 0 var(--sb-pad);
   }
 
   .railLabel {
@@ -310,39 +363,27 @@
     white-space: nowrap;
   }
 
-  .composerRailIcon > [data-lucide],
-  .newRailContent:has(.railToggle[aria-expanded="false"]) .composerRailIcon > path {
-    display: none;
-  }
-
-  .newRailContent:has(.railToggle[aria-expanded="false"]) .composerRailIcon > [data-lucide] {
-    display: inline;
+  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigation > .newNavigationTop {
+    /* Still scrollable at short viewport heights without shrinking square hit areas. */
+    scrollbar-width: none;
   }
 
   /* Keep the current page legible without turning the icon-only rail into a CTA. */
   .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"] {
-    position: relative;
-    isolation: isolate;
-    border-color: transparent;
     background: transparent;
-    box-shadow: none;
   }
 
   .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"]::before {
     position: absolute;
     z-index: -1;
     inset-block-start: 50%;
-    inset-inline-start: calc((var(--new-rail-icon-track) - 2rem) / 2);
-    inline-size: 2rem;
-    block-size: 2rem;
+    inset-inline-start: calc((var(--sb-row) - var(--sb-active-mark)) / 2);
+    inline-size: var(--sb-active-mark);
+    block-size: var(--sb-active-mark);
     border-radius: 50%;
     background: var(--studio-selection, var(--studio-paper));
     transform: translateY(-50%);
     content: "";
-  }
-
-  .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"] > svg {
-    color: var(--ink);
   }
 
   .newRailContent:has(.railToggle[aria-expanded="false"]) :is(.recentSection, .composerRailHeader .brand) {
@@ -357,34 +398,39 @@
 @media (min-width: 56rem) and (prefers-reduced-motion: no-preference) {
   /* The rail reflows the canvas, but the left icon track never changes. */
   .shell[data-studio-surface="new"] {
-    transition: grid-template-columns 220ms cubic-bezier(.77,0,.175,1);
+    transition: grid-template-columns 200ms cubic-bezier(.23,1,.32,1);
   }
 
   .newRailContent :is(.railLabel, .guestLabel, .composerRailHeader .brand) {
-    transition: opacity 150ms ease-out 45ms;
+    transition: opacity 150ms ease-out;
   }
 
-  .newRailContent:has(.railToggle[aria-expanded="false"]) :is(.railLabel, .guestLabel, .composerRailHeader .brand) {
-    transition-delay: 0s;
+  @supports (interactivity: inert) {
+    /* Fade the brand out while immediately removing its link from tab order. */
+    .newRailContent:has(.railToggle[aria-expanded="false"]) .composerRailHeader .brand {
+      interactivity: inert;
+      transition: opacity 150ms ease-out, visibility 0s 150ms;
+    }
+  }
+
+  .newRailContent :is(.railToggle, .navigationLink, .guestFoot) {
+    transition: background-color 150ms ease-out, color 150ms ease-out;
   }
 }
 
 /* The collapsed brand is the same button, not a separate home link. */
 @media (min-width: 56rem) {
-  .railToggle { position: relative; z-index: 1; }
-  .railToggle > :is(.railToggleMark, .railToggleIcon) { grid-area: 1 / 1; }
-
   .railToggleHint {
     position: absolute;
     z-index: 1;
-    inset-inline-start: calc(100% + .375rem);
+    inset-inline-start: calc(100% + var(--sb-gap) / 2);
     inset-block-start: 50%;
     visibility: hidden;
     translate: 0 -50%;
     inline-size: max-content;
     pointer-events: none;
     border: 1px solid var(--studio-rule);
-    border-radius: .5rem;
+    border-radius: var(--sb-radius);
     background: var(--studio-raised, var(--studio-paper));
     color: var(--ink);
     padding: .35rem .625rem;
@@ -412,6 +458,7 @@
 }
 
 @media (min-width: 56rem) and (forced-colors: active) {
+  .shell[data-studio-surface="new"] .rail::after { border-color: CanvasText; }
   .newRailContent:has(.railToggle[aria-expanded="false"]) .newNavigationTop .navigationLink[aria-current="page"]::before {
     border: 1px solid CanvasText;
   }

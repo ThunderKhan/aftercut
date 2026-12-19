@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+function centerX(box: { x: number; width: number }) {
+  return box.x + box.width / 2;
+}
+
+function expectWithinPixel(actual: number, reference: number) {
+  expect(Math.abs(actual - reference)).toBeLessThanOrEqual(1);
+}
+
 for (const { motion, theme } of [
   { motion: "no-preference", theme: "dark" },
   { motion: "reduce", theme: "light" },
@@ -12,8 +20,14 @@ for (const { motion, theme } of [
     const heading = page.getByRole("heading", { name: "What are you releasing?", level: 1 });
     const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
     const rail = page.locator("#studio-primary-rail");
+    const sidebar = rail.locator("xpath=ancestor::aside[1]");
     const nav = rail.getByRole("navigation", { name: "Workspace", exact: true });
+    const avatar = nav.getByRole("button", { name: "Guest Studio menu", exact: true });
+    const avatarMark = avatar.locator('[aria-hidden="true"]');
+    const avatarLabel = avatar.getByText("Guest Studio", { exact: true });
+    const currentLabel = nav.getByText("New release", { exact: true });
     const projects = nav.getByRole("link", { name: "Projects", exact: true });
+    const projectLabel = projects.getByText("Projects", { exact: true });
     const current = nav.locator('[aria-current="page"]').filter({ hasText: "New release" });
     const currentIcon = current.locator("svg");
     const projectIcon = projects.locator("svg");
@@ -27,24 +41,40 @@ for (const { motion, theme } of [
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
     const openToggle = (await toggle.boundingBox())!;
     const openBrand = (await brand.boundingBox())!;
+    const brandLabel = brand.locator("span").first();
+    const openBrandMark = (await brand.locator("img").boundingBox())!;
     const openCurrent = (await currentIcon.boundingBox())!;
-    const openCurrentHeight = (await current.boundingBox())!.height;
+    const openCurrentRow = (await current.boundingBox())!;
+    const openProjectRow = (await projects.boundingBox())!;
+    const openAvatar = (await avatarMark.boundingBox())!;
+    const openRail = (await sidebar.boundingBox())!;
+    const railOrigin = openRail.x;
+    const spine = railOrigin + 32;
     const pencil = currentIcon.locator('[data-lucide="square-pen"]');
     await expect(pencil).toBeVisible();
-    await expect(projectIcon.locator('[data-lucide="folder"]')).toHaveCSS("display", "none");
-    await expect(current).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await expect(projectIcon.locator('[data-lucide="folder"]')).toBeVisible();
+    await expect(current).toHaveCSS("border-top-width", "0px");
     await expect(currentIcon).toHaveCSS("color", theme === "dark" ? "rgb(237, 237, 237)" : "rgb(13, 13, 13)");
     const openProjects = (await projectIcon.boundingBox())!;
-    expect(openToggle.x + openToggle.width).toBeLessThan(openBrand.x);
-    expect(Math.abs((openToggle.y + openToggle.height / 2) - (openBrand.y + openBrand.height / 2))).toBeLessThan(1);
-    const openRail = await rail.boundingBox();
+    expect(openToggle.x).toBeGreaterThan(openBrandMark.x);
+    expectWithinPixel(centerX(openToggle), openRail.x + openRail.width - 32);
+    expectWithinPixel(openToggle.y + openToggle.height / 2, openBrand.y + openBrand.height / 2);
+    for (const icon of [openBrandMark, openCurrent, openProjects, openAvatar]) {
+      expectWithinPixel(centerX(icon), spine);
+    }
+    for (const label of [currentLabel, projectLabel, brandLabel, avatarLabel]) {
+      expectWithinPixel((await label.boundingBox())!.x, railOrigin + 50);
+    }
+    expectWithinPixel(openCurrentRow.x, railOrigin + 10);
+    expectWithinPixel(openProjectRow.x, railOrigin + 10);
+    expectWithinPixel(openProjectRow.y, openCurrentRow.y + openCurrentRow.height);
     const startX = (await heading.boundingBox())!.x;
 
     if (motion === "no-preference") {
-      // Register before the click; CI can be too busy to sample a 220ms
-      // transition after checking the final accessibility state.
+      // Capture the first moving frame and halfway point independent of CI speed.
       await rail.evaluate(el => {
         const shell = el.closest<HTMLElement>(".studio-entry")!;
+        const aside = el.closest("aside")!;
         function sample(event: TransitionEvent) {
           if (event.target !== shell || event.propertyName !== "grid-template-columns") return;
           const moving = shell.getAnimations().find(animation => animation instanceof CSSTransition &&
@@ -53,15 +83,33 @@ for (const { motion, theme } of [
           shell.removeEventListener("transitionrun", sample);
           moving.pause();
           const duration = Number(moving.effect!.getTiming().duration);
-          moving.currentTime = duration / 2;
-          const label = el.querySelector('a[href="/studio/projects"] > span')!;
+          const project = el.querySelector('a[href="/studio/projects"]')!;
+          const label = project.querySelector("span")!;
+          const railToggle = aside.querySelector('button[aria-controls="studio-primary-rail"]')!;
           const fade = label.getAnimations().find(animation => animation instanceof CSSTransition &&
             animation.transitionProperty === "opacity");
-          if (fade) { fade.pause(); fade.currentTime = Number(fade.effect!.getTiming().duration) / 2; }
-          const icon = el.querySelector('a[href="/studio/projects"] svg')!.getBoundingClientRect();
+          fade?.pause();
+          const sampleFrame = (ms: number) => {
+            moving.currentTime = ms;
+            if (fade) fade.currentTime = Number(fade.effect!.getTiming().duration) * ms / duration;
+            const row = project.getBoundingClientRect();
+            const icon = project.querySelector("svg")!.getBoundingClientRect();
+            const avatar = el.querySelector('button[aria-controls] > span[aria-hidden]')!.getBoundingClientRect();
+            const toggle = railToggle.getBoundingClientRect();
+            return {
+              width: aside.getBoundingClientRect().width,
+              opacity: Number(getComputedStyle(label).opacity),
+              rowX: row.x,
+              projectX: icon.x + icon.width / 2,
+              projectY: icon.y,
+              avatarX: avatar.x + avatar.width / 2,
+              toggleX: toggle.x + toggle.width / 2,
+              toggleY: toggle.y,
+            };
+          };
           el.setAttribute("data-test-travel", JSON.stringify({
-            duration, width: el.getBoundingClientRect().width, opacity: Number(getComputedStyle(label).opacity),
-            projectX: icon.x, projectY: icon.y,
+            duration, easing: getComputedStyle(shell).transitionTimingFunction,
+            first: sampleFrame(16), halfway: sampleFrame(duration / 2),
           }));
           fade?.play();
           moving.play();
@@ -79,31 +127,44 @@ for (const { motion, theme } of [
     await expect(projects).toHaveAttribute("href", "/studio/projects");
     if (motion === "no-preference") {
       await expect(rail).toHaveAttribute("data-test-travel", /./);
-      const travel = JSON.parse((await rail.getAttribute("data-test-travel"))!) as {
-        duration: number; width: number; opacity: number; projectX: number; projectY: number;
+      type Frame = {
+        width: number; opacity: number; rowX: number; projectX: number; projectY: number;
+        avatarX: number; toggleX: number; toggleY: number;
       };
-      expect(travel.duration).toBeGreaterThan(0);
-      expect(travel.width).toBeLessThan(openRail!.width);
-      expect(travel.width).toBeGreaterThan(72);
-      expect(travel.opacity).toBeGreaterThan(0);
-      expect(travel.opacity).toBeLessThan(1);
-      expect(Math.abs(travel.projectX - openProjects.x)).toBeLessThan(1);
-      expect(Math.abs(travel.projectY - openProjects.y)).toBeLessThan(1);
+      const travel = JSON.parse((await rail.getAttribute("data-test-travel"))!) as {
+        duration: number; easing: string; first: Frame; halfway: Frame;
+      };
+      expect(travel.duration).toBe(200);
+      expect(travel.easing).toContain("cubic-bezier(0.23, 1, 0.32, 1)");
+      expect(travel.first.width).toBeGreaterThan(travel.halfway.width);
+      const firstFrameProgress = (openRail.width - travel.first.width) / (openRail.width - 64);
+      expect(firstFrameProgress).toBeGreaterThanOrEqual(0.2);
+      for (const frame of [travel.first, travel.halfway]) {
+        expect(frame.width).toBeLessThan(openRail.width);
+        expect(frame.width).toBeGreaterThan(64);
+        expectWithinPixel(frame.rowX, openProjectRow.x);
+        expectWithinPixel(frame.projectX, spine);
+        expectWithinPixel(frame.projectY, openProjects.y);
+        expectWithinPixel(frame.avatarX, spine);
+        expectWithinPixel(frame.toggleX, railOrigin + frame.width - 32);
+        expectWithinPixel(frame.toggleY, openToggle.y);
+      }
+      expect(travel.halfway.opacity).toBeGreaterThan(0);
+      expect(travel.halfway.opacity).toBeLessThan(1);
     } else {
       expect(await rail.evaluate(el => el.closest<HTMLElement>(".studio-entry")!.getAnimations().length)).toBe(0);
       await expect(projects.locator("span").first()).toHaveCSS("opacity", "0");
     }
-    await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBeLessThanOrEqual(72);
+    await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(64);
     await expect(current).toBeVisible();
     await expect(current).toHaveAttribute("aria-current", "page");
     await expect(pencil).toBeVisible();
-    await expect(pencil).toHaveAttribute("stroke-width", "2");
+    await expect(pencil).toHaveAttribute("stroke-width", "1.8");
     await expect(currentIcon).toHaveAttribute("aria-hidden", "true");
     await expect(projectIcon).toHaveAttribute("aria-hidden", "true");
-    await expect(projectIcon.locator(":scope > path")).toHaveCSS("display", "none");
     await expect(projectIcon.locator('[data-lucide="folder"]')).toBeVisible();
-    expect((await projectIcon.boundingBox())!.width).toBe(18);
-    await expect(current).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    expect((await projectIcon.boundingBox())!.width).toBe(20);
+    await expect(current).toHaveCSS("border-top-width", "0px");
     await expect(currentIcon).toHaveCSS("color", theme === "dark" ? "rgb(237, 237, 237)" : "rgb(13, 13, 13)");
     const currentFill = await current.evaluate(element => {
       const fill = getComputedStyle(element, "::before");
@@ -111,13 +172,19 @@ for (const { motion, theme } of [
     });
     expect(currentFill).toEqual({ background: theme === "dark" ? "rgb(26, 26, 26)" : "rgb(239, 239, 239)", radius: "50%", width: "32px" });
     expect(await currentIcon.boundingBox()).toEqual(openCurrent);
-    expect((await current.boundingBox())!.height).toBe(openCurrentHeight);
-    const closedToggle = await expand.boundingBox();
-    expect(Math.abs(closedToggle!.x - openToggle.x)).toBeLessThan(1);
-    expect(Math.abs(closedToggle!.y - openToggle.y)).toBeLessThan(1);
+    const closedToggle = (await expand.boundingBox())!;
+    expectWithinPixel(centerX(closedToggle), spine);
+    expectWithinPixel(closedToggle.y, openToggle.y);
+    expectWithinPixel(centerX((await avatarMark.boundingBox())!), spine);
     const closedProjects = (await projectIcon.boundingBox())!;
-    expect(Math.abs(closedProjects.x - openProjects.x)).toBeLessThan(1);
-    expect(Math.abs(closedProjects.y - openProjects.y)).toBeLessThan(1);
+    expectWithinPixel(centerX(closedProjects), spine);
+    expectWithinPixel(closedProjects.y, openProjects.y);
+    for (const target of [expand, current, projects, avatar]) {
+      const box = (await target.boundingBox())!;
+      expectWithinPixel(box.x, railOrigin + 10);
+      expect(box.width).toBe(44);
+      expect(box.height).toBe(44);
+    }
     expect((await heading.boundingBox())!.x).toBeLessThan(startX);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
     await expect(brief).toHaveValue("Unsaved private working notes");
@@ -133,9 +200,11 @@ for (const { motion, theme } of [
     await expect(brand).toBeVisible();
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
     await expect(pencil).toBeVisible();
-    await expect(projectIcon.locator('[data-lucide="folder"]')).toHaveCSS("display", "none");
-    await expect(current).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-    await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBe(Math.round(openRail!.width));
+    await expect(projectIcon.locator('[data-lucide="folder"]')).toBeVisible();
+    await expect(current).toHaveCSS("border-top-width", "0px");
+    await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(openRail.width);
+    expectWithinPixel(centerX((await toggle.boundingBox())!), openRail.x + openRail.width - 32);
+    expectWithinPixel((await avatarLabel.boundingBox())!.x, railOrigin + 50);
   });
 }
 
@@ -160,16 +229,29 @@ test("the collapsed desktop rail stays usable at the desktop breakpoint with a s
   await page.goto("/studio");
   await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeFocused();
+  const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+  await expect(expand).toBeFocused();
   const nav = page.locator("#studio-primary-rail").getByRole("navigation", { name: "Workspace", exact: true });
   const projects = nav.getByRole("link", { name: "Projects", exact: true });
-  await expect(projects).toHaveCSS("min-block-size", "44px");
-  expect((await projects.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  for (const target of [expand, projects, nav.getByRole("button", { name: "Guest Studio menu" })]) {
+    const box = (await target.boundingBox())!;
+    expect(box.width).toBe(44);
+    expect(box.height).toBe(44);
+  }
+  await page.keyboard.press("Tab");
+  await expect(projects).toBeFocused();
+  await expect(projects).toBeInViewport();
+  const focusStyle = await projects.evaluate(el => {
+    const style = getComputedStyle(el);
+    return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) };
+  });
+  expect(focusStyle.style).toBe("solid");
+  expect(focusStyle.width).toBeGreaterThanOrEqual(2);
   expect(await nav.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(896);
 });
 
-test("the collapsed desktop logo reveals the same stationary expand control on hover and keyboard focus", async ({ page }) => {
+test("the collapsed desktop logo reveals the same expand control on hover and keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/studio");
@@ -181,12 +263,16 @@ test("the collapsed desktop logo reveals the same stationary expand control on h
   const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
   await expect(expand).toHaveAttribute("aria-expanded", "false");
   expect(await expand.evaluate((button, original) => button === original, node)).toBe(true);
-  expect(await expand.boundingBox()).toEqual(box);
+  const collapsedBox = (await expand.boundingBox())!;
+  expectWithinPixel(centerX(collapsedBox), 32);
+  expectWithinPixel(collapsedBox.y, box.y);
+  expect(box.x).toBeGreaterThan(collapsedBox.x);
   const mark = expand.locator('img[src="/landing-tempo/aftercut-icon.svg"]');
   const icon = expand.locator("svg");
   const hint = expand.getByText("Expand sidebar", { exact: true });
   await page.mouse.move(500, 350);
   await expect(mark).toBeVisible();
+  expectWithinPixel(centerX((await mark.boundingBox())!), 32);
   await expect(icon).toBeHidden();
   await expect(hint).toBeHidden();
   await expect(page.getByRole("link", { name: "Aftercut Studio home" })).toHaveCount(0);
@@ -213,6 +299,7 @@ test("the collapsed desktop logo reveals the same stationary expand control on h
   await expect(collapse.locator("[data-lucide]")).toHaveCount(0);
   await expect(collapse.locator('svg path[d="M7.25 3.75v12.5"]')).toHaveCount(1);
   expect(await collapse.evaluate((button, original) => button === original, node)).toBe(true);
+  expect(await collapse.boundingBox()).toEqual(box);
 });
 
 test("a touch-only desktop sidebar shows an explicit expand icon without hovering", async ({ browser, baseURL }) => {
@@ -256,6 +343,17 @@ for (const collapsed of [false, true]) {
       await expect(link).toHaveAttribute("href", href);
       await expect(link).toHaveAttribute("target", "_blank");
       await expect(link).toHaveAttribute("rel", /noopener/);
+    }
+    const panelId = (await trigger.getAttribute("aria-controls"))!;
+    const panel = await page.locator(`[id="${panelId}"]`).boundingBox();
+    const opener = (await trigger.boundingBox())!;
+    expect(panel).not.toBeNull();
+    if (collapsed) {
+      expectWithinPixel(panel!.x, 68);
+      expectWithinPixel(panel!.y + panel!.height, opener.y + opener.height);
+    } else {
+      expectWithinPixel(panel!.x, opener.x);
+      expect(panel!.y + panel!.height).toBeLessThanOrEqual(opener.y);
     }
     await page.keyboard.press("Tab");
     await expect(settings).toBeFocused();

@@ -14,13 +14,11 @@ type ProjectExit = (event: NavigationEvent, href: string) => void;
 
 const projectsHref = "/studio/projects";
 
-function WorkspaceIcon({ path, collapsedIcon }: { path: string; collapsedIcon: StudioRailLucideIcon | undefined }) {
+function WorkspaceIcon({ path, railIcon }: { path: string; railIcon?: StudioRailLucideIcon | undefined }) {
   return (
-    <svg className={collapsedIcon ? styles.composerRailIcon : undefined}
-      aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-      strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round">
-      <path d={path} />
-      {collapsedIcon && <StudioRailLucidePaths icon={collapsedIcon} />}
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      {railIcon ? <StudioRailLucidePaths icon={railIcon} /> : <path d={path} />}
     </svg>
   );
 }
@@ -77,7 +75,7 @@ function WorkspaceNavigation({ surface, onProjectExit, onSignOutConfirmed, newRa
                 aria-current={surface === "projects" ? "page" : surface === "project" ? "location" : undefined}
                 aria-label={newRail ? "Projects" : undefined} title={newRail ? "Projects" : undefined}
                 {...(onProjectExit ? { onNavigate: event => onProjectExit(event, projectsHref) } : {})}>
-                <WorkspaceIcon path="M3 5.5h4.5l1.7 2H17v8H3z" collapsedIcon={newRail ? "folder" : undefined} />
+                <WorkspaceIcon path="M3 5.5h4.5l1.7 2H17v8H3z" railIcon={newRail ? "folder" : undefined} />
                 <span className={newRail ? styles.railLabel : undefined}>Projects</span>
               </Link>
             </li>
@@ -160,8 +158,8 @@ export function StudioFrame({
         {isComposer ? (
           <div className={styles.newRailContent}>
             <div className={styles.composerRailHeader}>
-              <StudioRailToggle controls="studio-primary-rail" />
               {brand}
+              <StudioRailToggle controls="studio-primary-rail" />
             </div>
             <div id="studio-primary-rail">
               <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit}

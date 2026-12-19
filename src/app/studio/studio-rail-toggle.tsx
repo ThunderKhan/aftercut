@@ -19,7 +19,7 @@ export function StudioRailToggle({ controls }: { controls: string }) {
           width={25} height={25} unoptimized />
       )}
       <svg className={styles.railToggleIcon} aria-hidden="true" width="19" height="19"
-        viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round"
+        viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"
         strokeLinejoin="round">
         {expanded ? (
           <>

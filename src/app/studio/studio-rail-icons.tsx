@@ -18,6 +18,6 @@ const paths = {
 export type StudioRailLucideIcon = keyof typeof paths;
 
 export function StudioRailLucidePaths({ icon }: { icon: StudioRailLucideIcon }) {
-  // Preserve the existing rail's 20-unit viewBox and icon box.
-  return <g data-lucide={icon} transform="scale(0.8333333333333334)" strokeWidth="2">{paths[icon]}</g>;
+  // Scale Lucide's 24-unit grid and 1.8-unit stroke into the shared 20-unit rail.
+  return <g data-lucide={icon} transform="scale(0.8333333333333334)" strokeWidth="1.8">{paths[icon]}</g>;
 }
