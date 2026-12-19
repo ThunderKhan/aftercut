@@ -93,7 +93,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const primaryImage = images.find(item => item.id === primaryId) ?? images[0];
   const [reviewOpen, setReviewOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
-  const [settingsSource, setSettingsSource] = useState<"review" | "models" | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const briefInput = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -154,7 +154,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       const height = viewport?.height ?? document.documentElement.clientHeight;
       const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const panelWidth = Math.max(0, Math.min(20 * rootFontSize, width - 2 * inset));
-      const maxPanelHeight = 20 * rootFontSize;
       const minLeft = left + inset;
       const maxLeft = Math.max(minLeft, left + width - inset - panelWidth);
       picker.style.inlineSize = panelWidth + "px";
@@ -166,11 +165,14 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       const aboveEnd = Math.max(minTop, Math.min(maxBottom, anchor.top - gap));
       const availableBelow = maxBottom - belowStart;
       const availableAbove = aboveEnd - minTop;
-      const preferredHeight = Math.min(maxPanelHeight, picker.scrollHeight + picker.offsetHeight - picker.clientHeight);
+      const preferredHeight = picker.scrollHeight + picker.offsetHeight - picker.clientHeight;
       const above = availableBelow < preferredHeight && availableAbove > availableBelow;
-      const panelHeight = Math.min(maxPanelHeight, above ? availableAbove : availableBelow);
+      const panelHeight = above ? availableAbove : availableBelow;
       picker.style.maxBlockSize = panelHeight + "px";
       picker.style.top = (above ? aboveEnd - picker.getBoundingClientRect().height : belowStart) + "px";
+      // Let keyboard users scroll even if this view has no selectable routes.
+      if (picker.scrollHeight > picker.clientHeight) picker.tabIndex = 0;
+      else picker.removeAttribute("tabindex");
     }
     function schedulePosition(event?: Event) {
       if (event?.target instanceof Node && picker?.contains(event.target)) return;
@@ -289,13 +291,13 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     closeModels();
   }
 
-  function openProviderSettings(opener: HTMLButtonElement, source: "review" | "models") {
+  function openProviderSettings(opener: HTMLButtonElement) {
     const next = settings.current;
     if (!next || next.open || quickPending || busy.current) return;
     quickClearCredential();
     quickSetConsent(false);
     settingsOpener.current = opener;
-    setSettingsSource(source);
+    setSettingsOpen(true);
     next.showModal();
   }
 
@@ -458,9 +460,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             </div>
             <BriefModelPicker open={modelsOpen} onSelect={chooseBriefModel} {...(quickSelected ? { selection: quickSelected } : {})}
               verifiedRoutes={quickAccess.state === "ready" ? quickAccess.selections : []}
-              state={quickAccess.state} statusMessage={quickModels.message} mayCheckAccess={mayCheckAccess}
-              onCheckAccess={quickCheckAccess} onProviderSettings={opener => openProviderSettings(opener, "models")}
-              theme={quickScheme} disabled={quickPending || saving || preparing} />
+              state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing} />
             <button ref={arrow} type="button" className={styles.generate} aria-haspopup="dialog"
               disabled={!ready || preparing} aria-label="Generate release kit" title="Generate release kit"
               onClick={event => review(event.currentTarget)}>
@@ -624,7 +624,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
                     {quickAccess.state === "ready" ? "Refresh access" : "Check account access"}
                   </button>
                   <button className="guest-quiet" type="button" aria-haspopup="dialog" disabled={saving}
-                    onClick={event => openProviderSettings(event.currentTarget, "review")}>Provider settings</button>
+                    onClick={event => openProviderSettings(event.currentTarget)}>Provider settings</button>
                 </>}
               </div>
               {!mayCheckAccess && <p className={styles.reviewLinkNote} aria-hidden="true">Links open in new tabs</p>}
@@ -633,7 +633,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
         </dialog>
         <dialog ref={settings} className={styles.review} aria-labelledby="studio-provider-settings"
           onClose={() => {
-            setSettingsSource(null);
+            setSettingsOpen(false);
             const opener = settingsOpener.current;
             settingsOpener.current = null;
             requestAnimationFrame(() => { if (!settings.current?.open && opener?.isConnected) opener.focus(); });
@@ -641,10 +641,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           <div className={styles.dialogHeader}>
             <h2 id="studio-provider-settings">Settings</h2>
             <button type="button" className={styles.quiet} onClick={() => settings.current?.close()}>
-              {settingsSource === "models" ? "Back to models" : "Back to review"}
+              Back to review
             </button>
           </div>
-          {settingsSource && <ProviderKeyManager models={quickModels} checkAccess={quickCheckAccess} onKeysChanging={quickResetSelection} inStudio />}
+          {settingsOpen && <ProviderKeyManager models={quickModels} checkAccess={quickCheckAccess} onKeysChanging={quickResetSelection} inStudio />}
         </dialog>
       </StudioFrame>
     </div>

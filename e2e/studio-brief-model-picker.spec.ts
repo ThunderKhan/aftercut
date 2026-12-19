@@ -67,16 +67,19 @@ for (const { width, theme } of [
     if (width > 320) {
       expect(Math.abs(disclosure.x + disclosure.width - (anchor.x + anchor.width))).toBeLessThan(8);
       expect(disclosure.width).toBeLessThan(400);
+      expect(await picker.evaluate(node => node.scrollHeight <= node.clientHeight + 1)).toBe(true);
     }
     expect(await layout()).toEqual(before);
     await expect(review).toBeHidden();
-    const statusText = "Live generation isn’t available here. You can still save a draft.";
+    const statusText = "No models available";
     const availabilityNotice = picker.getByRole("status").filter({ hasText: statusText });
     await expect(availabilityNotice).toHaveCount(1);
     await expect(availabilityNotice).toBeVisible();
     await expect(availabilityNotice).toHaveText(statusText);
     await expect(picker).toHaveAccessibleDescription(statusText);
     await expect(picker.getByRole("textbox")).toHaveCount(0);
+    await expect(picker.getByRole("link")).toHaveCount(0);
+    await expect(picker).not.toContainText(/Groq is a trademark|save a draft|live generation/i);
     await expect(picker.getByRole("button", { name: /save draft|send and generate/i })).toHaveCount(0);
     for (const privateValue of [privatePrompt, privateFilename, privateText]) {
       await expect(picker).not.toContainText(privateValue);
@@ -114,16 +117,6 @@ for (const { width, theme } of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     expect(apiRequests).toEqual([]);
 
-    // With no available models, the first actionable item is Sign in. In
-    // Chromium a scrollable non-interactive region can also get a Tab stop.
-    const signIn = picker.getByRole("link", { name: "Sign in", exact: true });
-    const help = picker.getByRole("link", { name: "Help and docs", exact: true });
-    async function tabToSignIn() {
-      await page.keyboard.press("Tab");
-      if (await picker.evaluate(node => document.activeElement === node)) await page.keyboard.press("Tab");
-      await expect(signIn).toBeFocused();
-    }
-    await tabToSignIn();
     await page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -132,10 +125,15 @@ for (const { width, theme } of [
 
     await trigger.press("Enter");
     await expect(picker).toBeVisible();
-    await tabToSignIn();
+    // Disabled models don't enter the tab order. On a constrained viewport,
+    // a scrollable panel itself may receive focus so it remains readable.
+    const overflows = await picker.evaluate(node => node.scrollHeight > node.clientHeight + 1);
     await page.keyboard.press("Tab");
-    await expect(help).toBeFocused();
-    await page.keyboard.press("Tab");
+    if (overflows) {
+      await expect(picker).toBeFocused();
+      await expect(picker).toBeVisible();
+      await page.keyboard.press("Tab");
+    }
     await expect(picker).toBeHidden();
     await expect(arrow).toBeFocused();
 

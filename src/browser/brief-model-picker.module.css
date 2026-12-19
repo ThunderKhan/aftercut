@@ -4,6 +4,7 @@
   min-inline-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: .75rem;
   color: var(--ink);
   background: var(--studio-raised, var(--canvas));
@@ -24,8 +25,6 @@
   font-size: .8rem;
   line-height: 1.35;
 }
-
-.attribution { color: var(--muted); font-size: .75rem; line-height: 1.4; }
 
 .groupList, .models {
   display: grid;
@@ -105,40 +104,13 @@
 
 .row > .state { justify-self: end; text-align: end; }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 .25rem;
-  padding-block-start: .125rem;
-  border-block-start: 1px solid var(--studio-rule);
-}
-
-.quiet, .actions a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .375rem;
-  min-inline-size: 2.75rem;
-  max-inline-size: 100%;
-  min-block-size: 2.75rem;
-  padding-inline: .5rem;
-  color: var(--secondary);
-  border-radius: .5rem;
-  font-size: .83rem;
-  font-weight: 560;
-  text-align: center;
-  touch-action: manipulation;
-}
-
-.actions a { text-decoration: underline; text-underline-offset: .17em; }
-.quiet:is(:disabled, [aria-disabled="true"]) { color: var(--muted); cursor: default; }
-.picker :is(button, a):focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
+.picker:focus-visible, .row:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
 
 @media (hover: hover) {
-  button.row:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover,
-  .quiet:not(:disabled, [aria-disabled="true"]):hover,
-  .actions a:hover { background: var(--studio-selection, var(--canvas)); color: var(--ink); }
+  button.row:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover {
+    background: var(--studio-selection, var(--canvas));
+    color: var(--ink);
+  }
 }
 
 @media (max-width: 22rem) {
@@ -151,6 +123,6 @@
 }
 
 @media (forced-colors: active) {
-  .picker :is(button, a):focus-visible { outline-color: Highlight; }
+  .picker:focus-visible, .row:focus-visible { outline-color: Highlight; }
   .row[aria-pressed="true"] { border-color: Highlight; }
 }

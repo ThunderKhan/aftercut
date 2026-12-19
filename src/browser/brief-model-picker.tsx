@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 
 import type { ModelAccess } from "@/app/settings/model-access";
 import { providerCatalog, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
@@ -16,10 +15,6 @@ type Props = {
   selection?: NamedProviderSelection;
   verifiedRoutes: readonly NamedProviderSelection[];
   state: ModelAccess["access"]["state"];
-  statusMessage: string;
-  mayCheckAccess: boolean;
-  onCheckAccess: () => void;
-  onProviderSettings: (opener: HTMLButtonElement) => void;
   theme: IdentityTheme;
   disabled?: boolean;
 };
@@ -33,17 +28,11 @@ function sameSelection(left: NamedProviderSelection | undefined, right: NamedPro
 }
 
 export function BriefModelPicker({
-  open, onSelect, selection, verifiedRoutes, state, statusMessage, mayCheckAccess,
-  onCheckAccess, onProviderSettings, theme, disabled = false,
+  open, onSelect, selection, verifiedRoutes, state, theme, disabled = false,
 }: Props) {
   const checking = state === "checking";
   const hasVerifiedRoutes = state === "ready" && verifiedRoutes.length > 0;
-  const status = hasVerifiedRoutes ? "" :
-    checking ? "Checking model access…" :
-    state === "sign-in" ? "Sign in to check which models you can use." :
-    state === "closed" && !mayCheckAccess ? "Live generation isn’t available here. You can still save a draft." :
-    state === "spent" ? "Generation isn’t available for this account right now." :
-    state === "unchecked" ? "Check which models you can use." : statusMessage;
+  const status = hasVerifiedRoutes ? "" : checking ? "Checking model access…" : "No models available";
   const statusId = "studio-brief-model-status";
   const neutral = identityAssets[theme === "dark" ? "neutral-dark" : "neutral-light"].path;
   return (
@@ -103,24 +92,6 @@ export function BriefModelPicker({
           );
         })}
       </div>
-      <div className={styles.actions}>
-        {mayCheckAccess && (
-          <>
-            <button type="button" className={styles.quiet} disabled={disabled} aria-disabled={checking || undefined}
-              onClick={() => { if (!disabled && !checking) onCheckAccess(); }}>Check account access</button>
-            <button type="button" className={styles.quiet} disabled={disabled || checking}
-              aria-haspopup="dialog" onClick={event => onProviderSettings(event.currentTarget)}>Provider settings</button>
-          </>
-        )}
-        {(!mayCheckAccess || state === "sign-in") && (
-          <Link className={styles.quiet} href="/login" prefetch={false} target="_blank" rel="noopener noreferrer"
-            aria-describedby="studio-brief-model-new-tab">Sign in</Link>
-        )}
-        <Link className={styles.quiet} href="/docs" prefetch={false} target="_blank" rel="noopener noreferrer"
-          aria-describedby="studio-brief-model-new-tab">Help and docs</Link>
-        <span className="sr-only" id="studio-brief-model-new-tab">Opens in a new tab</span>
-      </div>
-      <p className={styles.attribution}>Groq is a trademark of Groq LLC and its affiliates. Aftercut is not endorsed by or affiliated with Groq LLC.</p>
     </section>
   );
 }
