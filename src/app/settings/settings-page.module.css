@@ -1,21 +1,32 @@
 .lane {
-  inline-size: min(100%, 56rem);
+  container: settings-workspace / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 1rem;
+  inline-size: min(100%, 64rem);
   min-inline-size: 0;
   margin-inline: auto;
 }
 
+.lane > :global(.studio-intro):has(:global(#studio-title)) {
+  min-inline-size: 0;
+  padding-block-end: 0;
+}
+
 .lane :global(.studio-title#studio-title) {
-  font-size: 1.875rem;
+  font-size: 2rem;
+  font-weight: 600;
   letter-spacing: -.035em;
 }
 
 .back {
   display: inline-flex;
   align-items: center;
+  justify-self: end;
   gap: .5rem;
   min-block-size: 44px;
   max-inline-size: 100%;
-  margin-block-end: .5rem;
   color: var(--secondary);
   font-size: .875rem;
   font-weight: 550;
@@ -26,3 +37,41 @@
 .back svg { flex: none; }
 .back:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; }
 .back:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: 2px; }
+
+.deck {
+  display: grid;
+  grid-column: 1 / -1;
+  align-items: start;
+  gap: 1.5rem;
+  min-inline-size: 0;
+  margin-block-start: 1.25rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+
+.deck > * { min-inline-size: 0; }
+.deck > :nth-child(2) {
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+
+@container settings-workspace (min-width: 54rem) {
+  .deck {
+    grid-template-columns: minmax(0, 17.25rem) minmax(0, 1fr);
+    gap: 1.75rem;
+    padding-block-start: 1.5rem;
+  }
+
+  .deck > :nth-child(2) {
+    padding-block-start: 0;
+    padding-inline-start: 1.75rem;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--studio-rule);
+  }
+}
+
+@media (max-width: 31rem) {
+  .lane { grid-template-columns: minmax(0, 1fr); }
+  .back { justify-self: start; }
+  .deck { margin-block-start: .5rem; }
+}

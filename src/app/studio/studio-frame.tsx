@@ -2,7 +2,6 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ThemeSwitch } from "./theme-switch";
-import { StudioProgressLink } from "./studio-progress-link";
 import { StudioRailToggle } from "./studio-rail-toggle";
 import { StudioNewReleaseShortcut } from "./studio-new-release-shortcut";
 import { StudioProfileMenu } from "./studio-profile-menu";
@@ -10,7 +9,7 @@ import { StudioRailLucidePaths, type StudioRailLucideIcon } from "./studio-rail-
 
 import styles from "./studio-workspace.module.css";
 
-type Surface = "projects" | "new" | "project" | "account" | "generate" | "settings";
+type Surface = "projects" | "new" | "project" | "account" | "generate" | "settings" | "profile";
 type NavigationEvent = Parameters<NonNullable<ComponentProps<typeof Link>["onNavigate"]>>[0];
 type ProjectExit = (event: NavigationEvent, href: string) => void;
 
@@ -32,6 +31,7 @@ const labels: Record<Surface, string> = {
   account: "Account projects",
   generate: "Account generation",
   settings: "Settings",
+  profile: "Profile",
 };
 
 export function StudioGuideLink({ children }: { children: ReactNode }) {
@@ -68,33 +68,34 @@ function WorkspaceNavigation({ surface, onProjectExit, onSettingsExit, onSignOut
             <li>
               {surface === "new"
                 ? <span className={styles.navigationLink} aria-current="page">{newRelease}</span>
-                : <StudioProgressLink className={styles.navigationLink} href="/studio" prefetch={false} data-studio-new-release=""
+                : <Link className={styles.navigationLink} href="/studio" prefetch={false} data-studio-new-release=""
                   {...(onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
                   {newRelease}
-                </StudioProgressLink>}
+                </Link>}
             </li>
             <li>
-              <StudioProgressLink href={projectsHref} className={styles.navigationLink} prefetch={false}
+              <Link href={projectsHref} className={styles.navigationLink} prefetch={false}
                 aria-current={surface === "projects" ? "page" : surface === "project" ? "location" : undefined}
                 aria-label={newRail ? "Projects" : undefined} title={newRail ? "Projects" : undefined}
                 {...(onProjectExit ? { onNavigate: event => onProjectExit(event, projectsHref) } : {})}>
                 <WorkspaceIcon path="M3 5.5h4.5l1.7 2H17v8H3z" railIcon={newRail ? "folder" : undefined} />
                 <span className={newRail ? styles.railLabel : undefined}>Projects</span>
-              </StudioProgressLink>
+              </Link>
             </li>
           </ul>
         </div>
         {newRail && recentDrafts && <div className={styles.recentSection}>{recentDrafts}</div>}
       </div>
-      <StudioProfileMenu currentSettings={surface === "settings"} onSignOutConfirmed={onSignOutConfirmed}
-        {...(onSettingsExit ? { onSettingsNavigate: event => onSettingsExit(event, "/settings") } : {})} />
+      <StudioProfileMenu currentSettings={surface === "settings"} currentProfile={surface === "profile"}
+        onSignOutConfirmed={onSignOutConfirmed}
+        {...(onSettingsExit ? { onUtilityNavigate: onSettingsExit } : {})} />
     </nav>
   );
 }
 
 export function StudioFrame({
   title, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit, onSettingsExit = onProjectExit,
-  beforeIntro, contentClassName, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut,
+  beforeIntro, afterIntro, contentClassName, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut,
 }: {
   title: string;
   lead?: string;
@@ -107,20 +108,21 @@ export function StudioFrame({
   onProjectExit?: ProjectExit;
   onSettingsExit?: ProjectExit;
   beforeIntro?: ReactNode;
+  afterIntro?: ReactNode;
   contentClassName?: string | undefined;
   recentDrafts?: ReactNode;
   onSignOutConfirmed?: () => void;
   onNewReleaseShortcut?: () => boolean;
 }) {
-  const usesBriefRail = surface === "new" || surface === "projects" || surface === "settings";
+  const usesBriefRail = surface === "new" || surface === "projects" || surface === "settings" || surface === "profile";
   const brand = (
-    <StudioProgressLink className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
-      {...(surface === "project" && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
+    <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
+      {...((surface === "project" || surface === "profile") && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
       <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
       {usesBriefRail
         ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
         : <span>Aftercut</span>}
-    </StudioProgressLink>
+    </Link>
   );
   const mobileNavigation = (
     <details className={styles.mobileNavigation}>
@@ -146,6 +148,7 @@ export function StudioFrame({
         {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
       </div>
     )}
+    {afterIntro}
     {children}
     </>
   );
@@ -168,10 +171,10 @@ export function StudioFrame({
               </ol>
             </div>
             {actionHref && actionLabel && (
-              <StudioProgressLink className={`guest-quiet ${styles.secondaryAction}`} href={actionHref} prefetch={false}
+              <Link className={`guest-quiet ${styles.secondaryAction}`} href={actionHref} prefetch={false}
                 {...(actionHref === projectsHref && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
                 <span aria-hidden="true">←</span> {actionLabel}
-              </StudioProgressLink>
+              </Link>
             )}
             <ThemeSwitch />
           </div>

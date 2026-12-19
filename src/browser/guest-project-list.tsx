@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import styles from "./release-shelf.module.css";
 
 import {
   deleteGuestProject, GuestProjectError, guestStorageMessage, listReleaseShelf, type ShelfEntry, renameGuestProject,
   reviewGuestProjectDeletion, type GuestDeleteReview, type RenameReview,
 } from "@/browser/guest-project-store";
-import { StudioProgressLink } from "@/app/studio/studio-progress-link";
 import { guestFormatLabel, guestTopic, type GuestProject } from "@/services/guest-project";
 
 type Outcome =
@@ -312,7 +312,7 @@ export function GuestProjectList() {
           <div className={styles.empty} data-empty-release-layout>
             <div className={styles.emptyCopy}>
               <h3>Start your first release</h3>
-              <StudioProgressLink className="studio-primary" href="/studio" prefetch={false}>New release</StudioProgressLink>
+              <Link className="studio-primary" href="/studio" prefetch={false}>New release</Link>
             </div>
             <div className={styles.emptyHero} data-empty-release-hero>
               <Image loading="eager" alt="" src="/landing-tempo/media/form.webp" width={1152} height={648} unoptimized />
@@ -329,7 +329,7 @@ export function GuestProjectList() {
               <input type="search" aria-label="Find a release" placeholder="Find a release" value={query}
                 onChange={event => setQuery(event.target.value)} />
               <button type="button" onClick={refresh}>Refresh list</button>
-              <StudioProgressLink className="studio-primary" href="/studio" prefetch={false}>New release</StudioProgressLink>
+              <Link className="studio-primary" href="/studio" prefetch={false}>New release</Link>
             </div>
           </div>
           {matches.length ? <ul className={styles.list} role="list" aria-label={search ? "Search results" : "Saved releases"}>
@@ -339,7 +339,7 @@ export function GuestProjectList() {
               const nextId = "shelf-next-" + project.id;
               return (
                 <li key={project.id} className={styles.releaseRow}>
-                  <StudioProgressLink className={styles.releaseOpen} href={route + (next === "Approved" ? "?view=review" : "")}
+                  <Link className={styles.releaseOpen} href={route + (next === "Approved" ? "?view=review" : "")}
                     aria-labelledby={titleId} aria-describedby={nextId} prefetch={false}>
                     <span className={styles.releaseMark} aria-hidden="true">
                       <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.35"
@@ -361,9 +361,9 @@ export function GuestProjectList() {
                         <path d="M3.5 8h8m-3.25-3.25L11.5 8l-3.25 3.25"/>
                       </svg>
                     </span>
-                  </StudioProgressLink>
+                  </Link>
                   <div className={styles.rowActions}>
-                    <StudioProgressLink className={styles.rowAction} href={route + "?view=brief"} aria-describedby={titleId} prefetch={false}>Open brief</StudioProgressLink>
+                    <Link className={styles.rowAction} href={route + "?view=brief"} aria-describedby={titleId} prefetch={false}>Open brief</Link>
                     <details className={styles.manage} name="aftercut-saved-release-actions"
                       onBlur={event => {
                         const disclosure = event.currentTarget;

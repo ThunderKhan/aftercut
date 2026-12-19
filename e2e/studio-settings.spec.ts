@@ -90,3 +90,42 @@ for (const { label, status, json, explanation } of [
     expect(unexpected).toEqual([]);
   });
 }
+
+test("configured Settings puts access first and keeps credential edits deliberate", async ({ page }) => {
+  const unexpected = await isolateSettings(page, 200, {
+    schemaVersion: 1, ok: true, configured: true, availableProviders: ["groq"], accountStamp: "b".repeat(32),
+    credentials: [{ provider: "groq", status: "configured", version: 1, fingerprint: "1".repeat(16), updatedAt: "2026-06-01T12:00:00Z" }],
+    versions: { groq: 1 },
+  });
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.goto("/settings");
+  const keys = page.getByRole("region", { name: "Provider keys", exact: true });
+  const access = keys.getByRole("region", { name: "Model access", exact: true });
+  const check = access.getByRole("button", { name: "Check account access", exact: true });
+  const manage = keys.getByRole("button", { name: "Manage key", exact: true });
+  const key = keys.getByLabel("New API key", { exact: true });
+  const cancel = keys.getByRole("button", { name: "Cancel", exact: true });
+  await expect(check).toBeVisible();
+  await expect(manage).toBeVisible();
+  const [checkBounds, manageBounds] = await Promise.all([check.boundingBox(), manage.boundingBox()]);
+  expect(checkBounds!.y).toBeLessThan(manageBounds!.y);
+  await expect(key).toHaveCount(0);
+  await expect(keys.getByText("Check access to verify the exact model for this account.", { exact: true })).toHaveCount(0);
+  const integrated = keys.locator("summary").filter({ hasText: "Integrated models" });
+  await expect(integrated).toBeVisible();
+  await integrated.press("Enter");
+  await expect(keys.getByText("openai/gpt-oss-20b", { exact: true })).toBeVisible();
+  await integrated.press("Enter");
+  await manage.press("Enter");
+  await expect(key).toBeFocused();
+  await expect(key).toHaveAttribute("type", "password");
+  await key.fill("synthetic-only-do-not-send");
+  await cancel.press("Enter");
+  await expect(key).toHaveCount(0);
+  await expect(manage).toBeFocused();
+  await manage.press("Enter");
+  await expect(key).toHaveValue("");
+  await cancel.press("Enter");
+  await expect(manage).toBeFocused();
+  expect(unexpected).toEqual([]);
+});

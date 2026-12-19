@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { StudioAppearanceScope } from "@/browser/studio-appearance";
 import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
 
 import { StudioFrame } from "../studio/studio-frame";
-import { StudioProgressLink } from "../studio/studio-progress-link";
 import { AppearanceSettings } from "./appearance-settings";
 import { ProviderSettings } from "./provider-settings";
 
@@ -27,18 +27,20 @@ export default function SettingsPage() {
         title="Settings"
         contentClassName={styles.lane}
         recentDrafts={<StudioRecentDrafts />}
-        beforeIntro={
-          <StudioProgressLink className={styles.back} href="/studio" prefetch={false}>
+        afterIntro={
+          <Link className={styles.back} href="/studio" prefetch={false}>
             <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none"
               stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M13 8H3m0 0 4-4M3 8l4 4" />
             </svg>
             Back to Studio
-          </StudioProgressLink>
+          </Link>
         }
       >
-        <AppearanceSettings />
-        <ProviderSettings />
+        <div className={styles.deck}>
+          <AppearanceSettings />
+          <ProviderSettings />
+        </div>
       </StudioFrame>
     </StudioAppearanceScope>
   );

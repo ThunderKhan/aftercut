@@ -3,9 +3,9 @@
 import Avatar from "@mui/material/Avatar";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
-import { StudioProgressLink } from "./studio-progress-link";
 import styles from "./studio-workspace.module.css";
 
+const profilePath = "M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM4.5 16a5.5 5.5 0 0 1 11 0";
 const settingsPath = "M3 6h14M3 10h14M3 14h14M7 4v4m6 0v4m-4 0v4";
 const helpPath = "M4 4.5h5.5l1 2H16v9H4zm3.5 5h5m-5 3h5";
 const signInPath = "M11.5 4.5H16v11h-4.5m-8-5.5h8m-3-3 3 3-3 3";
@@ -16,9 +16,12 @@ function MenuIcon({ path }: { path: string }) {
     stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 
-export function StudioProfileMenu({ currentSettings, onSettingsNavigate, onSignOutConfirmed }: {
+type UtilityNavigationEvent = Parameters<NonNullable<ComponentProps<typeof Link>["onNavigate"]>>[0];
+
+export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNavigate, onSignOutConfirmed }: {
   currentSettings: boolean;
-  onSettingsNavigate?: ComponentProps<typeof Link>["onNavigate"];
+  currentProfile: boolean;
+  onUtilityNavigate?: (event: UtilityNavigationEvent, href: "/settings" | "/profile") => void;
   onSignOutConfirmed: (() => void) | undefined;
 }) {
   const id = useId();
@@ -60,6 +63,13 @@ export function StudioProfileMenu({ currentSettings, onSettingsNavigate, onSignO
   const name = account ? "Aftercut account" : "Guest Studio";
   const action = `${styles.navigationLink} ${styles.profileAction}`;
 
+  function followUtility(event: UtilityNavigationEvent, href: "/settings" | "/profile", isCurrent: boolean) {
+    // If the existing draft guard opens, Cancel returns to the visible avatar.
+    trigger.current?.focus();
+    setOpen(false);
+    if (!isCurrent) onUtilityNavigate?.(event, href);
+  }
+
   return (
     <div ref={root} className={styles.profileDisclosure}
       onBlur={event => {
@@ -87,15 +97,16 @@ export function StudioProfileMenu({ currentSettings, onSettingsNavigate, onSignO
         </span>
       </button>
       <div className={styles.profilePanel} id={id} hidden={!open}>
-        <StudioProgressLink className={action} href="/settings" prefetch={false} aria-current={currentSettings ? "page" : undefined}
-          onNavigate={event => {
-            // Return cancellation focus to the visible avatar, not a closing panel item.
-            trigger.current?.focus();
-            setOpen(false);
-            onSettingsNavigate?.(event);
-          }}>
+        <Link className={action} href="/settings" prefetch={false} aria-current={currentSettings ? "page" : undefined}
+          onNavigate={event => followUtility(event, "/settings", currentSettings)}>
           <MenuIcon path={settingsPath} /> Settings
-        </StudioProgressLink>
+        </Link>
+        {account && !checking && (
+          <Link className={action} href="/profile" prefetch={false} aria-current={currentProfile ? "page" : undefined}
+            onNavigate={event => followUtility(event, "/profile", currentProfile)}>
+            <MenuIcon path={profilePath} /> Profile
+          </Link>
+        )}
         <Link className={action} href="/docs" prefetch={false} target="_blank" rel="noopener noreferrer"
           onClick={() => { setOpen(false); trigger.current?.focus(); }}>
           <MenuIcon path={helpPath} /> Help and docs<span className="sr-only"> (opens in a new tab)</span>

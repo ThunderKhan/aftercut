@@ -20,15 +20,17 @@ export function AppearanceSettings() {
   return (
     <fieldset className={styles.appearance} aria-describedby={name + "-help"}>
       <legend>Appearance</legend>
-      <p id={name + "-help"}>Applies to Studio and Settings in this browser.</p>
+      <p id={name + "-help"}>Your theme is saved in this browser.</p>
       <div className={styles.options}>
-        {choices.map(({ value, label }) => (
-          <label className={styles.option} key={value}>
-            <input type="radio" name={name} value={value} checked={appearance === value}
-              onChange={() => { setCouldNotSave(!saveStudioAppearance(value)); }} />
-            <span>{label}</span>
-          </label>
-        ))}
+        <div className={styles.segments}>
+          {choices.map(({ value, label }) => (
+            <label className={styles.option} key={value}>
+              <input type="radio" name={name} value={value} checked={appearance === value}
+                onChange={() => { setCouldNotSave(!saveStudioAppearance(value)); }} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
       </div>
       <p className={couldNotSave ? styles.notSaved : "sr-only"} role="status">
         {couldNotSave ? "The theme changed for this tab. This browser couldn’t remember the setting." : ""}
