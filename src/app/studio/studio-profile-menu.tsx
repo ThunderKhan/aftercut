@@ -1,5 +1,6 @@
 "use client";
 
+import Avatar from "@mui/material/Avatar";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./studio-workspace.module.css";
@@ -76,12 +77,7 @@ export function StudioProfileMenu({ currentSettings, onSignOutConfirmed }: {
           setOpen(!open);
         }}>
         <span aria-hidden="true" className={styles.guestMark}>
-          <svg viewBox="0 0 20 20" width="17" height="17" focusable="false" fill="none"
-            stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M7 4H4v3m9-3h3v3m0 6v3h-3m-6 0H4v-3" />
-            <circle cx="10" cy="10" r="3.25" />
-            <circle className={styles.guestMarkGlint} cx="10.9" cy="9.1" r=".85" stroke="none" />
-          </svg>
+          <Avatar component="span" variant="circular" />
         </span>
         <span className={styles.guestLabel}>
           <span>{name}</span>

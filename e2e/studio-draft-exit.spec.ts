@@ -137,6 +137,7 @@ test("manual copy alone counts as unsaved and New release resets it only after d
   await page.setViewportSize({ width: 320, height: 430 });
   await page.goto("/studio");
   const go = page.getByRole("button", { name: "Continue to titles & copy", exact: true });
+  await expect(go).toBeEnabled();
   await go.press("Enter");
   const title = page.getByRole("textbox", { name: "Title", exact: true });
   await expect(title).toHaveValue("");
@@ -159,6 +160,7 @@ test("manual copy alone counts as unsaved and New release resets it only after d
   const prompt = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await expect(prompt).toBeFocused();
   await expect(prompt).toHaveValue("");
+  await expect(go).toBeEnabled();
   await go.press("Enter");
   await expect(title).toHaveValue("");
 });

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { saveBrowserDraft } from "./local-release";
 
 function centerX(box: { x: number; width: number }) {
@@ -7,6 +7,42 @@ function centerX(box: { x: number; width: number }) {
 
 function expectWithinPixel(actual: number, reference: number) {
   expect(Math.abs(actual - reference)).toBeLessThanOrEqual(1);
+}
+
+async function expectProfilePortrait(mark: Locator) {
+  const materialAvatar = mark.locator(".MuiAvatar-root");
+  await expect(materialAvatar).toBeVisible();
+  await expect(materialAvatar.locator("svg path").first()).toBeVisible();
+  await expect(mark.locator("img, image, use, text")).toHaveCount(0);
+  await expect(mark).toHaveText("");
+  await expect(mark).toHaveCSS("width", "32px");
+  await expect(mark).toHaveCSS("height", "32px");
+  await expect(materialAvatar).toHaveCSS("width", "32px");
+  await expect(materialAvatar).toHaveCSS("height", "32px");
+  await expect(materialAvatar).toHaveCSS("border-top-left-radius", "50%");
+  const contrast = await materialAvatar.evaluate(avatar => {
+    const silhouette = getComputedStyle(avatar.querySelector("svg path")!).fill;
+    if (silhouette === "none") return 0;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    function luminance(color: string) {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const rgba = context.getImageData(0, 0, 1, 1).data;
+      if (rgba[3] !== 255) return NaN;
+      const [r, g, b] = Array.from(rgba.slice(0, 3), byte => {
+        const value = byte / 255;
+        return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+      });
+      return .2126 * r! + .7152 * g! + .0722 * b!;
+    }
+    const foreground = luminance(silhouette);
+    const background = luminance(getComputedStyle(avatar).backgroundColor);
+    return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
+  });
+  expect(contrast).toBeGreaterThanOrEqual(3);
 }
 
 for (const { motion, theme } of [
@@ -24,7 +60,7 @@ for (const { motion, theme } of [
     const sidebar = rail.locator("xpath=ancestor::aside[1]");
     const nav = rail.getByRole("navigation", { name: "Workspace", exact: true });
     const avatar = nav.getByRole("button", { name: "Guest Studio menu", exact: true });
-    const avatarMark = avatar.locator('[aria-hidden="true"]');
+    const avatarMark = avatar.locator(':scope > span[aria-hidden="true"]');
     const avatarLabel = avatar.getByText("Guest Studio", { exact: true });
     const currentLabel = nav.getByText("New release", { exact: true });
     const projects = nav.getByRole("link", { name: "Projects", exact: true });
@@ -47,11 +83,8 @@ for (const { motion, theme } of [
     const openCurrent = (await currentIcon.boundingBox())!;
     const openCurrentRow = (await current.boundingBox())!;
     const openProjectRow = (await projects.boundingBox())!;
-    await expect(avatarMark.locator("svg")).toBeVisible();
-    await expect(avatarMark).toHaveText("");
+    await expectProfilePortrait(avatarMark);
     const openAvatar = (await avatarMark.boundingBox())!;
-    expect(openAvatar.width).toBe(28);
-    expect(openAvatar.height).toBe(28);
     const openRail = (await sidebar.boundingBox())!;
     const railOrigin = openRail.x;
     const spine = railOrigin + 32;
@@ -298,10 +331,8 @@ test("mobile Studio keeps the existing Workspace disclosure, without an extra ra
   await disclosure.press("Enter");
   const mobileNav = page.getByRole("navigation", { name: "Workspace", exact: true });
   const projects = mobileNav.getByRole("link", { name: "Projects", exact: true });
-  const mobileMark = mobileNav.getByRole("button", { name: "Guest Studio menu", exact: true }).locator('[aria-hidden="true"]');
-  await expect(mobileMark.locator("svg")).toBeVisible();
-  await expect(mobileMark).toHaveText("");
-  await expect(mobileMark).toHaveCSS("width", "28px");
+  const mobileMark = mobileNav.getByRole("button", { name: "Guest Studio menu", exact: true }).locator(':scope > span[aria-hidden="true"]');
+  await expectProfilePortrait(mobileMark);
   await expect(projects).toBeVisible();
   await expect(projects.locator("[data-lucide]")).toHaveCount(0);
   await expect(projects.locator("svg path")).toHaveAttribute("d", "M3 5.5h4.5l1.7 2H17v8H3z");
@@ -453,6 +484,35 @@ for (const collapsed of [false, true]) {
   });
 }
 
+test("the profile has a local Material avatar with a visible forced-colors silhouette", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 896, height: 430 });
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  const origin = new URL(baseURL ?? "http://127.0.0.1:3100").origin;
+  const unexpected: string[] = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (/\b(avatar|profile)\b/i.test(url.pathname) ||
+      (request.resourceType() === "image" && url.origin !== origin && !["data:", "blob:"].includes(url.protocol))) {
+      unexpected.push(url.href);
+    }
+  });
+  await page.route("**/auth/session-status", route => route.fulfill({ json: { signedIn: false } }));
+  await page.goto("/studio");
+  await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+  const avatar = page.getByRole("button", { name: "Guest Studio menu", exact: true });
+  await expectProfilePortrait(avatar.locator(':scope > span[aria-hidden="true"]'));
+  const target = (await avatar.boundingBox())!;
+  expect(target.width).toBe(44);
+  expect(target.height).toBe(44);
+  const session = page.waitForRequest(request => new URL(request.url()).pathname === "/auth/session-status");
+  await avatar.press("Enter");
+  await session;
+  await expect(page.getByRole("link", { name: "Sign in (opens in a new tab)", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(avatar).toBeFocused();
+  expect(unexpected).toEqual([]);
+});
+
 test("an account member can sign out from the profile without a guest sign-in item", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route("**/auth/session-status", route => route.fulfill({ json: { signedIn: true } }));
@@ -466,7 +526,7 @@ test("an account member can sign out from the profile without a guest sign-in it
   await nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ }).click();
   const signOut = nav.getByRole("button", { name: "Sign out", exact: true });
   await expect(signOut).toBeVisible();
-  const accountMark = nav.getByRole("button", { name: "Aftercut account menu", exact: true }).locator('[aria-hidden="true"]');
+  const accountMark = nav.getByRole("button", { name: "Aftercut account menu", exact: true }).locator(':scope > span[aria-hidden="true"]');
   await expect(accountMark.locator("svg")).toBeVisible();
   await expect(accountMark).toHaveText("");
   await expect(nav.getByRole("link", { name: /^Sign in/ })).toHaveCount(0);

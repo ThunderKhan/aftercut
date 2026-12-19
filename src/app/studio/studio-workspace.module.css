@@ -62,14 +62,16 @@
 }
 .guestFoot:hover,.guestFoot[aria-expanded="true"] { background:var(--studio-selection,var(--studio-paper)); }
 .guestMark {
-  display:grid; justify-self:center; place-items:center; inline-size:1.75rem; block-size:1.75rem;
-  color:var(--ink); background:var(--studio-raised,var(--studio-paper));
-  border:1px solid var(--studio-rule); border-radius:50%;
+  display:grid; justify-self:center; place-items:center; inline-size:2rem; block-size:2rem;
 }
-.guestMarkGlint { fill:var(--studio-link); }
+.guestMark > :global(.MuiAvatar-root) {
+  inline-size:100%; block-size:100%;
+  color:color-mix(in srgb, var(--ink) 76%, var(--secondary));
+  background-color:color-mix(in srgb, var(--studio-raised,var(--studio-paper)) 87%, var(--ink));
+  border:1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
 @media (forced-colors: active) {
-  .guestMark { color:CanvasText; background:Canvas; border-color:CanvasText; }
-  .guestMarkGlint { fill:currentColor; }
+  .guestMark > :global(.MuiAvatar-root) { color:CanvasText; background-color:Canvas; border-color:CanvasText; }
 }
 .guestLabel { display:grid; min-inline-size:0; overflow:hidden; white-space:nowrap; }
 .guestLabel > span { overflow:hidden; text-overflow:ellipsis; }
