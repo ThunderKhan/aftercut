@@ -2,7 +2,7 @@
 
 import Avatar from "@mui/material/Avatar";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import styles from "./studio-workspace.module.css";
 
 const settingsPath = "M3 6h14M3 10h14M3 14h14M7 4v4m6 0v4m-4 0v4";
@@ -15,8 +15,9 @@ function MenuIcon({ path }: { path: string }) {
     stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 
-export function StudioProfileMenu({ currentSettings, onSignOutConfirmed }: {
+export function StudioProfileMenu({ currentSettings, onSettingsNavigate, onSignOutConfirmed }: {
   currentSettings: boolean;
+  onSettingsNavigate?: ComponentProps<typeof Link>["onNavigate"];
   onSignOutConfirmed: (() => void) | undefined;
 }) {
   const id = useId();
@@ -86,9 +87,13 @@ export function StudioProfileMenu({ currentSettings, onSignOutConfirmed }: {
       </button>
       <div className={styles.profilePanel} id={id} hidden={!open}>
         <Link className={action} href="/settings" prefetch={false} aria-current={currentSettings ? "page" : undefined}
-          target={currentSettings ? undefined : "_blank"} rel={currentSettings ? undefined : "noopener noreferrer"}
-          onClick={() => { setOpen(false); trigger.current?.focus(); }}>
-          <MenuIcon path={settingsPath} /> Settings{!currentSettings && <span className="sr-only"> (opens in a new tab)</span>}
+          onNavigate={event => {
+            // Return cancellation focus to the visible avatar, not a closing panel item.
+            trigger.current?.focus();
+            setOpen(false);
+            onSettingsNavigate?.(event);
+          }}>
+          <MenuIcon path={settingsPath} /> Settings
         </Link>
         <Link className={action} href="/docs" prefetch={false} target="_blank" rel="noopener noreferrer"
           onClick={() => { setOpen(false); trigger.current?.focus(); }}>

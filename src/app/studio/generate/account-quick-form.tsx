@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+
+import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import Link from "next/link";
 
 import { ProviderKeyManager } from "@/app/settings/provider-settings";
@@ -23,6 +25,11 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
   const [showSettings, setShowSettings] = useState(false);
   const settings = useRef<HTMLDialogElement>(null);
   const outcomeHeading = useRef<HTMLHeadingElement>(null);
+  const draftExit = useGuestDraftExit({
+    heading: outcomeHeading,
+    dirty: Boolean(topic.trim() || type || language !== "en" || result),
+    description: "Your release brief or kit is only in this tab. Keep editing to copy or export it before opening Settings.",
+  });
 
   useEffect(() => {
     function leave() { settings.current?.close(); }
@@ -37,7 +44,12 @@ export function AccountQuickForm({ mayCheckAccess }: { mayCheckAccess: boolean }
     <StudioFrame compact surface="generate" title={result ? topic : "Generate a release kit"}
       lead={result ? "This kit stays in this tab. Check the copy before exporting." :
         "Prepare the release details, then choose a configured provider for this request."}
-      headingRef={outcomeHeading} actionHref="/studio/projects" actionLabel="Projects">
+      headingRef={outcomeHeading} actionHref="/studio/projects" actionLabel="Projects"
+      onSettingsExit={(event, href) => {
+        if (pending) event.preventDefault();
+        else draftExit.guardExit(event, href);
+      }}>
+      {draftExit.prompt}
       <div className={styles.layout}>
         <dialog ref={settings} className={styles.settings} aria-labelledby={prefix + "-settings"}
           onClose={() => setShowSettings(false)}>

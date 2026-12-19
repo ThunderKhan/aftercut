@@ -1,0 +1,28 @@
+.lane {
+  inline-size: min(100%, 56rem);
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+
+.lane :global(.studio-title#studio-title) {
+  font-size: 1.875rem;
+  letter-spacing: -.035em;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  margin-block-end: .5rem;
+  color: var(--secondary);
+  font-size: .875rem;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  text-underline-offset: .2em;
+}
+
+.back svg { flex: none; }
+.back:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; }
+.back:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: 2px; }

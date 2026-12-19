@@ -42,9 +42,10 @@ export function StudioGuideLink({ children }: { children: ReactNode }) {
   );
 }
 
-function WorkspaceNavigation({ surface, onProjectExit, onSignOutConfirmed, newRail = false, recentDrafts }: {
+function WorkspaceNavigation({ surface, onProjectExit, onSettingsExit, onSignOutConfirmed, newRail = false, recentDrafts }: {
   surface: Surface;
   onProjectExit: ProjectExit | undefined;
+  onSettingsExit: ProjectExit | undefined;
   onSignOutConfirmed: (() => void) | undefined;
   newRail?: boolean;
   recentDrafts?: ReactNode;
@@ -84,14 +85,15 @@ function WorkspaceNavigation({ surface, onProjectExit, onSignOutConfirmed, newRa
         </div>
         {newRail && recentDrafts && <div className={styles.recentSection}>{recentDrafts}</div>}
       </div>
-      <StudioProfileMenu currentSettings={surface === "settings"} onSignOutConfirmed={onSignOutConfirmed} />
+      <StudioProfileMenu currentSettings={surface === "settings"} onSignOutConfirmed={onSignOutConfirmed}
+        {...(onSettingsExit ? { onSettingsNavigate: event => onSettingsExit(event, "/settings") } : {})} />
     </nav>
   );
 }
 
 export function StudioFrame({
-  title, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit,
-  beforeIntro, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut,
+  title, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit, onSettingsExit = onProjectExit,
+  beforeIntro, contentClassName, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut,
 }: {
   title: string;
   lead?: string;
@@ -102,12 +104,14 @@ export function StudioFrame({
   headingRef?: Ref<HTMLHeadingElement>;
   surface?: Surface;
   onProjectExit?: ProjectExit;
+  onSettingsExit?: ProjectExit;
   beforeIntro?: ReactNode;
+  contentClassName?: string | undefined;
   recentDrafts?: ReactNode;
   onSignOutConfirmed?: () => void;
   onNewReleaseShortcut?: () => boolean;
 }) {
-  const usesBriefRail = surface === "new" || surface === "projects";
+  const usesBriefRail = surface === "new" || surface === "projects" || surface === "settings";
   const brand = (
     <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
       {...(surface === "project" && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
@@ -126,8 +130,23 @@ export function StudioFrame({
         <svg className={styles.disclosureChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
           fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 6 4 4 4-4" /></svg>
       </summary>
-      <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit} onSignOutConfirmed={onSignOutConfirmed} />
+      <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit} onSignOutConfirmed={onSignOutConfirmed} />
     </details>
+  );
+
+  const mainContent = (
+    <>
+    {beforeIntro}
+    {surface === "projects" ? (
+      <h1 dir="auto" className="sr-only" id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+    ) : (
+      <div className={`studio-intro ${styles.intro}`}>
+        <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+        {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
+      </div>
+    )}
+    {children}
+    </>
   );
 
   return (
@@ -166,23 +185,14 @@ export function StudioFrame({
               <StudioRailToggle controls="studio-primary-rail" />
             </div>
             <div id="studio-primary-rail">
-              <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit}
+              <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit}
                 newRail recentDrafts={recentDrafts} onSignOutConfirmed={onSignOutConfirmed} />
             </div>
           </div>
-        ) : <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit} onSignOutConfirmed={onSignOutConfirmed} />}
+        ) : <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit} onSignOutConfirmed={onSignOutConfirmed} />}
       </aside>
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
-        {beforeIntro}
-        {surface === "projects" ? (
-          <h1 dir="auto" className="sr-only" id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
-        ) : (
-          <div className={`studio-intro ${styles.intro}`}>
-            <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
-            {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
-          </div>
-        )}
-        {children}
+        {contentClassName ? <div className={contentClassName}>{mainContent}</div> : mainContent}
       </main>
     </div>
   );

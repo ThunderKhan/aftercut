@@ -272,3 +272,45 @@
 .access > div { width:100%; border-top:1px solid var(--hairline); padding-top:.6rem; overflow-wrap:anywhere; }
 .access summary { padding-block:.65rem; color:var(--studio-link); }
 .access code { font-size:.8rem; }
+
+
+/* Standalone settings, not the in-Studio key manager. */
+.surface[data-standalone="true"] {
+  min-inline-size: 0;
+  gap: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.surface[data-standalone="true"] .accountState { max-inline-size: 64ch; }
+
+.surface[data-standalone="true"] .columns { gap: 0.875rem; }
+
+.surface[data-standalone="true"] .panel {
+  gap: 0.875rem;
+  padding: clamp(0.75rem, 2.2vw, 1.25rem);
+  min-block-size: 0;
+}
+
+.surface[data-standalone="true"] .panel h3 {
+  font-size: 1.25rem;
+  font-weight: 590;
+}
+
+.surface[data-standalone="true"] .capabilities > div {
+  grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
+}
+
+.surface[data-standalone="true"] .access {
+  border-block-end: none;
+  padding-block: 0.875rem 0;
+  max-inline-size: 100%;
+}
+
+.surface[data-standalone="true"] .catalog summary {
+  color: var(--secondary);
+  font-size: 0.875rem;
+}
+
+.surface[data-standalone="true"] :is(.provider, .access button, .actions button):focus-visible {
+  outline-offset: 2px;
+}

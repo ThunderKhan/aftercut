@@ -25,23 +25,45 @@ test("Studio's home, browser projects, account projects and settings remain dist
   await brief.fill("Keep this working note open.");
 
   const rail = page.getByRole("navigation", { name: "Workspace", exact: true });
-  await rail.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ }).click();
-  const settingsLink = rail.getByRole("link", { name: "Settings (opens in a new tab)", exact: true });
-  const settingsPopup = page.waitForEvent("popup");
+  const profile = rail.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });
+  const settingsLink = rail.getByRole("link", { name: "Settings", exact: true });
+  await profile.click();
+  await expect(settingsLink).not.toHaveAttribute("target", "_blank");
   await settingsLink.click();
-  const settings = await settingsPopup;
-  await expect(settings).toHaveURL(/\/settings$/);
-  await expect(settings.getByRole("banner", { name: "Studio toolbar" })).toBeVisible();
+  const guard = page.getByRole("dialog", { name: "Leave without saving?" });
+  await guard.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await expect(guard).toBeHidden();
+  await expect(profile).toBeFocused();
+  expect(context.pages()).toHaveLength(1);
+  await expect(page).toHaveURL(/\/studio$/);
+  await expect(brief).toHaveValue("Keep this working note open.");
+
+  // Same-origin theme changes sync across tabs even when Settings was opened independently.
+  const settings = await context.newPage();
+  await settings.goto("/settings");
+  await expect(settings.getByRole("banner", { name: "Studio toolbar" })).toHaveCount(0);
+  await expect(settings.getByRole("navigation", { name: "Workspace", exact: true })).toBeVisible();
   const appearance = settings.getByRole("group", { name: "Appearance" });
   await appearance.getByRole("radio", { name: "Dark", exact: true }).check();
   await expect(page.locator(".studio-palette")).toHaveAttribute("data-studio-appearance", "dark");
   await expect(brief).toHaveValue("Keep this working note open.");
   await appearance.getByRole("radio", { name: "Light", exact: true }).check();
   await expect(page.locator(".studio-palette")).toHaveAttribute("data-studio-appearance", "light");
-  await settings.getByRole("link", { name: "Back to Studio", exact: true }).click();
-  await expect(settings.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeVisible();
-  await expect(settings).toHaveURL(/\/studio$/);
   await settings.close();
+
+  if (!await settingsLink.isVisible()) await profile.click();
+  await settingsLink.click();
+  await guard.getByRole("button", { name: "Discard and leave", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByRole("link", { name: "Back to Studio", exact: true }).click();
+  await expect(page).toHaveURL(/\/studio$/);
+  await expect(brief).toHaveValue("");
+  await profile.click();
+  await settingsLink.click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(guard).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to Studio", exact: true }).click();
+  await expect(page).toHaveURL(/\/studio$/);
 
   await expect(rail.locator('a[href="/studio/account"], a[href="/studio/generate"]')).toHaveCount(0);
   await expect(rail.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/studio/projects");
@@ -69,5 +91,24 @@ test("Studio's home, browser projects, account projects and settings remain dist
   await account.close();
   await projects.close();
   await expect(page).toHaveURL(/\/studio$/);
-  await expect(brief).toHaveValue("Keep this working note open.");
+  await expect(brief).toHaveValue("");
+});
+
+test("signed-in Brief still guards same-tab Settings without losing the draft on cancel", async ({ page, context }) => {
+  await page.route("**/auth/session-status", route => route.fulfill({ json: { signedIn: true } }));
+  await page.goto("/studio");
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  await brief.fill("Unsaved signed-in test note.");
+  const rail = page.getByRole("navigation", { name: "Workspace", exact: true });
+  await rail.getByRole("button", { name: "Guest Studio menu", exact: true }).click();
+  const profile = rail.getByRole("button", { name: "Aftercut account menu", exact: true });
+  await expect(profile).toHaveAttribute("aria-expanded", "true");
+  await expect(rail.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await rail.getByRole("link", { name: "Settings", exact: true }).click();
+  const guard = page.getByRole("dialog", { name: "Leave without saving?" });
+  await guard.getByRole("button", { name: "Keep editing", exact: true }).press("Enter");
+  await expect(profile).toBeFocused();
+  await expect(brief).toHaveValue("Unsaved signed-in test note.");
+  await expect(page).toHaveURL(/\/studio$/);
+  expect(context.pages()).toHaveLength(1);
 });

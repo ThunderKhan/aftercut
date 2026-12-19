@@ -8,6 +8,8 @@
 }
 
 .appearance legend {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   color: var(--ink);
   font-size: 1.625rem;
   font-weight: 560;
@@ -15,42 +17,66 @@
   letter-spacing: -0.035em;
 }
 
+@media (max-width: 22rem) {
+  .appearance legend { font-size: 1.375rem; }
+}
+
 .appearance p { margin-block-start: .5rem; color: var(--muted); font-size: .875rem; line-height: 1.55; }
 
 .options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-  max-inline-size: 32rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.25rem), 1fr));
+  max-inline-size: 24rem;
   gap: .5rem;
-  margin-block-start: .875rem;
+  margin-block-start: .75rem;
 }
 
 .option {
   display: flex;
   align-items: center;
-  gap: .625rem;
-  min-block-size: 3rem;
+  gap: .375rem;
+  min-block-size: 2.75rem;
   min-inline-size: 0;
-  padding: .5rem .75rem;
+  padding: .5rem clamp(.375rem, 1.2vw, .75rem);
   border: 1px solid var(--studio-field-border);
   border-radius: .5rem;
   background: var(--studio-paper);
   color: var(--ink);
   cursor: pointer;
   font-size: .875rem;
-  font-weight: 600;
+  font-weight: 550;
+  line-height: 1.4;
 }
 
-.option input { flex: none; accent-color: var(--studio-link); }
-.option span { overflow-wrap: anywhere; }
-.option small { display: block; color: var(--muted); font-size: .75rem; font-weight: 450; }
-.option:has(input:checked) { border-color: var(--studio-link); }
+.option input {
+  flex: none;
+  margin: 0;
+  inline-size: .875rem;
+  block-size: .875rem;
+  accent-color: var(--studio-link);
+}
+
+.option span { min-inline-size: 0; overflow-wrap: anywhere; }
+.option:has(input:checked) {
+  border-color: var(--studio-link);
+  background: var(--studio-selection);
+}
+
+@supports selector(:has(*)) {
+  .option:has(input:focus-visible) {
+    outline: 2px solid var(--studio-focus, var(--ink));
+    outline-offset: 2px;
+  }
+  .option input:focus-visible { outline: none; }
+}
 .appearance .notSaved { color: var(--studio-error); }
 
 @media (hover: hover) and (pointer: fine) {
-  .option:hover { background: var(--canvas); }
+  .option:hover:not(:has(input:checked)) { background: var(--canvas); }
 }
 
 @media (forced-colors: active) {
+  .option input { accent-color: auto; }
   .option:has(input:checked) { border-color: Highlight; }
+  .option:has(input:focus-visible) { outline-color: Highlight; }
 }

@@ -225,7 +225,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     };
   }, [openPicker]);
   const draftExit = useGuestDraftExit({
-    dirty: Boolean(prompt.trim() || quickTopic.trim() || hasManualEdits || format || languageChoice || references.length || preparing),
+    dirty: Boolean(prompt.trim() || quickTopic.trim() || hasManualEdits || format || languageChoice || references.length || preparing || quickResult),
     heading, guardDocument: !showQuickResult || hasManualEdits,
     description: "Your release prompt, copy, and attached files will be lost if you leave.",
   });
@@ -433,7 +433,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   if (showQuickResult && quickResult) return (
     <StudioFrame compact surface="generate" title={quickTopic} lead="This kit stays in this tab. Check the copy before exporting."
       onNewReleaseShortcut={newReleaseFromShortcut}
-      headingRef={heading} actionHref="/studio/projects" actionLabel="Projects"
+      headingRef={heading} actionHref="/studio/projects" actionLabel="Projects" onSettingsExit={draftExit.guardExit}
       {...(hasManualEdits ? { onSignOutConfirmed: draftExit.allowExit, onProjectExit: draftExit.guardExit } : {})}>
       {draftExit.prompt}
       <AccountQuickReview key={quickResult.kit.id} kit={quickResult.kit} />

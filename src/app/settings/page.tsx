@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { StudioAppearanceScope } from "@/browser/studio-appearance";
+import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
 
 import { StudioFrame } from "../studio/studio-frame";
 import { AppearanceSettings } from "./appearance-settings";
@@ -8,6 +10,8 @@ import { ProviderSettings } from "./provider-settings";
 
 import "../studio/new/studio-entry.css";
 import "../studio/guest-studio.css";
+import "../studio/studio-palette.css";
+import styles from "./settings-page.module.css";
 
 export const metadata: Metadata = {
   title: "Settings | Aftercut",
@@ -17,14 +21,21 @@ export const metadata: Metadata = {
 
 export default function SettingsPage() {
   return (
-    <StudioAppearanceScope>
+    <StudioAppearanceScope palette="studio">
       <StudioFrame
-        compact
         surface="settings"
         title="Settings"
-        lead="Set up Studio in this browser and manage your provider keys. Choose a model when you generate."
-        actionHref="/studio"
-        actionLabel="Back to Studio"
+        contentClassName={styles.lane}
+        recentDrafts={<StudioRecentDrafts />}
+        beforeIntro={
+          <Link className={styles.back} href="/studio" prefetch={false}>
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none"
+              stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M13 8H3m0 0 4-4M3 8l4 4" />
+            </svg>
+            Back to Studio
+          </Link>
+        }
       >
         <AppearanceSettings />
         <ProviderSettings />

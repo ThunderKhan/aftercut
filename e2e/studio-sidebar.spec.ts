@@ -450,12 +450,15 @@ for (const collapsed of [false, true]) {
     const trigger = nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(nav.locator('a[href="/studio/account"], a[href="/studio/generate"]')).toHaveCount(0);
-    await expect(nav.getByRole("link", { name: /^Settings/ })).toBeHidden();
+    await expect(nav.getByRole("link", { name: "Settings", exact: true })).toBeHidden();
     await trigger.focus();
     await trigger.press("Enter");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    const settings = nav.getByRole("link", { name: /^Settings/ });
-    for (const [name, href] of [["Settings", "/settings"], ["Help and docs", "/docs"], ["Sign in", "/login"]] as const) {
+    const settings = nav.getByRole("link", { name: "Settings", exact: true });
+    await expect(settings).toBeVisible();
+    await expect(settings).toHaveAttribute("href", "/settings");
+    await expect(settings).not.toHaveAttribute("target", "_blank");
+    for (const [name, href] of [["Help and docs", "/docs"], ["Sign in", "/login"]] as const) {
       const link = nav.getByRole("link", { name: name + " (opens in a new tab)", exact: true });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", href);

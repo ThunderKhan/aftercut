@@ -50,14 +50,15 @@ const actionMessages: Record<MutationResult, Feedback> = {
 
 export function ProviderSettings() {
   const models = useModelAccess(true);
-  return <ProviderKeyManager models={models} checkAccess={() => void models.checkAccess()} onKeysChanging={() => models.reset()} />;
+  return <ProviderKeyManager models={models} checkAccess={() => void models.checkAccess()} onKeysChanging={() => models.reset()} standalone />;
 }
 
-export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStudio }: {
+export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStudio, standalone }: {
   models: ModelAccess;
   checkAccess: () => void;
   onKeysChanging: () => void;
   inStudio?: boolean;
+  standalone?: boolean;
 }) {
   const scheme = useStudioScheme();
   const [vault, setVault] = useState<VaultStatus>({ kind: "loading" });
@@ -214,8 +215,26 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
     requestAnimationFrame(() => removeTrigger.current?.focus());
   }
 
+  const modelAccess = account && models.enabled && <section className={styles.access} aria-label="Model access">
+    <h3>Model access</h3>
+    <p>Refresh checks eligible providers with your saved keys. It sends no release copy and uses no generation attempt.</p>
+    <button className="guest-quiet" type="button" disabled={busy || models.access.state === "checking"} onClick={checkAccess}>
+      {models.access.state === "ready" ? "Refresh access" : "Check account access"}
+    </button>
+    <p role="status">{models.message}</p>
+    {models.groups.map(group => <div key={group.id}>
+      <strong>{group.label}</strong>
+      <p>{group.note ?? "Selectable in Studio"}</p>
+      {group.models.map(model => <code key={model.id}>{model.id}</code>)}
+      {!!group.candidates?.length && <details>
+        <summary>{group.candidateLabel} ({group.candidates.length})</summary>
+        <ul>{group.candidates.map(id => <li key={id}><code>{id}</code></li>)}</ul>
+      </details>}
+    </div>)}
+  </section>;
+
   return (
-    <section className={styles.surface} aria-labelledby="key-settings-title">
+    <section className={styles.surface} data-standalone={standalone || undefined} aria-labelledby="key-settings-title">
       <h2 id="key-settings-title">Provider keys</h2>
       <div className={styles.accountState}>
         <p ref={storageStatus} tabIndex={-1} role="status">{storageSummary(vault)}</p>
@@ -237,23 +256,7 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
           </a>
         )}
       </div>
-      {account && models.enabled && <section className={styles.access} aria-label="Model access">
-        <h3>Model access</h3>
-        <p>Refresh checks eligible providers with your saved keys. It sends no release copy and uses no generation attempt.</p>
-        <button className="guest-quiet" type="button" disabled={busy || models.access.state === "checking"} onClick={checkAccess}>
-          {models.access.state === "ready" ? "Refresh access" : "Check account access"}
-        </button>
-        <p role="status">{models.message}</p>
-        {models.groups.map(group => <div key={group.id}>
-          <strong>{group.label}</strong>
-          <p>{group.note ?? "Selectable in Studio"}</p>
-          {group.models.map(model => <code key={model.id}>{model.id}</code>)}
-          {!!group.candidates?.length && <details>
-            <summary>{group.candidateLabel} ({group.candidates.length})</summary>
-            <ul>{group.candidates.map(id => <li key={id}><code>{id}</code></li>)}</ul>
-          </details>}
-        </div>)}
-      </section>}
+      {!standalone && modelAccess}
       <p className={keyStatus ? styles.status : "sr-only"} role="status">{keyStatus}</p>
       <p className={feedback?.kind === "error" ? styles.error : "sr-only"} role="alert">
         {feedback?.kind === "error" ? feedback.text : ""}
@@ -372,6 +375,8 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
           </section>
         )}
       </div>}
+
+      {standalone && modelAccess}
 
       {catalog.length > 0 && (
         <details className={styles.catalog}>
