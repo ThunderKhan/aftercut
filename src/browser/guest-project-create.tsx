@@ -212,6 +212,7 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
           </ol>
         }
         title="What are you releasing?"
+        onSignOutConfirmed={draftExit.allowExit}
         onProjectExit={(event, href) => {
           if (busy.current || quickPending) event.preventDefault();
           else draftExit.guardExit(event, href);

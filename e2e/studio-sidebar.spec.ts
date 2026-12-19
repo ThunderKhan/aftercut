@@ -14,19 +14,9 @@ for (const { motion, theme } of [
     const rail = page.locator("#studio-primary-rail");
     const nav = rail.getByRole("navigation", { name: "Workspace", exact: true });
     const projects = nav.getByRole("link", { name: "Projects", exact: true });
-    const settings = nav.getByRole("link", { name: /^Settings/ });
     const current = nav.locator('[aria-current="page"]').filter({ hasText: "New release" });
     const currentIcon = current.locator("svg");
-    const iconByDestination = {
-      "/studio/projects": "folder",
-      "/studio/account": "lock-keyhole",
-      "/studio/generate": "sparkles",
-      "/settings": "sliders-horizontal",
-      "/docs": "file-text",
-      "/login": "log-in",
-    } as const;
     const projectIcon = projects.locator("svg");
-    const settingsIcon = settings.locator("svg");
     const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
     const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
     await brief.fill("Unsaved private working notes");
@@ -39,18 +29,14 @@ for (const { motion, theme } of [
     const openBrand = (await brand.boundingBox())!;
     const openCurrent = (await currentIcon.boundingBox())!;
     const openCurrentHeight = (await current.boundingBox())!.height;
-    const legacyCurrent = currentIcon.locator(":scope > path");
-    const collapsedCurrent = currentIcon.locator('[data-lucide="square-pen"]');
-    await expect(legacyCurrent).toHaveAttribute("d", "M10 4.5v11M4.5 10h11");
-    await expect(legacyCurrent).not.toHaveCSS("display", "none");
-    await expect(collapsedCurrent).toHaveCSS("display", "none");
+    const pencil = currentIcon.locator('[data-lucide="square-pen"]');
+    await expect(pencil).toBeVisible();
     await expect(projectIcon.locator('[data-lucide="folder"]')).toHaveCSS("display", "none");
-    await expect(current).toHaveCSS("border-top-color", theme === "dark" ? "rgb(255, 172, 120)" : "rgb(163, 51, 0)");
+    await expect(current).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await expect(currentIcon).toHaveCSS("color", theme === "dark" ? "rgb(237, 237, 237)" : "rgb(13, 13, 13)");
     const openProjects = (await projectIcon.boundingBox())!;
-    const openSettings = (await settingsIcon.boundingBox())!;
     expect(openToggle.x + openToggle.width).toBeLessThan(openBrand.x);
     expect(Math.abs((openToggle.y + openToggle.height / 2) - (openBrand.y + openBrand.height / 2))).toBeLessThan(1);
-    expect(Math.abs(openProjects.x - openSettings.x)).toBeLessThan(1);
     const openRail = await rail.boundingBox();
     const startX = (await heading.boundingBox())!.x;
 
@@ -110,17 +96,13 @@ for (const { motion, theme } of [
     await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBeLessThanOrEqual(72);
     await expect(current).toBeVisible();
     await expect(current).toHaveAttribute("aria-current", "page");
-    await expect(legacyCurrent).toHaveCSS("display", "none");
-    await expect(collapsedCurrent).toHaveCSS("display", "inline");
-    await expect(collapsedCurrent).toHaveAttribute("stroke-width", "2");
+    await expect(pencil).toBeVisible();
+    await expect(pencil).toHaveAttribute("stroke-width", "2");
     await expect(currentIcon).toHaveAttribute("aria-hidden", "true");
-    for (const [href, iconName] of Object.entries(iconByDestination)) {
-      const icon = nav.locator(`a[href="${href}"] > svg`);
-      await expect(icon).toHaveAttribute("aria-hidden", "true");
-      await expect(icon.locator(":scope > path")).toHaveCSS("display", "none");
-      await expect(icon.locator(`[data-lucide="${iconName}"]`)).toHaveCSS("display", "inline");
-      expect((await icon.boundingBox())!.width).toBe(18);
-    }
+    await expect(projectIcon).toHaveAttribute("aria-hidden", "true");
+    await expect(projectIcon.locator(":scope > path")).toHaveCSS("display", "none");
+    await expect(projectIcon.locator('[data-lucide="folder"]')).toBeVisible();
+    expect((await projectIcon.boundingBox())!.width).toBe(18);
     await expect(current).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await expect(currentIcon).toHaveCSS("color", theme === "dark" ? "rgb(237, 237, 237)" : "rgb(13, 13, 13)");
     const currentFill = await current.evaluate(element => {
@@ -133,11 +115,9 @@ for (const { motion, theme } of [
     const closedToggle = await expand.boundingBox();
     expect(Math.abs(closedToggle!.x - openToggle.x)).toBeLessThan(1);
     expect(Math.abs(closedToggle!.y - openToggle.y)).toBeLessThan(1);
-    for (const [icon, open] of [[projectIcon, openProjects], [settingsIcon, openSettings]] as const) {
-      const closed = (await icon.boundingBox())!;
-      expect(Math.abs(closed.x - open.x)).toBeLessThan(1);
-      expect(Math.abs(closed.y - open.y)).toBeLessThan(1);
-    }
+    const closedProjects = (await projectIcon.boundingBox())!;
+    expect(Math.abs(closedProjects.x - openProjects.x)).toBeLessThan(1);
+    expect(Math.abs(closedProjects.y - openProjects.y)).toBeLessThan(1);
     expect((await heading.boundingBox())!.x).toBeLessThan(startX);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
     await expect(brief).toHaveValue("Unsaved private working notes");
@@ -152,10 +132,9 @@ for (const { motion, theme } of [
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(brand).toBeVisible();
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
-    await expect(legacyCurrent).not.toHaveCSS("display", "none");
-    await expect(collapsedCurrent).toHaveCSS("display", "none");
+    await expect(pencil).toBeVisible();
     await expect(projectIcon.locator('[data-lucide="folder"]')).toHaveCSS("display", "none");
-    await expect(current).toHaveCSS("border-top-color", theme === "dark" ? "rgb(255, 172, 120)" : "rgb(163, 51, 0)");
+    await expect(current).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBe(Math.round(openRail!.width));
   });
 }
@@ -250,6 +229,92 @@ test("a touch-only desktop sidebar shows an explicit expand icon without hoverin
     await expect(expand.locator("img")).toBeHidden();
     await expand.tap();
     await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+for (const collapsed of [false, true]) {
+  test(`the ${collapsed ? "collapsed" : "expanded"} rail keeps utilities behind the keyboard-accessible account button`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/auth/session-status", route => route.fulfill({ json: { signedIn: false } }));
+    await page.goto("/studio");
+    if (collapsed) await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
+    const trigger = nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(nav.locator('a[href="/studio/account"], a[href="/studio/generate"]')).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /^Settings/ })).toBeHidden();
+    await trigger.focus();
+    await trigger.press("Enter");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const settings = nav.getByRole("link", { name: /^Settings/ });
+    for (const [name, href] of [["Settings", "/settings"], ["Help and docs", "/docs"], ["Sign in", "/login"]] as const) {
+      const link = nav.getByRole("link", { name: name + " (opens in a new tab)", exact: true });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute("href", href);
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", /noopener/);
+    }
+    await page.keyboard.press("Tab");
+    await expect(settings).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+}
+
+test("an account member can sign out from the profile without a guest sign-in item", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/auth/session-status", route => route.fulfill({ json: { signedIn: true } }));
+  let signOutRequests = 0;
+  await page.route("**/auth/signout", route => {
+    signOutRequests += 1;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/studio");
+  const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
+  await nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ }).click();
+  const signOut = nav.getByRole("button", { name: "Sign out", exact: true });
+  await expect(signOut).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Sign in/ })).toHaveCount(0);
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  await brief.fill("Do not lose this unsaved brief.");
+  await nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ }).click();
+  const canceled = page.waitForEvent("dialog").then(async dialog => {
+    const confirmation = { type: dialog.type(), message: dialog.message() };
+    await dialog.dismiss();
+    return confirmation;
+  });
+  await signOut.click();
+  expect(await canceled).toMatchObject({ type: "confirm", message: expect.stringMatching(/unsaved/i) });
+  await expect(brief).toHaveValue("Do not lose this unsaved brief.");
+  expect(signOutRequests).toBe(0);
+  page.on("dialog", dialog => dialog.accept());
+  const request = page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname === "/auth/signout");
+  await signOut.click();
+  await request;
+});
+
+test("on a phone the avatar opens and closes the account actions by touch", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL: baseURL ?? "http://127.0.0.1:3100", viewport: { width: 390, height: 844 }, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await page.goto("/studio");
+    const workspace = page.locator("summary").filter({ hasText: /^Workspace$/ });
+    await workspace.tap();
+    const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
+    const avatar = nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });
+    await avatar.tap();
+    const help = nav.getByRole("link", { name: /^Help and docs/ });
+    await expect(help).toBeInViewport();
+    await avatar.tap();
+    await expect(help).toBeHidden();
+    await expect(nav.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
   } finally {
     await context.close();
   }

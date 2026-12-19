@@ -11,7 +11,7 @@ test("the old new-draft URL redirects once to the canonical Studio composer", as
   await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toHaveValue("");
 });
 
-test("Studio's home, browser projects, account projects and settings remain distinct", async ({ page }) => {
+test("Studio's home, browser projects, account projects and settings remain distinct", async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/");
@@ -25,6 +25,7 @@ test("Studio's home, browser projects, account projects and settings remain dist
   await brief.fill("Keep this working note open.");
 
   const rail = page.getByRole("navigation", { name: "Workspace", exact: true });
+  await rail.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ }).click();
   const settingsLink = rail.getByRole("link", { name: "Settings (opens in a new tab)", exact: true });
   const settingsPopup = page.waitForEvent("popup");
   await settingsLink.click();
@@ -42,8 +43,23 @@ test("Studio's home, browser projects, account projects and settings remain dist
   await expect(settings).toHaveURL(/\/studio$/);
   await settings.close();
 
-  const accountLink = rail.getByRole("link", { name: "Account projects (opens in a new tab)", exact: true });
-  const accountPopup = page.waitForEvent("popup");
+  await expect(rail.locator('a[href="/studio/account"], a[href="/studio/generate"]')).toHaveCount(0);
+  await expect(rail.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/studio/projects");
+  const projects = await context.newPage();
+  await projects.goto("/studio/projects");
+  await expect(projects).toHaveURL(/\/studio\/projects$/);
+  const main = projects.getByRole("main");
+  const generationLink = main.getByRole("link", { name: /^Open account generation/ });
+  await expect(generationLink).toHaveAttribute("href", "/studio/generate");
+  await expect(generationLink).toHaveAttribute("target", "_blank");
+  const generationPopup = projects.waitForEvent("popup");
+  await generationLink.click();
+  const generation = await generationPopup;
+  await expect(generation).toHaveURL(/\/studio\/generate$/);
+  await expect(generation.getByRole("heading", { name: "Generate a release kit", level: 1 })).toBeVisible();
+  await generation.close();
+  const accountLink = main.getByRole("link", { name: /^Account projects/ });
+  const accountPopup = projects.waitForEvent("popup");
   await accountLink.click();
   const account = await accountPopup;
   await expect(account).toHaveURL(/\/studio\/account$/);
@@ -53,6 +69,7 @@ test("Studio's home, browser projects, account projects and settings remain dist
   await expect(account.getByRole("heading", { name: "Releases", level: 1 })).toBeVisible();
   await expect(account.getByRole("banner", { name: "Studio toolbar" })).toBeVisible();
   await account.close();
+  await projects.close();
   await expect(page).toHaveURL(/\/studio$/);
   await expect(brief).toHaveValue("Keep this working note open.");
 });

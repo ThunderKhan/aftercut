@@ -3,32 +3,16 @@ import Link from "next/link";
 import Image from "next/image";
 import { ThemeSwitch } from "./theme-switch";
 import { StudioRailToggle } from "./studio-rail-toggle";
+import { StudioProfileMenu } from "./studio-profile-menu";
 import { StudioRailLucidePaths, type StudioRailLucideIcon } from "./studio-rail-icons";
 
 import styles from "./studio-workspace.module.css";
 
 type Surface = "projects" | "new" | "project" | "account" | "generate" | "settings";
-type Destination = "projects" | "account" | "generate" | "settings" | "help" | "login";
 type NavigationEvent = Parameters<NonNullable<ComponentProps<typeof Link>["onNavigate"]>>[0];
 type ProjectExit = (event: NavigationEvent, href: string) => void;
 
-const destinations = {
-  projects: { label: "Projects", href: "/studio/projects", icon: "M3 5.5h4.5l1.7 2H17v8H3z" },
-  account: { label: "Account projects", href: "/studio/account", icon: "M6.5 9V7a3.5 3.5 0 0 1 7 0v2M5 9h10v7.5H5z" },
-  generate: { label: "Generation", href: "/studio/generate", icon: "M4 6h12M4 10h7M4 14h4m5-2 2 2-2 2" },
-  settings: { label: "Settings", href: "/settings", icon: "M3 6h14M3 10h14M3 14h14M7 4v4m6 0v4m-4 0v4" },
-  help: { label: "Help and docs", href: "/docs", icon: "M4 4.5h5.5l1 2H16v9H4zm3.5 5h5m-5 3h5" },
-  login: { label: "Sign in", href: "/login", icon: "M11.5 4.5H16v11h-4.5m-8-5.5h8m-3-3 3 3-3 3" },
-} satisfies Record<Destination, { label: string; href: string; icon: string }>;
-
-const collapsedRailIcons: Record<Destination, StudioRailLucideIcon> = {
-  projects: "folder",
-  account: "lock-keyhole",
-  generate: "sparkles",
-  settings: "sliders-horizontal",
-  help: "file-text",
-  login: "log-in",
-};
+const projectsHref = "/studio/projects";
 
 function WorkspaceIcon({ path, collapsedIcon }: { path: string; collapsedIcon: StudioRailLucideIcon | undefined }) {
   return (
@@ -59,87 +43,56 @@ export function StudioGuideLink({ children }: { children: ReactNode }) {
   );
 }
 
-function WorkspaceNavigation({ surface, hideSettings, onProjectExit, newRail = false, recentDrafts }: {
+function WorkspaceNavigation({ surface, onProjectExit, onSignOutConfirmed, newRail = false, recentDrafts }: {
   surface: Surface;
-  hideSettings: boolean;
   onProjectExit: ProjectExit | undefined;
+  onSignOutConfirmed: (() => void) | undefined;
   newRail?: boolean;
   recentDrafts?: ReactNode;
 }) {
-  function entry(key: Destination) {
-    if (hideSettings && surface !== "settings" && key === "settings") return null;
-    const target = destinations[key];
-    const current = key === surface ? "page" : key === "projects" && surface === "project" ? "location" : undefined;
-    const keepDraftOpen = (surface === "new" || surface === "project") && (key === "account" || key === "generate");
-    const separate = !current && (keepDraftOpen || key === "settings" || key === "help" || key === "login");
-    return (
-      <li key={key}>
-        <Link
-          href={target.href}
-          className={key === "login" ? styles.signIn : styles.navigationLink}
-          aria-current={current}
-          aria-label={newRail ? target.label + (separate ? " (opens in a new tab)" : "") : undefined}
-          title={newRail ? target.label : undefined}
-          prefetch={false}
-          {...(key === "projects" && onProjectExit ? { onNavigate: event => onProjectExit(event, target.href) } : {})}
-          target={separate ? "_blank" : undefined}
-          rel={separate ? "noopener noreferrer" : undefined}
-        >
-          <WorkspaceIcon path={target.icon} collapsedIcon={newRail ? collapsedRailIcons[key] : undefined} />
-          <span className={newRail ? styles.railLabel : undefined}>
-            {target.label}{separate && !newRail && <span className="sr-only"> (opens in a new tab)</span>}
-          </span>
-        </Link>
-      </li>
-    );
-  }
-
-  if (newRail) {
-    return (
-      <nav className={`${styles.navigation} ${styles.newNavigation}`} aria-label="Workspace">
-        <div className={styles.newNavigationTop}>
-          <div className={styles.navigationGroup}>
-            <ul role="list">
-              <li>
-                <span className={styles.navigationLink} aria-current="page">
-                  <WorkspaceIcon path="M10 4.5v11M4.5 10h11" collapsedIcon="square-pen" />
-                  <span className={styles.railLabel}>New release</span>
-                </span>
-              </li>
-              {entry("projects")}
-            </ul>
-          </div>
-          {recentDrafts && <div className={styles.recentSection}>{recentDrafts}</div>}
-        </div>
-        <div className={styles.newNavigationBottom}>
-          <ul role="list">{(["account", "generate", "settings", "help"] as const).map(entry)}</ul>
-          <div className={styles.guestFoot}>
-            <span aria-hidden="true" className={styles.guestMark}>G</span>
-            <div className={styles.guestLabel}><p>Guest Studio</p><p className={styles.guestFootNote}>Browser drafts</p></div>
-          </div>
-          <ul role="list">{entry("login")}</ul>
-        </div>
-      </nav>
-    );
-  }
+  const newRelease = <>
+    <svg data-studio-pencil="" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none"
+      stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <StudioRailLucidePaths icon="square-pen" />
+    </svg>
+    <span className={newRail ? styles.railLabel : undefined}>New release</span>
+  </>;
 
   return (
-    <nav className={styles.navigation} aria-label="Workspace">
-      <div className={styles.navigationGroup}>
-        <p aria-hidden="true" className={styles.navigationLabel}>Workspace</p>
-        <ul role="list">{(["projects", "account", "generate"] as const).map(entry)}</ul>
+    <nav className={`${styles.navigation}${newRail ? " " + styles.newNavigation : ""}`} aria-label="Workspace">
+      <div className={newRail ? styles.newNavigationTop : undefined}>
+        <div className={styles.navigationGroup}>
+          {!newRail && <p aria-hidden="true" className={styles.navigationLabel}>Workspace</p>}
+          <ul role="list">
+            <li>
+              {surface === "new"
+                ? <span className={styles.navigationLink} aria-current="page">{newRelease}</span>
+                : <Link className={styles.navigationLink} href="/studio" prefetch={false}
+                  {...(onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
+                  {newRelease}
+                </Link>}
+            </li>
+            <li>
+              <Link href={projectsHref} className={styles.navigationLink} prefetch={false}
+                aria-current={surface === "projects" ? "page" : surface === "project" ? "location" : undefined}
+                aria-label={newRail ? "Projects" : undefined} title={newRail ? "Projects" : undefined}
+                {...(onProjectExit ? { onNavigate: event => onProjectExit(event, projectsHref) } : {})}>
+                <WorkspaceIcon path="M3 5.5h4.5l1.7 2H17v8H3z" collapsedIcon={newRail ? "folder" : undefined} />
+                <span className={newRail ? styles.railLabel : undefined}>Projects</span>
+              </Link>
+            </li>
+          </ul>
+        </div>
+        {newRail && recentDrafts && <div className={styles.recentSection}>{recentDrafts}</div>}
       </div>
-      <div className={styles.navigationGroup}>
-        <p aria-hidden="true" className={styles.navigationLabel}>Studio</p>
-        <ul role="list">{(["settings", "help", "login"] as const).map(entry)}</ul>
-      </div>
+      <StudioProfileMenu currentSettings={surface === "settings"} onSignOutConfirmed={onSignOutConfirmed} />
     </nav>
   );
 }
 
 export function StudioFrame({
-  title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef, surface = "project", onProjectExit,
-  beforeIntro, recentDrafts,
+  title, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit,
+  beforeIntro, recentDrafts, onSignOutConfirmed,
 }: {
   title: string;
   lead?: string;
@@ -147,12 +100,12 @@ export function StudioFrame({
   actionLabel?: string;
   children: ReactNode;
   compact?: boolean;
-  hideSettings?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   surface?: Surface;
   onProjectExit?: ProjectExit;
   beforeIntro?: ReactNode;
   recentDrafts?: ReactNode;
+  onSignOutConfirmed?: () => void;
 }) {
   const isComposer = surface === "new";
   const brand = (
@@ -173,7 +126,7 @@ export function StudioFrame({
         <svg className={styles.disclosureChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
           fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 6 4 4 4-4" /></svg>
       </summary>
-      <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />
+      <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit} onSignOutConfirmed={onSignOutConfirmed} />
     </details>
   );
 
@@ -194,7 +147,7 @@ export function StudioFrame({
             </div>
             {surface !== "projects" && actionHref && actionLabel && (
               <Link className={`guest-quiet ${styles.secondaryAction}`} href={actionHref} prefetch={false}
-                {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
+                {...(actionHref === projectsHref && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
                 <span aria-hidden="true">←</span> {actionLabel}
               </Link>
             )}
@@ -211,11 +164,11 @@ export function StudioFrame({
               {brand}
             </div>
             <div id="studio-primary-rail">
-              <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit}
-                newRail recentDrafts={recentDrafts} />
+              <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit}
+                newRail recentDrafts={recentDrafts} onSignOutConfirmed={onSignOutConfirmed} />
             </div>
           </div>
-        ) : <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />}
+        ) : <WorkspaceNavigation surface={surface} onProjectExit={onProjectExit} onSignOutConfirmed={onSignOutConfirmed} />}
       </aside>
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         {beforeIntro}

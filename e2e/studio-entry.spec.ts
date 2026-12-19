@@ -88,10 +88,8 @@ for (const { width, height } of [
       await expect(navigation).toBeVisible();
       const projects = navigation.getByRole("link", { name: "Projects", exact: true });
       await expect(projects).toHaveAttribute("href", "/studio/projects");
-      const account = navigation.getByRole("link", { name: "Account projects (opens in a new tab)", exact: true });
-      await expect(account).toHaveAttribute("href", "/studio/account");
-      await expect(account).toHaveAttribute("target", "_blank");
-      await expect(account).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(navigation.locator('a[href="/studio/account"], a[href="/studio/generate"]')).toHaveCount(0);
+      await expect(navigation.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ })).toBeVisible();
       await page.keyboard.press("Enter");
       await expect(navigation).not.toBeVisible();
     } else {
@@ -102,7 +100,12 @@ for (const { width, height } of [
       const projects = navigation.getByRole("link", { name: "Projects", exact: true });
       await expect(projects).toHaveAttribute("href", "/studio/projects");
       await expect(projects).toHaveCSS("min-block-size", "44px");
-      await expect(navigation.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+      const accountMenu = navigation.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });
+      const signIn = navigation.getByRole("link", { name: /^Sign in/ });
+      await expect(signIn).toBeHidden();
+      await accountMenu.press("Enter");
+      await expect(signIn).toHaveAttribute("href", "/login");
+      await page.keyboard.press("Escape");
       await expect(navigation.locator('[aria-current="page"]')).toHaveText("New release");
     }
     await skip.focus();
