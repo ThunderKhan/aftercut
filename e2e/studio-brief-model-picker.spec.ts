@@ -44,25 +44,31 @@ for (const { width, theme } of [
       await expect(picker).not.toContainText(privateValue);
     }
 
-    const marks = theme === "light"
-      ? { neutral: "neutral-light.svg", openrouter: "openrouter-grape.svg" }
-      : { neutral: "neutral-dark.svg", openrouter: "openrouter-volt.svg" };
     const supported = [
-      { provider: "Google Gemini", model: "Gemini 3.8 Flash", id: "gemini-3.8-flash", mark: marks.neutral },
-      { provider: "Groq", model: "GPT-OSS 20B", id: "openai/gpt-oss-20b", mark: marks.neutral },
-      { provider: "OpenRouter", model: "GPT-OSS 20B (free variant)", id: "openai/gpt-oss-20b:free", mark: marks.openrouter },
+      { provider: "Google Gemini", model: "Gemini 3.8 Flash", id: "gemini-3.8-flash", mark: "brief-gemini.svg" },
+      { provider: "Groq", model: "GPT-OSS 20B", id: "openai/gpt-oss-20b", mark: "brief-groq.svg" },
+      {
+        provider: "OpenRouter", model: "GPT-OSS 20B (free variant)", id: "openai/gpt-oss-20b:free",
+        mark: theme === "light" ? "openrouter-grape.svg" : "openrouter-volt.svg",
+      },
     ] as const;
     await expect(picker.getByRole("region")).toHaveCount(supported.length);
     for (const { provider, model, id, mark } of supported) {
       const group = picker.getByRole("region", { name: provider, exact: true });
       const option = group.getByRole("button", { name: model, exact: true });
-      await expect(group.getByRole("heading", { name: provider, exact: true })).toBeVisible();
+      const heading = group.getByRole("heading", { name: provider, exact: true });
+      await expect(heading).toBeVisible();
       await expect(group.getByRole("button")).toHaveCount(1);
       await expect(option).toBeVisible();
       await expect(option).toBeDisabled();
       await expect(option).toHaveAccessibleDescription(id + " Unavailable");
       await expect(group.getByText(id, { exact: true })).toBeVisible();
-      await expect(group.locator("img").first()).toHaveAttribute("src", "/ai-identity/" + mark);
+      const logo = heading.locator("img");
+      await expect(logo).toBeVisible();
+      await expect(logo).toHaveAttribute("src", "/ai-identity/" + mark);
+      await expect.poll(() => logo.evaluate(image =>
+        image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)).toBe(true);
+      expect(await heading.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     }
     await expect(picker.getByText(/\bGrok\b/i)).toHaveCount(0);
     expect(await picker.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);

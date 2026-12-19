@@ -34,3 +34,22 @@ export const identityAssets = {
   }
 } as const;
 export type IdentityAssetId = keyof typeof identityAssets;
+
+// Fixed, hash-pinned vendor originals for the Brief provider headings only.
+// Their audited local gradient/clip definitions are not part of SVG upload intake.
+export const briefProviderBrandMarks = {
+  google: {
+    path: "/ai-identity/brief-gemini.svg",
+    width: 28,
+    height: 28,
+    source: "https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg",
+    sha256: "01821494593b81ffd7da0e08287d4735304ff6292a6903453328b9d17cf38799",
+  },
+  groq: {
+    path: "/ai-identity/brief-groq.svg",
+    width: 33,
+    height: 33,
+    source: "https://groq.com/favicon.svg",
+    sha256: "62f86752be058119931605a9b068496dc931ccb3d8210614ea373f11fdeef6a1",
+  },
+} as const;

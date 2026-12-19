@@ -6,7 +6,7 @@ import type { RefObject } from "react";
 
 import type { ModelAccess } from "@/app/settings/model-access";
 import { providerCatalog, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
-import { identityAssets } from "@/services/identity/asset-manifest";
+import { briefProviderBrandMarks, identityAssets } from "@/services/identity/asset-manifest";
 import { resolveInferenceIdentity, resolveProviderIdentity, type IdentityTheme } from "@/services/identity/registry";
 
 import styles from "./brief-model-picker.module.css";
@@ -54,11 +54,12 @@ export function BriefModelPicker({
       <div className={styles.groupList}>
         {groups.map(group => {
           const provider = resolveProviderIdentity(group.id, theme);
+          const headingMark = group.id === "google" || group.id === "groq" ? briefProviderBrandMarks[group.id].path : provider.mark;
           const providerId = "studio-brief-model-provider-" + group.id;
           return (
             <section key={group.id} className={styles.group} aria-labelledby={providerId}>
               <h3 id={providerId} className={styles.provider}>
-                <Image className={styles.providerMark} src={provider.mark} alt="" width={24} height={24} unoptimized />
+                <Image className={styles.providerMark} src={headingMark} alt="" width={24} height={24} unoptimized />
                 {group.displayName}
               </h3>
               <ul role="list" className={styles.models}>
