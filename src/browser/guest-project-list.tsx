@@ -315,11 +315,13 @@ export function GuestProjectList() {
       {outcome.kind === "loaded" && <>
         {all.length === 0 && (
           <div className={styles.empty}>
-            <h3 className="sr-only">No local drafts yet.</h3>
+            <div className={styles.emptyCopy}>
+              <h3>Start your first release</h3>
+              <Link className="studio-primary" href="/studio" prefetch={false}>New release</Link>
+            </div>
             <div className={styles.emptyHero} data-empty-release-hero>
               <Image loading="eager" alt="" src="/landing-tempo/media/form.webp" width={1152} height={648} unoptimized />
             </div>
-            {newRelease}
           </div>
         )}
         {all.length > 0 && <div className={styles.controls}>
