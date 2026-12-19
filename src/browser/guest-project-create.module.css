@@ -263,7 +263,7 @@
 .review a { color: var(--studio-link); text-decoration: underline; text-underline-offset: .17em; }
 .dialogLinks { display: flex; align-items: center; gap: .5rem .75rem; flex-wrap: wrap; font-size: .85rem; }
 .field { display: grid; gap: .35rem; inline-size: 100%; min-inline-size: 0; font-size: .86rem; }
-.field > span { font-weight: 590; }
+.field > span, .review[aria-labelledby="studio-send-title"] .field > label { font-weight: 590; }
 .field :is(input,select) {
   inline-size: 100%;
   min-inline-size: 0;
@@ -314,6 +314,80 @@
 .manual { padding: .2rem 0 .3rem; }
 .check { display: flex; align-items: baseline; gap: .5rem; color: var(--secondary); font-size: .86rem; line-height: 1.5; }
 .check input { accent-color: var(--studio-link); }
+/* Only the post-arrow review; leave the separately opened settings dialog alone. */
+.review[aria-labelledby="studio-send-title"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+.review[aria-labelledby="studio-send-title"] .dialogHeader > h2 { min-inline-size: 0; }
+.review[aria-labelledby="studio-send-title"] :is(.manual, .reviewForm) {
+  inline-size: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .625rem;
+}
+.review[aria-labelledby="studio-send-title"] .manual { padding: 0; }
+.review[aria-labelledby="studio-send-title"] .check {
+  align-items: flex-start;
+  min-block-size: 2.75rem;
+  padding-block: .625rem;
+}
+.review[aria-labelledby="studio-send-title"] .check input {
+  flex: none;
+  margin-block-start: .225rem;
+}
+.review[aria-labelledby="studio-send-title"] .check span { min-inline-size: 0; }
+
+.transferSummary {
+  display: grid;
+  gap: .375rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: .625rem .75rem;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--studio-rule);
+  border-radius: .5rem;
+  font-size: .83rem;
+  line-height: 1.45;
+}
+.transferSummary :is(h3, legend) { font-weight: 620; }
+.transferSummary :is(dl, dl > div) { display: grid; min-inline-size: 0; gap: .25rem .75rem; }
+.transferSummary dt { color: var(--muted); font-weight: 560; }
+.transferSummary :is(dd, code) { min-inline-size: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.reviewSupport {
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .125rem .75rem;
+  padding-block-start: .375rem;
+  color: var(--muted);
+  border-block-start: 1px solid var(--studio-rule);
+  font-size: .83rem;
+  line-height: 1.45;
+}
+.reviewSupport > :is(.dialogLinks, p, small) { flex-basis: 100%; }
+.reviewSupport .dialogLinks { gap: .125rem .75rem; }
+.reviewSupport :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+}
+
+@media (min-width: 24rem) {
+  .transferSummary :is(dl:has(> dt), dl > div) { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
+}
+@media (max-width: 25rem) {
+  .review[aria-labelledby="studio-send-title"] :global(.studio-primary) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    white-space: normal;
+  }
+}
 @media (max-width: 25rem) {
   .steps li { font-size: .74rem; gap: .25rem; }
   .steps li span { inline-size: 1.2rem; block-size: 1.2rem; }

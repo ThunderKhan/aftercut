@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+
+for (const width of [320, 1440]) {
+  test(`unavailable Quick generation opens a focused local-save decision at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const posted: string[] = [];
+    // The production test server is intentionally not connected to any provider.
+    // Block the request as a second guard and count even an attempted dispatch.
+    await context.route("**/api/generate**", route => {
+      if (route.request().method() === "POST") posted.push(route.request().url());
+      return route.abort();
+    });
+    await page.goto("/studio");
+
+    const brief = page.getByRole("region", { name: "Release brief", exact: true });
+    const prompt = brief.getByRole("textbox", { name: "Release prompt", exact: true });
+    const draftPrompt = "A musician finds a forgotten cassette on her way home.";
+    await prompt.fill(draftPrompt);
+    const arrow = brief.getByRole("button", { name: "Generate release kit", exact: true });
+    const review = page.getByRole("dialog", { name: "Save draft on this device", exact: true });
+    const heading = review.getByRole("heading", { name: "Save draft on this device", exact: true });
+    const save = review.getByRole("button", { name: "Save draft on this device", exact: true });
+
+    await arrow.press("Enter");
+    await expect(review).toBeVisible();
+    await expect(heading).toBeFocused();
+    await expect(review.getByText(/Quick generation isn’t available here/)).toBeVisible();
+    await expect(save).toBeVisible();
+    await expect(save).toBeEnabled();
+    await expect(review.getByRole("button", { name: "Send and generate" })).toHaveCount(0);
+    await expect(review.getByRole("textbox", { name: "Public topic" })).toHaveCount(0);
+    const settings = review.getByRole("link", { name: /Settings/ });
+    await expect(settings).toBeVisible();
+    const saveBox = (await save.boundingBox())!;
+    const settingsBox = (await settings.boundingBox())!;
+    expect(settingsBox.y).toBeGreaterThanOrEqual(saveBox.y + saveBox.height);
+    expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expect(review).toBeHidden();
+    await expect(arrow).toBeFocused();
+    await expect(prompt).toHaveValue(draftPrompt);
+
+    const model = brief.getByRole("button", { name: "Choose model", exact: true });
+    await model.press("Enter");
+    await expect(heading).toBeFocused();
+    await review.getByRole("button", { name: "Back to prompt", exact: true }).press("Enter");
+    await expect(review).toBeHidden();
+    await expect(model).toBeFocused();
+    await expect(prompt).toHaveValue(draftPrompt);
+
+    await arrow.press("Enter");
+    await review.getByRole("textbox", { name: "Draft name (optional)", exact: true }).fill("Cassette rehearsal");
+    await save.click();
+    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
+    await expect(page.getByRole("heading", { name: "Cassette rehearsal", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Brief & artwork", exact: true }).click();
+    await page.getByText("Release context", { exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Creative brief", exact: true })).toHaveValue(draftPrompt);
+    expect(posted).toEqual([]);
+  });
+}

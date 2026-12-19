@@ -99,8 +99,18 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     await expect(row(textFile.name)).toBeVisible();
 
     const review = await openReleaseReview(page);
-    await expect(review.getByRole("link", { name: /Sign in/ })).toBeVisible();
-    await expect(review.getByText("Live generation isn’t configured here.", { exact: false })).toBeVisible();
+    const save = review.getByRole("button", { name: "Save draft on this device", exact: true });
+    await expect(review).toHaveAccessibleName("Save draft on this device");
+    await expect(save).toBeVisible();
+    await expect(review.getByText("Quick generation isn’t available here", { exact: false })).toBeVisible();
+    await expect(review.getByText("Write manually", { exact: true })).toHaveCount(0);
+    const primary = await save.elementHandle();
+    for (const name of ["Sign in", "Owner setup", "Settings"]) {
+      const link = review.getByRole("link", { name: name + " (opens in a new tab)", exact: true });
+      await expect(link).toBeVisible();
+      expect(await link.evaluate((node, button) => Boolean(button &&
+        (button.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)), primary)).toBe(true);
+    }
     await expect(review.getByRole("button", { name: "Send and generate" })).toHaveCount(0);
     expect(modelRequests).toEqual([]);
     await review.getByRole("button", { name: "Back to prompt", exact: true }).click();
@@ -110,9 +120,10 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
     await openReleaseReview(page);
-    await review.getByText("Write manually", { exact: true }).click();
     const keepImage = review.getByRole("checkbox", { name: /Keep a resized still/ });
     const keepText = review.getByRole("checkbox", { name: /Keep text files in this browser/ });
+    await expect(keepImage).toBeVisible();
+    await expect(keepText).toBeVisible();
     await expect(keepImage).toHaveAccessibleName(/pier-still\.jpg/);
     await expect(keepImage).not.toBeChecked();
     await expect(keepText).not.toBeChecked();
@@ -121,7 +132,7 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
       await keepText.check();
     }
     await review.getByRole("textbox", { name: "Draft name (optional)" }).fill("Ferry rehearsal");
-    await review.getByRole("button", { name: "Save local draft" }).click();
+    await save.click();
     await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Ferry rehearsal", level: 1 })).toBeVisible();
