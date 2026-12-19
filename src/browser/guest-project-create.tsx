@@ -8,12 +8,15 @@ import { ProviderKeyManager } from "@/app/settings/provider-settings";
 import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
+import { BriefPublicReferenceControls } from "@/browser/brief-public-reference-controls";
+import {
+  briefImageLimit, briefReferenceAccept, briefTextLimit, prepareBriefReferenceFiles,
+  type BriefReference, type BriefReferenceIssue,
+} from "@/browser/brief-reference-files";
 import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
-import { prepareArtwork } from "@/browser/prepare-artwork";
 import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
 import { ProviderModelPicker } from "@/components/inference-identity/ProviderModelPicker";
-import { artworkErrorMessage } from "@/services/artwork";
 import { byokPublicInput, byokTopicLength } from "@/services/generation/byok-quick";
 import { requestedOutputLanguage } from "@/services/generation/quick-language";
 import { guestProjectDraft, guestProjectFormats, guestTopicLimit, type GuestProject } from "@/services/guest-project";
@@ -25,8 +28,6 @@ const promptLimit = contextScalarFields[0][2];
 const subscribeReady = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
-
-type Reference = { name: string; prepared: Awaited<ReturnType<typeof prepareArtwork>> & { resized: Blob } };
 
 function ReferenceStill({ blob }: { blob: Blob }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -68,11 +69,16 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
   const [manualTitle, setManualTitle] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [reference, setReference] = useState<Reference | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(true);
+  const [references, setReferences] = useState<BriefReference[]>([]);
+  const [hiddenPreviews, setHiddenPreviews] = useState<string[]>([]);
+  const [primaryId, setPrimaryId] = useState<string | null>(null);
   const [keepStill, setKeepStill] = useState(false);
+  const [keepTextFiles, setKeepTextFiles] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [artworkError, setArtworkError] = useState("");
+  const [referenceIssues, setReferenceIssues] = useState<BriefReferenceIssue[]>([]);
+  const images = references.filter(item => item.kind === "image");
+  const textFiles = references.filter(item => item.kind === "text");
+  const primaryImage = images.find(item => item.id === primaryId) ?? images[0];
   const [reviewOpen, setReviewOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -112,36 +118,43 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
     if (quickResult) heading.current?.focus();
   }, [quickResult]);
   const draftExit = useGuestDraftExit({
-    dirty: Boolean(prompt.trim() || manualTitle.trim() || format || languageChoice || reference || preparing),
+    dirty: Boolean(prompt.trim() || manualTitle.trim() || format || languageChoice || references.length || preparing),
     heading, guardDocument: !quickResult,
-    description: "Your release prompt and any selected reference will be lost. Keep editing to save this draft first.",
+    description: "Your release prompt and any attached files will be lost. Keep editing to save a draft first.",
   });
 
-  async function chooseReference(file: File) {
+  async function chooseReferences(files: File[]) {
+    if (!files.length || reading.current || busy.current) return;
     const version = ++selection.current;
     reading.current = true;
     setPreparing(true);
-    setArtworkError("");
     try {
-      const prepared = await prepareArtwork(file, "keep-resized");
+      const { items, issues } = await prepareBriefReferenceFiles(files, references);
       if (selection.current !== version) return;
-      if (!prepared.resized) {
-        setArtworkError("Could not prepare the reference still.");
-        return;
+      setReferences(current => [...current, ...items]);
+      setReferenceIssues(issues);
+      if (items.some(item => item.kind === "text")) setKeepTextFiles(false);
+    } catch {
+      if (selection.current === version) {
+        setReferenceIssues([{ id: "unavailable", name: "Files", message: "Could not check these files. Try again." }]);
       }
-      setReference({ name: file.name, prepared: { ...prepared, resized: prepared.resized } });
-      setKeepStill(false);
-      setPreviewOpen(true);
-    } catch (cause) {
-      if (selection.current === version) setArtworkError(artworkErrorMessage(cause));
     } finally {
       if (selection.current === version) { reading.current = false; setPreparing(false); }
     }
   }
 
+  function removeReference(item: BriefReference) {
+    if (reading.current || busy.current) return;
+    setReferences(current => current.filter(file => file.id !== item.id));
+    setHiddenPreviews(current => current.filter(id => id !== item.id));
+    if (item.id === primaryImage?.id) { setPrimaryId(null); setKeepStill(false); }
+    if (item.kind === "text") setKeepTextFiles(false);
+    attach.current?.focus();
+  }
+
   function review(trigger: HTMLElement) {
     const next = dialog.current;
-    if (!ready || !next || next.open || busy.current) return;
+    if (!ready || !next || next.open || busy.current || reading.current) return;
     if (preparedPrompt.current !== prompt) {
       // This is a fresh Studio prompt, never a loaded browser draft. A short
       // valid candidate is visible and editable before the user explicitly
@@ -175,7 +188,8 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
     setError("");
     try {
       const project = await createGuestProject(draft.data, context.data.brief,
-        reference ? { prepared: reference.prepared, keepImage: keepStill } : undefined);
+        primaryImage ? { prepared: primaryImage.prepared, keepImage: keepStill } : undefined,
+        keepTextFiles ? textFiles.map(file => file.prepared) : []);
       draftExit.allowExit();
       router.push("/studio/project/" + project.id);
     } catch (cause) {
@@ -234,7 +248,7 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
               <span className={styles.mode} title="Quick makes a release kit from a short public topic. Deep is not available yet.">Quick</span>
               {quickAccess.state === "ready" && !reviewOpen ? <div className={styles.inlinePicker}>{picker(true)}</div> : (
                 <button type="button" className={styles.modelButton} aria-haspopup="dialog"
-                  disabled={!ready} onClick={event => review(event.currentTarget)}>
+                  disabled={!ready || preparing} onClick={event => review(event.currentTarget)}>
                   Choose model<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
                     strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
                 </button>
@@ -250,40 +264,67 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
         </section>
 
         <section className={styles.attachmentPanel} aria-label="Reference artwork"
-          data-has-reference={reference ? "true" : undefined}>
+          data-has-reference={references.length ? "true" : undefined}>
           <div className={styles.attachmentIntro}>
-            <h2>{reference ? "Reference still" : "Add a reference still"}</h2>
-            <p id="studio-reference-help">Optional. PNG or JPEG up to 5 MiB and 12 megapixels. Files stay on this device.</p>
+            <h2>Reference files</h2>
+            <p>Add images or notes that help describe the release.</p>
           </div>
-          <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference still"
-            accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={!ready || preparing}
-            onChange={event => { const file = event.currentTarget.files?.item(0); event.currentTarget.value = "";
-              if (file) void chooseReference(file); }} />
-          {reference && (
-            <section className={styles.reference} aria-label="Optional reference">
-              <div id="studio-reference-image" hidden={!previewOpen}>{previewOpen && <ReferenceStill blob={reference.prepared.resized} />}</div>
-              <p dir="auto" className={styles.filename}>{reference.name}</p>
-              <button type="button" className={styles.quiet} aria-expanded={previewOpen} aria-controls="studio-reference-image"
-                aria-label={previewOpen ? "Hide reference" : "Show reference"}
-                title={previewOpen ? "Hide reference" : "Show reference"} onClick={() => setPreviewOpen(value => !value)}>
-                {previewOpen ? "Hide" : "Show"}
-              </button>
-              <button type="button" className={styles.iconButton} aria-label="Remove reference" title="Remove reference"
-                disabled={preparing} onClick={() => {
-                  selection.current += 1; setReference(null); setKeepStill(false); setArtworkError("");
-                  attach.current?.focus();
-                }}>
-                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor"
-                  strokeWidth="1.5" strokeLinecap="round"><path d="m5.5 5.5 9 9m0-9-9 9" /></svg>
-              </button>
-            </section>
-          )}
+          <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference files"
+            accept={briefReferenceAccept} multiple disabled={!ready || preparing} aria-describedby="studio-reference-help"
+            onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = "";
+              void chooseReferences(files); }} />
           <button ref={attach} type="button" className={styles.attachmentButton} onClick={() => fileInput.current?.click()}
             disabled={!ready || preparing} aria-describedby="studio-reference-help">
-            {reference ? "Replace reference" : "Attach reference"}
+            Attach files
           </button>
-          {preparing && <p role="status" className={styles.feedback}>Preparing reference on this device…</p>}
-          {artworkError && <p role="alert" className={styles.feedback}>{artworkError}</p>}
+          <details className={styles.referenceLimits}>
+            <summary>File limits and privacy</summary>
+            <p id="studio-reference-help">Up to {briefImageLimit} PNG or JPEG images (5 MiB and 12 megapixels each) and {briefTextLimit} UTF-8 TXT files (128 KiB each). Files stay on this device.</p>
+          </details>
+          {references.length > 0 && <ul role="list" className={styles.referenceList} aria-label="Attached files">
+            {references.map(item => {
+              const previewOpen = item.kind === "image" && !hiddenPreviews.includes(item.id);
+              const isPrimary = item.id === primaryImage?.id;
+              return <li key={item.id} className={styles.referenceRow}>
+                {item.kind === "image" ? (
+                  <div id={"studio-reference-" + item.id} hidden={!previewOpen}>
+                    {previewOpen && <ReferenceStill blob={item.prepared.resized} />}
+                  </div>
+                ) : <span className={styles.fileType}>TXT</span>}
+                <div className={styles.referenceMeta}>
+                  <p dir="auto" title={item.name} className={styles.filename}>{item.name}</p>
+                  <p className={styles.muted}>{item.kind === "text" ? "Private text" : isPrimary ? "Draft reference" : "This tab only"}</p>
+                </div>
+                <div className={styles.referenceActions}>
+                  {item.kind === "image" && <button type="button" className={styles.quiet} aria-expanded={previewOpen}
+                    aria-controls={"studio-reference-" + item.id} aria-label={`${previewOpen ? "Hide" : "Show"} reference: ${item.name}`}
+                    onClick={() => setHiddenPreviews(current => previewOpen ? [...current, item.id] : current.filter(id => id !== item.id))}>
+                    {previewOpen ? "Hide" : "Show"}
+                  </button>}
+                  {item.kind === "image" && images.length > 1 && <button type="button" className={styles.quiet} aria-pressed={isPrimary}
+                    aria-label={`Use as draft reference: ${item.name}`} disabled={preparing}
+                    onClick={() => { if (!isPrimary) { setPrimaryId(item.id); setKeepStill(false); } }}>
+                    Use for draft
+                  </button>}
+                  <button type="button" className={styles.iconButton} aria-label={`Remove file: ${item.name}`} title="Remove file"
+                    disabled={preparing} onClick={() => removeReference(item)}>
+                    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor"
+                      strokeWidth="1.5" strokeLinecap="round"><path d="m5.5 5.5 9 9m0-9-9 9" /></svg>
+                  </button>
+                </div>
+              </li>;
+            })}
+          </ul>}
+          {referenceIssues.length > 0 && <ul role="list" className={styles.referenceList} aria-label="Files not attached">
+            {referenceIssues.map(issue => <li key={issue.id} className={styles.referenceError}>
+              <p role="alert"><bdi>{issue.name}</bdi>: {issue.message}</p>
+              <button type="button" className={styles.quiet} aria-label={`Dismiss file error: ${issue.name}`} disabled={preparing} onClick={() => {
+                setReferenceIssues(current => current.filter(entry => entry.id !== issue.id));
+                attach.current?.focus();
+              }}>Dismiss</button>
+            </li>)}
+          </ul>}
+          {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
 
         <dialog ref={dialog} className={styles.review} aria-labelledby="studio-send-title"
@@ -321,6 +362,8 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
                     onChange={event => { quickSetTopic(event.currentTarget.value); quickSetConsent(false); }} />
                   <small id="studio-public-topic-help">Only send text you’re comfortable sharing. Shorten to one public line, up to 280 characters. Files and saved private drafts aren’t sent.</small>
                 </label>
+                <BriefPublicReferenceControls files={references} topic={quickTopic} disabled={quickPending}
+                  onChange={value => { quickSetTopic(value); quickSetConsent(false); }} />
                 <div className={styles.dialogLinks}>
                   {mayCheckAccess && <button className="guest-quiet" type="button" onClick={quickCheckAccess}
                     disabled={quickAccess.state === "checking" || quickPending}>
@@ -397,11 +440,18 @@ export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean
                   <input value={manualTitle} maxLength={guestTopicLimit} autoComplete="off" disabled={saving}
                     onChange={event => setManualTitle(event.currentTarget.value)} placeholder="Untitled release" />
                 </label>
-                {reference && (
+                {primaryImage && (
                   <label className={styles.check}>
                     <input type="checkbox" checked={keepStill} disabled={saving || preparing}
                       onChange={event => setKeepStill(event.currentTarget.checked)} />
-                    <span>Keep a resized still with this draft. Otherwise, only its colors are saved.</span>
+                    <span>Keep a resized still with this draft: <bdi>{primaryImage.name}</bdi>. Otherwise, only its colors are saved. Other images are not saved.</span>
+                  </label>
+                )}
+                {textFiles.length > 0 && (
+                  <label className={styles.check}>
+                    <input type="checkbox" checked={keepTextFiles} disabled={saving || preparing}
+                      onChange={event => setKeepTextFiles(event.currentTarget.checked)} />
+                    <span>Keep text files in this browser until I remove them or delete the draft.</span>
                   </label>
                 )}
                 <button type="button" className="guest-quiet" onClick={() => void saveLocal()} disabled={saving || preparing}>

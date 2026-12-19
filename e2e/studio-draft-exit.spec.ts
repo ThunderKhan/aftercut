@@ -121,13 +121,14 @@ test("a selected still counts as unsaved even when the title is empty", async ({
     return canvas.toDataURL().split(",")[1];
   });
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Attach reference" }).click();
+  const references = page.getByRole("region", { name: "Reference artwork", exact: true });
+  await references.getByRole("button", { name: "Attach files", exact: true }).click();
   await (await chooser).setFiles({ name: "local-still.png", mimeType: "image/png", buffer: Buffer.from(bits!, "base64") });
-  await expect(page.getByRole("img", { name: "Selected reference still" })).toHaveJSProperty("width", 8);
+  await expect(references.getByText("local-still.png", { exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Projects", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Keep editing", exact: true }).click();
-  await expect(page.getByText("local-still.png", { exact: true })).toBeVisible();
+  await expect(references.getByText("local-still.png", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toHaveValue("");
 });

@@ -120,33 +120,126 @@
   background: color-mix(in srgb, var(--studio-raised, var(--canvas)), var(--ink) 7%);
 }
 .attachmentPanel button:disabled { opacity: .65; }
-.attachmentPanel[data-has-reference] { min-block-size: 0; }
-.attachmentPanel[data-has-reference] .attachmentIntro { justify-self: start; text-align: start; }
-.attachmentPanel[data-has-reference] .attachmentButton { justify-self: start; }
-.attachmentPanel .feedback { max-inline-size: 100%; overflow-wrap: anywhere; }
-.reference {
-  display: flex;
-  align-items: center;
-  gap: .25rem clamp(.25rem, 1.5vw, .55rem);
-  min-inline-size: 0;
-  inline-size: 100%;
+.attachmentPanel[data-has-reference] {
+  min-block-size: 0;
+  justify-items: stretch;
 }
-.reference > :first-child { flex: none; }
+.attachmentPanel[data-has-reference] .attachmentIntro { text-align: start; }
+.attachmentPanel[data-has-reference] .attachmentButton { justify-self: start; }
+.attachmentPanel :is(.feedback, .referenceFeedback) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--muted);
+  font-size: .83rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.attachmentPanel .referenceLimits {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--muted);
+  font-size: .8rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.referenceLimits > summary {
+  min-block-size: 1.5rem;
+  color: var(--secondary);
+  font-weight: 560;
+}
+.referenceLimits[open] { display: grid; gap: .25rem; }
+.referenceList {
+  --reference-glyph: clamp(2rem, 11vw, 2.75rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.referenceRow {
+  display: grid;
+  grid-template-columns: var(--reference-glyph) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .125rem clamp(.375rem, 1.5vw, .75rem);
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  padding-block: .125rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+.referenceRow :is(.thumbnail, .fileType) { grid-column: 1; }
 .thumbnail {
-  inline-size: clamp(2.5rem, 12vw, 3.25rem);
-  aspect-ratio: 16 / 9; object-fit: contain; border-radius: .3rem;
+  display: block;
+  inline-size: var(--reference-glyph, 2.75rem);
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: .3rem;
+}
+.fileType {
+  display: grid;
+  place-items: center;
+  inline-size: var(--reference-glyph);
+  min-block-size: 1.5rem;
+  border-radius: .3rem;
+  background: var(--studio-raised, var(--canvas));
+  color: var(--secondary);
+  font-size: .65rem;
+  font-weight: 620;
+}
+.referenceMeta {
+  grid-column: 2;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: .76rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .filename {
-  flex: 1 1 auto; min-inline-size: 0;
-  color: var(--secondary); font-size: .83rem; font-weight: 560;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-inline-size: 0;
+  color: var(--ink);
+  font-size: .83rem;
+  font-weight: 560;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.referenceActions {
+  grid-column: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .125rem;
+}
+.referenceRow button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+.referenceError {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .375rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--studio-rule);
+  color: var(--secondary);
+  font-size: .8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.referenceError > :not(button) { min-inline-size: 0; }
+.referenceError button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+@media (max-width: 25rem) {
+  .referenceRow { grid-template-columns: var(--reference-glyph) minmax(0, 1fr); }
+  .referenceActions { grid-column: 2; justify-content: flex-start; }
 }
 @media (min-width: 27rem) {
   .attachmentPanel[data-has-reference] {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
   }
-  .attachmentPanel[data-has-reference] > :is(.attachmentIntro, .feedback) { grid-column: 1 / -1; }
+  .attachmentPanel[data-has-reference] > .attachmentButton { justify-self: end; }
+  .attachmentPanel[data-has-reference] > :is(.referenceLimits, .referenceList, .feedback, .referenceFeedback) {
+    grid-column: 1 / -1;
+  }
 }
 .review {
   position: fixed;
@@ -184,6 +277,39 @@
 }
 .options { inline-size: 100%; border-block-start: 1px solid var(--studio-rule); }
 .options > summary { min-block-size: 2.75rem; padding: .65rem 0; font-size: .86rem; font-weight: 560; }
+.publicReferences {
+  inline-size: 100%;
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--studio-rule);
+  color: var(--secondary);
+  font-size: .83rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.publicReferences > summary {
+  min-block-size: 2.75rem;
+  padding-block: .625rem;
+  color: var(--ink);
+  font-size: .86rem;
+  font-weight: 560;
+}
+.publicReferences[open] { display: grid; gap: .375rem; }
+.publicReferences > ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.publicReferences > ul > li {
+  min-inline-size: 0;
+  padding: .375rem .625rem;
+  border-inline-start: 2px solid var(--studio-field-border);
+  border-radius: .25rem;
+  background: var(--studio-raised, var(--canvas));
+}
+.publicReferences [role="status"] { color: var(--muted); }
 .optionsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
 .manual { padding: .2rem 0 .3rem; }
 .check { display: flex; align-items: baseline; gap: .5rem; color: var(--secondary); font-size: .86rem; line-height: 1.5; }

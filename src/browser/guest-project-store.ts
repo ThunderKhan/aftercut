@@ -7,7 +7,7 @@ import {
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit } from "@/services/generation/quick";
 import { changeSectionLock, type ReleaseSection } from "@/services/generation/section-change";
-import { privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
+import { preparedTextSource, privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
 import {
   asReleaseContextDraft, normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
@@ -217,11 +217,22 @@ export async function createGuestProject(
   input: unknown,
   privateBrief = "",
   reference?: { readonly prepared: Awaited<ReturnType<typeof prepareArtwork>>; readonly keepImage: boolean },
+  textReferences: readonly PreparedTextSource[] = [],
 ): Promise<GuestProject> {
   const draft = guestProjectDraft.parse(input);
   const context = privateBrief.trim()
     ? releaseContextDraft.parse({ ...asReleaseContextDraft(), brief: privateBrief })
     : null;
+  if (textReferences.length > privateTextSourceLimit) throw new GuestProjectError("write");
+  const preparedTexts: PreparedTextSource[] = [];
+  for (const textReference of textReferences) {
+    const parsed = preparedTextSource.safeParse(textReference);
+    if (!parsed.success || parsed.data.kind !== "txt") throw new GuestProjectError("write");
+    const prepared = parsed.data;
+    if (preparedTexts.some(({ name, kind, text }) =>
+      name === prepared.name && kind === prepared.kind && text === prepared.text)) throw new GuestProjectError("write");
+    preparedTexts.push(prepared);
+  }
   let artwork: GuestProject["artwork"];
   let resized: Blob | undefined;
   if (reference) {
@@ -253,10 +264,13 @@ export async function createGuestProject(
         : undefined;
       const sourceIds = releaseContextData(releaseContext).evidence.map(({ id }) => id);
       if (artwork) sourceIds.push(artwork.id);
+      const textSources = preparedTexts.map(prepared => retainPrivateTextSource(prepared, "until-removed", now, () => crypto.randomUUID()));
+      for (const source of textSources) sourceIds.push(...source.spans.map(({ id }) => id));
       const created = guestProject.parse({
         ...draft,
         ...(releaseContext ? { releaseContext } : {}),
         ...(artwork ? { artwork } : {}),
+        ...(textSources.length ? { textSources } : {}),
         ...(sourceIds.length ? { sourceIds } : {}),
         schemaVersion: 1,
         id: crypto.randomUUID(),
