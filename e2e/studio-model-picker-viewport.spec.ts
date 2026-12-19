@@ -1,14 +1,18 @@
 import { expect, test, type Locator } from "@playwright/test";
 
-function box(locator: Locator) {
-  return locator.evaluate(element => {
+function box(locator: Locator, documentSpace = false) {
+  return locator.evaluate((element, documentSpace) => {
     const { x, y, width, height } = element.getBoundingClientRect();
-    return { x, y, width, height };
-  });
+    return { x, y: y + (documentSpace ? window.scrollY : 0), width, height };
+  }, documentSpace);
 }
 
 function assertClose(actual: number, expected: number, tolerance = 1) {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
+}
+
+function assertSameBox(actual: Awaited<ReturnType<typeof box>>, expected: Awaited<ReturnType<typeof box>>) {
+  for (const property of ["x", "y", "width", "height"] as const) assertClose(actual[property], expected[property]);
 }
 
 test("Studio model picker fits a short viewport without growing the composer or moving its reference panel", async ({ page }) => {
@@ -42,13 +46,19 @@ test("Studio model picker fits a short viewport without growing the composer or 
   await expect(picker).toBeVisible();
 
   const floating = await box(picker);
+  const idealWidth = await page.evaluate(() => {
+    const viewportWidth = window.visualViewport?.width ?? document.documentElement.clientWidth;
+    return Math.min(14.5 * parseFloat(getComputedStyle(document.documentElement).fontSize), viewportWidth - 20);
+  });
+  assertClose(floating.width, idealWidth);
   expect(floating.y).toBeGreaterThanOrEqual(0);
   expect(floating.y + floating.height).toBeLessThanOrEqual(anchor.y + 1);
-  expect(floating.x).toBeGreaterThanOrEqual(0);
-  expect(floating.x + floating.width).toBeLessThanOrEqual(width);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-  assertClose((await box(brief)).height, closedComposer.height);
-  assertClose((await box(references)).y, closedReferences.y);
+  expect(floating.x).toBeGreaterThanOrEqual(9);
+  expect(floating.x + floating.width).toBeLessThanOrEqual(width - 9);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  expect(await picker.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  assertSameBox(await box(brief), closedComposer);
+  assertSameBox(await box(references), closedReferences);
   assertClose(await page.evaluate(() => window.scrollY), closedScrollY);
   await expect(prompt).toHaveValue(privateBrief);
 
@@ -70,8 +80,7 @@ test("Studio model picker fits a short viewport without growing the composer or 
   await expect(picker).toBeHidden();
   await expect(trigger).toBeFocused();
   await page.setViewportSize({ width, height: normalHeight });
-  const documentTop = (element: Locator) => element.evaluate(node => node.getBoundingClientRect().top + window.scrollY);
-  const normalBefore = { composer: await box(brief), references: await documentTop(references) };
+  const normalBefore = { composer: await box(brief, true), references: await box(references, true) };
   await trigger.press("Enter");
   await expect(picker).toBeVisible();
   await expect.poll(async () => {
@@ -81,8 +90,11 @@ test("Studio model picker fits a short viewport without growing the composer or 
   }).toBe(true);
 
   expect(await picker.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
-  assertClose((await box(brief)).height, normalBefore.composer.height);
-  assertClose(await documentTop(references), normalBefore.references);
+  const atNormalHeight = await box(picker);
+  assertClose(atNormalHeight.width, floating.width);
+  assertClose(atNormalHeight.x, floating.x);
+  assertSameBox(await box(brief, true), normalBefore.composer);
+  assertSameBox(await box(references, true), normalBefore.references);
   await expect(trigger).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();

@@ -61,9 +61,8 @@
 
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: .375rem;
   inline-size: 100%;
   min-inline-size: 0;
   min-block-size: 2.75rem;
@@ -81,8 +80,10 @@
 
 .row:is(:disabled, [aria-disabled="true"]) { color: var(--secondary); cursor: default; }
 .identity { display: flex; min-inline-size: 0; align-items: center; gap: .375rem; }
-.identityText { min-inline-size: 0; }
-.selectedMark { inline-size: 1rem; block-size: 1rem; justify-self: end; }
+.identityText { flex: 1; min-inline-size: 0; }
+.routeLine { display: flex; align-items: start; min-inline-size: 0; gap: .375rem; }
+.route { flex: 1; }
+.selectedMark { flex: none; inline-size: 1rem; block-size: 1rem; }
 
 .label {
   display: block;
@@ -102,23 +103,12 @@
   overflow-wrap: anywhere;
 }
 
-.row > .state { justify-self: end; text-align: end; }
-
 .picker:focus-visible, .row:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
 
 @media (hover: hover) {
   button.row:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover {
     background: var(--studio-selection, var(--canvas));
     color: var(--ink);
-  }
-}
-
-@media (max-width: 22rem) {
-  .row {
-    column-gap: .25rem;
-  }
-  .row > .state {
-    max-inline-size: 4.75rem;
   }
 }
 

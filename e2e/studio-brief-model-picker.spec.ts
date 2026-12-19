@@ -64,9 +64,13 @@ for (const { width, theme } of [
     expect(disclosure.x).toBeGreaterThanOrEqual(0);
     expect(disclosure.x + disclosure.width).toBeLessThanOrEqual(width + 1);
     expect(disclosure.y + disclosure.height).toBeLessThanOrEqual(851);
+    const expectedWidth = await page.evaluate(() => Math.min(
+      14.5 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+      (visualViewport?.width ?? document.documentElement.clientWidth) - 20,
+    ));
+    expect(Math.abs(disclosure.width - expectedWidth)).toBeLessThan(1);
     if (width > 320) {
       expect(Math.abs(disclosure.x + disclosure.width - (anchor.x + anchor.width))).toBeLessThan(8);
-      expect(disclosure.width).toBeLessThan(400);
       expect(await picker.evaluate(node => node.scrollHeight <= node.clientHeight + 1)).toBe(true);
     }
     expect(await layout()).toEqual(before);
@@ -163,3 +167,65 @@ for (const { width, theme } of [
     expect(apiRequests).toEqual([]);
   });
 }
+
+
+test("the narrow Studio model picker preserves full labels at 200% text zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/studio");
+  // This is a root-font resize in Chromium, not its browser-level zoom.
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = "200%";
+    await document.fonts.ready;
+  });
+  const brief = page.getByRole("region", { name: "Release brief", exact: true });
+  const references = page.getByRole("region", { name: "Reference files", exact: true });
+  const trigger = brief.getByRole("button", { name: "Choose model", exact: true });
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.focus();
+  const before = [await brief.boundingBox(), await references.boundingBox()];
+  const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  await trigger.press("Enter");
+  const picker = brief.getByRole("region", { name: "Choose a model", exact: true });
+  await expect(picker).toBeVisible();
+  await expect(trigger).toBeFocused();
+  expect([await brief.boundingBox(), await references.boundingBox()]).toEqual(before);
+
+  const windowFit = await picker.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    const viewportWidth = visualViewport?.width ?? document.documentElement.clientWidth;
+    return {
+      boxWidth: box.width, expectedWidth: viewportWidth - 20,
+      fitsViewport: box.left >= 9 && box.right <= viewportWidth - 9,
+      fitsContents: node.scrollWidth <= node.clientWidth + 1,
+    };
+  });
+  expect(Math.abs(windowFit.boxWidth - windowFit.expectedWidth)).toBeLessThan(1);
+  expect(windowFit.fitsViewport).toBe(true);
+  expect(windowFit.fitsContents).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(documentWidth);
+
+  for (const [name, id] of [
+    ["Gemini 3.8 Flash", "gemini-3.8-flash"],
+    ["GPT-OSS 20B", "openai/gpt-oss-20b"],
+    ["GPT-OSS 20B (free variant)", "openai/gpt-oss-20b:free"],
+  ] as const) {
+    const option = picker.getByRole("button", { name, exact: true });
+    await expect(option).toBeDisabled();
+    await expect(option).toHaveAccessibleDescription(id + " Unavailable");
+    expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const value of [name, id]) {
+      const text = option.getByText(value, { exact: true });
+      await expect(text).toBeVisible();
+      // Check actual rendered text fragments; long labels can wrap naturally.
+      expect(await text.evaluate(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const panel = node.closest("#studio-brief-model-picker")!.getBoundingClientRect();
+        return Array.from(range.getClientRects()).every(rect => rect.left >= panel.left - 1 && rect.right <= panel.right + 1);
+      })).toBe(true);
+    }
+  }
+  await trigger.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused();
+});

@@ -74,15 +74,17 @@ export function BriefModelPicker({
                           {modelMark && <Image className={styles.modelMark} src={modelMark} alt="" width={24} height={24} unoptimized />}
                           <span className={styles.identityText}>
                             <span className={styles.label} id={rowId + "-label"}>{entry.displayName}</span>
-                            <code className={styles.route} id={rowId + "-route"}>{entry.id}</code>
+                            <span className={styles.routeLine}>
+                              <code className={styles.route} id={rowId + "-route"}>{entry.id}</code>
+                              {selected && <svg className={styles.selectedMark} aria-hidden="true" viewBox="0 0 16 16"
+                                fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="m3 8 3 3 7-7" />
+                              </svg>}
+                            </span>
+                            {!selectable && <span className={showUnavailable ? styles.state : "sr-only"}
+                              id={rowId + "-state"}>{checking ? "Checking access" : "Unavailable"}</span>}
                           </span>
                         </span>
-                        {selected && <svg className={styles.selectedMark} aria-hidden="true" viewBox="0 0 16 16"
-                          fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="m3 8 3 3 7-7" />
-                        </svg>}
-                        {!selectable && <span className={showUnavailable ? styles.state : "sr-only"}
-                          id={rowId + "-state"}>{checking ? "Checking access" : "Unavailable"}</span>}
                       </button>
                     </li>
                   );

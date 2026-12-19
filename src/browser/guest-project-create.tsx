@@ -151,7 +151,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       const width = viewport?.width ?? document.documentElement.clientWidth;
       const height = viewport?.height ?? document.documentElement.clientHeight;
       const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const panelWidth = Math.max(0, Math.min(20 * rootFontSize, width - 2 * inset));
+      const panelWidth = Math.max(0, Math.min(14.5 * rootFontSize, width - 2 * inset));
       const minLeft = left + inset;
       const maxLeft = Math.max(minLeft, left + width - inset - panelWidth);
       picker.style.inlineSize = panelWidth + "px";
