@@ -24,7 +24,9 @@ export function GuideSearch({ index }: { index: readonly GuideIndexEntry[] }) {
         event.preventDefault();
         if (words.length && matches[0]) {
           window.location.hash = matches[0].id;
-          document.getElementById(matches[0].id)?.focus({ preventScroll: true });
+          const chapter = document.getElementById(matches[0].id);
+          chapter?.scrollIntoView({ block: "start" });
+          chapter?.focus({ preventScroll: true });
         }
       }}>
         <label htmlFor="aftercut-guide-search" className={styles.searchLabel}>Search guides</label>

@@ -24,8 +24,7 @@ async function localDraftContents(page: Page) {
   });
 }
 
-// Re-enable when a public entry to the preserved manual stages is restored.
-test.skip("manual stages send nothing and a failed save cannot leave an orphan draft or file", async ({ page, context }) => {
+test("manual stages send nothing and a failed save cannot leave an orphan draft or file", async ({ page, context }) => {
   const requests: string[] = [];
   await context.route(/\/api\/(?:generate(?:\/models)?|credentials)(?:\?|$)/u, route => {
     requests.push(route.request().method() + " " + route.request().url());
@@ -67,7 +66,7 @@ test.skip("manual stages send nothing and a failed save cannot leave an orphan d
   await expect(references.getByText("private-notes.txt", { exact: true })).toBeVisible();
   expect(await localDraftContents(page)).toEqual(before);
 
-  await page.getByRole("button", { name: "Continue to titles & copy", exact: true }).click();
+  await page.getByRole("button", { name: "Titles & copy", exact: true }).click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
   await page.getByRole("textbox", { name: "Description", exact: true }).fill(description);
   expect(await localDraftContents(page)).toEqual(before);

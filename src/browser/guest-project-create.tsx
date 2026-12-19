@@ -454,7 +454,16 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
         beforeIntro={
           <ol className={styles.steps} aria-label="Release progress" role="list">
             <li aria-current={stage === "brief" ? "step" : undefined}><span aria-hidden="true">01</span>Brief</li>
-            <li aria-current={stage === "copy" ? "step" : undefined}><span aria-hidden="true">02</span>Titles &amp; copy</li>
+            <li aria-current={stage === "copy" ? "step" : undefined}>
+              {stage === "brief" ? (
+                <button type="button" className={styles.manualStep}
+                  aria-description="Write your own release copy without a model"
+                  disabled={!ready || saving || preparing || quickPending || settingsOpen}
+                  onClick={() => moveToStage("copy")}>
+                  <span aria-hidden="true">02</span>Titles &amp; copy
+                </button>
+              ) : <><span aria-hidden="true">02</span>Titles &amp; copy</>}
+            </li>
             <li aria-current={stage === "review" ? "step" : undefined}><span aria-hidden="true">03</span>Review &amp; export</li>
           </ol>
         }

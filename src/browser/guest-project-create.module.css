@@ -36,6 +36,19 @@
   border: 1px solid var(--studio-field-border); border-radius: .35rem;
   font-variant-numeric: tabular-nums; font-size: .69rem; font-weight: 625;
 }
+.manualStep {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  min-block-size: 44px;
+  color: var(--studio-link);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  border-radius: .35rem;
+}
+.manualStep:disabled { color: var(--muted); text-decoration: none; }
+.manualStep:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: 3px; }
 .steps [aria-current] { color: var(--ink); font-weight: 620; }
 .steps [aria-current] span { color: var(--studio-on-action); background: var(--action); border-color: transparent; }
 .composer, .attachmentPanel {

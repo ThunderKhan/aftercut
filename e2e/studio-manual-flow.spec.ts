@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 async function countRecords(page: Page) {
@@ -71,5 +72,78 @@ for (const { width, height } of [{ width: 320, height: 430 }, { width: 1440, hei
     await expect(file).toBeVisible();
     expect(await countRecords(page)).toEqual(initialRecords);
     expect(requests).toEqual([]);
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`the existing Titles & copy step opens local-only authoring and exports saved copy at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 820 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const requests: string[] = [];
+    await context.route(/\/api\/(?:generate(?:\/models)?|credentials)(?:\?|$)/u, route => {
+      requests.push(route.request().method());
+      return route.abort();
+    });
+    await page.goto("/studio");
+    const initial = await countRecords(page);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+    const currentStep = page.getByRole("list", { name: "Release progress", exact: true }).locator('[aria-current="step"]');
+    const content = {
+      brief: "PRIVATE-BRIEF: Last frame is the old lighthouse",
+      draftName: "Night watch rehearsal",
+      title: "Night Watch | रात की पहरेदारी",
+      description: "An independent short film about the night shift.",
+    };
+
+    await field("Release prompt").fill(content.brief);
+    const manual = button("Titles & copy");
+    await expect(manual).toHaveAccessibleDescription("Write your own release copy without a model");
+    await manual.focus();
+    await manual.press("Enter");
+    await expect(page.getByRole("heading", { name: "Titles & copy", level: 1 })).toBeFocused();
+    await expect(currentStep).toContainText("Titles & copy");
+    await expect(page.getByText("Write your own release copy. Nothing is sent to a model.")).toBeVisible();
+    await field("Title").fill(content.title);
+    await field("Description").fill(content.description);
+    await field("Hashtags").fill("#NightWatch #ShortFilm");
+    await field("YouTube tags").fill("short film\nlighthouse");
+    expect(await countRecords(page)).toEqual(initial);
+
+    await button("Back to brief").press("Enter");
+    await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeFocused();
+    await expect(field("Release prompt")).toHaveValue(content.brief);
+    await manual.press("Enter");
+    await expect(field("Title")).toHaveValue(content.title);
+    await button("Review & export").press("Enter");
+    await expect(page.getByRole("heading", { name: "Review & export", level: 1 })).toBeFocused();
+    await expect(currentStep).toContainText("Review & export");
+    const draftName = field("Draft name (optional)");
+    await expect(draftName).toHaveValue("");
+    await draftName.fill(content.draftName);
+    await expect(button("Download TXT")).toHaveCount(0);
+    expect(await countRecords(page)).toEqual(initial);
+    expect(requests).toEqual([]);
+
+    await button("Save draft on this device").press("Enter");
+    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/iu);
+    expect(await countRecords(page)).toEqual({ projects: initial.projects + 1, kits: initial.kits + 1 });
+    await expect(button("Download TXT")).toHaveCount(0);
+    await button("Approve for export").press("Enter");
+    await expect(button("Download TXT")).toBeEnabled();
+
+    await page.getByRole("link", { name: "All projects", exact: true }).click();
+    await page.getByRole("main").getByRole("link", { name: content.draftName, exact: true }).click();
+    await expect(button("Download TXT")).toBeEnabled();
+    const requested = page.waitForEvent("download");
+    await button("Download TXT").press("Enter");
+    const download = await requested;
+    const exported = await readFile(await download.path(), "utf-8");
+    expect(exported).toContain(content.title);
+    expect(exported).toContain(content.description);
+    expect(exported).not.toContain(content.brief);
+    expect(exported).not.toContain(content.draftName);
+    expect(requests).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
