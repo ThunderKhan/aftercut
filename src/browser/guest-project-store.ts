@@ -218,8 +218,13 @@ export async function createGuestProject(
   privateBrief = "",
   reference?: { readonly prepared: Awaited<ReturnType<typeof prepareArtwork>>; readonly keepImage: boolean },
   textReferences: readonly PreparedTextSource[] = [],
+  manual?: ManualCopyFields,
 ): Promise<GuestProject> {
   const draft = guestProjectDraft.parse(input);
+  const checkedManual = manual === undefined ? undefined : manualCopyFields.safeParse(manual);
+  if (checkedManual && !checkedManual.success) throw new GuestProjectError("write");
+  const authored = checkedManual?.data;
+  const hasAuthoredCopy = authored !== undefined && Object.values(authored).some(value => value.trim().length > 0);
   const context = privateBrief.trim()
     ? releaseContextDraft.parse({ ...asReleaseContextDraft(), brief: privateBrief })
     : null;
@@ -253,7 +258,9 @@ export async function createGuestProject(
       resized = new Blob([bytes], { type: "image/png" });
     }
   }
-  const stores: StoreName[] = resized ? ["projects", "meta", "artwork"] : ["projects", "meta"];
+  const stores: StoreName[] = ["projects", "meta"];
+  if (resized) stores.push("artwork");
+  if (hasAuthoredCopy) stores.push("kits");
   return transact(stores, "readwrite", (tx, read, finish) => {
     const meta = tx.objectStore("meta");
     read(meta.get(guestKey), (savedOwner) => {
@@ -284,6 +291,18 @@ export async function createGuestProject(
       tx.objectStore("projects").add(created);
       if (artwork && resized) {
         tx.objectStore("artwork").add({ projectId: created.id, ownerId, artworkId: artwork.id, blob: resized });
+      }
+      if (hasAuthoredCopy) {
+        const copy = manualCopyDraft.parse({
+          ...authored, schemaVersion: 1, origin: "manual",
+          revision: crypto.randomUUID(), approvedRevision: null,
+        });
+        // The first explicit save commits copy and inputs together. There is
+        // no project record to open if any part of this transaction aborts.
+        tx.objectStore("kits").add({
+          kind: "manual-copy-v1", projectId: manualCopyKey(created.id),
+          ownerProjectId: created.id, ownerId, inputRevision: created.revision, draft: copy,
+        });
       }
       finish(created);
     });

@@ -47,7 +47,11 @@ for (const { motion, theme } of [
     const openCurrent = (await currentIcon.boundingBox())!;
     const openCurrentRow = (await current.boundingBox())!;
     const openProjectRow = (await projects.boundingBox())!;
+    await expect(avatarMark.locator("svg")).toBeVisible();
+    await expect(avatarMark).toHaveText("");
     const openAvatar = (await avatarMark.boundingBox())!;
+    expect(openAvatar.width).toBe(28);
+    expect(openAvatar.height).toBe(28);
     const openRail = (await sidebar.boundingBox())!;
     const railOrigin = openRail.x;
     const spine = railOrigin + 32;
@@ -292,7 +296,12 @@ test("mobile Studio keeps the existing Workspace disclosure, without an extra ra
   await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveCount(0);
   const disclosure = page.locator("summary").filter({ hasText: /^Workspace$/ });
   await disclosure.press("Enter");
-  const projects = page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Projects", exact: true });
+  const mobileNav = page.getByRole("navigation", { name: "Workspace", exact: true });
+  const projects = mobileNav.getByRole("link", { name: "Projects", exact: true });
+  const mobileMark = mobileNav.getByRole("button", { name: "Guest Studio menu", exact: true }).locator('[aria-hidden="true"]');
+  await expect(mobileMark.locator("svg")).toBeVisible();
+  await expect(mobileMark).toHaveText("");
+  await expect(mobileMark).toHaveCSS("width", "28px");
   await expect(projects).toBeVisible();
   await expect(projects.locator("[data-lucide]")).toHaveCount(0);
   await expect(projects.locator("svg path")).toHaveAttribute("d", "M3 5.5h4.5l1.7 2H17v8H3z");
@@ -457,6 +466,9 @@ test("an account member can sign out from the profile without a guest sign-in it
   await nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ }).click();
   const signOut = nav.getByRole("button", { name: "Sign out", exact: true });
   await expect(signOut).toBeVisible();
+  const accountMark = nav.getByRole("button", { name: "Aftercut account menu", exact: true }).locator('[aria-hidden="true"]');
+  await expect(accountMark.locator("svg")).toBeVisible();
+  await expect(accountMark).toHaveText("");
   await expect(nav.getByRole("link", { name: /^Sign in/ })).toHaveCount(0);
   const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await brief.fill("Do not lose this unsaved brief.");

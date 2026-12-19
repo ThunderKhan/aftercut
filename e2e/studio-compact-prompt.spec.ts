@@ -109,9 +109,10 @@ for (const width of [320, 1440]) {
     await expect(review.getByRole("option", { name: "From prompt (Hindi)" })).toHaveCount(1);
     await review.getByRole("combobox", { name: "Output language" }).selectOption("en");
     await expect(review.getByRole("combobox", { name: "Output language" })).toHaveValue("en");
-    await page.keyboard.press("Escape");
-    const brief = page.getByRole("region", { name: "Release brief", exact: true });
-    await expect(brief.getByRole("button", { name: "Save draft", exact: true })).toBeFocused();
+    await review.getByRole("button", { name: "Back to titles & copy", exact: true }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Titles & copy", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Back to brief", exact: true }).press("Enter");
+    await expect(page.getByRole("heading", { name: "What are you releasing?", exact: true })).toBeFocused();
     await expect(prompt).toHaveValue("A short film set at a railway station. Write in Hindi.");
     expect(requests).toEqual([]);
   });

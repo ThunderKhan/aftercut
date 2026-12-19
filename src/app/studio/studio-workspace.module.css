@@ -63,7 +63,13 @@
 .guestFoot:hover,.guestFoot[aria-expanded="true"] { background:var(--studio-selection,var(--studio-paper)); }
 .guestMark {
   display:grid; justify-self:center; place-items:center; inline-size:1.75rem; block-size:1.75rem;
-  color:var(--studio-link); background:var(--studio-selection,var(--studio-paper)); border-radius:50%;
+  color:var(--ink); background:var(--studio-raised,var(--studio-paper));
+  border:1px solid var(--studio-rule); border-radius:50%;
+}
+.guestMarkGlint { fill:var(--studio-link); }
+@media (forced-colors: active) {
+  .guestMark { color:CanvasText; background:Canvas; border-color:CanvasText; }
+  .guestMarkGlint { fill:currentColor; }
 }
 .guestLabel { display:grid; min-inline-size:0; overflow:hidden; white-space:nowrap; }
 .guestLabel > span { overflow:hidden; text-overflow:ellipsis; }
@@ -252,15 +258,9 @@
     isolation: isolate;
   }
 
-  .newNavigationTop .navigationLink svg,
-  .newNavigation .guestMark {
+  .newNavigationTop .navigationLink svg {
     inline-size: var(--sb-icon);
     block-size: var(--sb-icon);
-  }
-
-  .newNavigation .guestMark {
-    font-size: calc(var(--sb-icon) / 2);
-    line-height: 1;
   }
 
   .newNavigationTop .navigationLink[aria-current="page"] { box-shadow: none; }

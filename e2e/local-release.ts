@@ -1,9 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 
 export async function openReleaseReview(page: Page) {
-  const brief = page.getByRole("region", { name: "Release brief", exact: true });
-  await brief.getByRole("button", { name: "Save draft", exact: true }).click();
-  const review = page.getByRole("dialog", { name: "Save draft on this device", exact: true });
+  await page.getByRole("button", { name: "Continue to titles & copy", exact: true }).click();
+  await page.getByRole("button", { name: "Review & export", exact: true }).click();
+  const review = page.getByRole("region", { name: "Review and save this draft", exact: true });
   await expect(review).toBeVisible();
   return review;
 }
@@ -20,5 +20,7 @@ export async function saveBrowserDraft(page: Page, { title, prompt, format }:
   const save = review.getByRole("button", { name: "Save draft on this device", exact: true });
   if (title) await review.getByRole("textbox", { name: "Draft name (optional)" }).fill(title);
   await save.click();
-  await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
+  await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/i);
+  // Callers use this helper to prepare a saved draft for a later editing scenario.
+  await page.goto(new URL(page.url()).pathname);
 }

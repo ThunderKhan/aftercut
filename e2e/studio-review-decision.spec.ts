@@ -38,11 +38,8 @@ for (const width of [320, 1440]) {
     const draftPrompt = firstLine + "\n" + secondLine;
     await prompt.fill(firstLine);
     const arrow = brief.getByRole("button", { name: "Generate release kit", exact: true });
-    const saveDraft = brief.getByRole("button", { name: "Save draft", exact: true });
+    const enterManual = page.getByRole("button", { name: "Continue to titles & copy", exact: true });
     const referenceFiles = page.getByRole("region", { name: "Reference files", exact: true });
-    const review = page.getByRole("dialog", { name: "Save draft on this device", exact: true });
-    const heading = review.getByRole("heading", { name: "Save draft on this device", exact: true });
-    const save = review.getByRole("button", { name: "Save draft on this device", exact: true });
 
     // Enter is editing the local brief, not approval to send or to save.
     await prompt.press("End");
@@ -72,65 +69,36 @@ for (const width of [320, 1440]) {
     expect(await countLocalDrafts(page)).toBe(draftCount);
     expect(posted).toEqual([]);
 
-    await saveDraft.press("Enter");
-    await expect(notice).toHaveCount(0);
-    await expect(review).toBeVisible();
-    await expect(heading).toBeFocused();
-    await expect(review.getByText(/Quick generation isn’t available here/)).toHaveCount(0);
-    await expect(save).toBeVisible();
-    await expect(save).toBeEnabled();
-    await expect(review.getByRole("button", { name: "Send and generate" })).toHaveCount(0);
-    await expect(review.getByRole("textbox", { name: "Public topic" })).toHaveCount(0);
-    const back = review.getByRole("button", { name: "Back to prompt", exact: true });
-    await expect(back).toHaveText("Back");
-    const note = review.getByText("Links open in new tabs", { exact: true });
-    await expect(note).toHaveCount(1);
-    await expect(note).toBeVisible();
-    const saveBox = (await save.boundingBox())!;
-    await save.focus();
-    for (const [name, href] of [
-      ["Sign in", "/login"],
-      ["Owner setup", "https://github.com/ThunderKhan/aftercut/blob/main/docs/BYOK-OWNER-PREVIEW.MD"],
-      ["Settings", "/settings"],
-    ] as const) {
-      const link = review.getByRole("link", { name: name + " (opens in a new tab)", exact: true });
-      await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute("href", href);
-      await expect(link).toHaveAttribute("target", "_blank");
-      await expect(link).toHaveAttribute("rel", /noopener/);
-      const box = (await link.boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(saveBox.y + saveBox.height);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      await page.keyboard.press("Tab");
-      await expect(link).toBeFocused();
-    }
-    expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
-
-    await page.keyboard.press("Escape");
-    await expect(review).toBeHidden();
-    await expect(saveDraft).toBeFocused();
-    await expect(prompt).toHaveValue(draftPrompt);
-
     const model = brief.getByRole("button", { name: "Choose model", exact: true });
     await model.press("Enter");
     const modelPicker = brief.getByRole("region", { name: "Choose a model", exact: true });
     await expect(modelPicker).toBeVisible();
-    await expect(review).toBeHidden();
     await model.press("Enter");
     await expect(modelPicker).toBeHidden();
     await expect(model).toBeFocused();
     await expect(prompt).toHaveValue(draftPrompt);
 
-    await saveDraft.press("Enter");
-    await expect(heading).toBeFocused();
-    await expect(modelPicker).toBeHidden();
-    await back.press("Enter");
-    await expect(review).toBeHidden();
-    await expect(saveDraft).toBeFocused();
-    await saveDraft.press("Enter");
-    await review.getByRole("textbox", { name: "Draft name (optional)", exact: true }).fill("Cassette rehearsal");
-    await save.click();
-    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
+    await enterManual.press("Enter");
+    await expect(notice).toHaveCount(0);
+    await expect(page.locator("[aria-current=step]")).toHaveText(/Titles & copy/);
+    await expect(page.locator(":modal")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save draft on this device", exact: true })).toHaveCount(0);
+    expect(await countLocalDrafts(page)).toBe(draftCount);
+    expect(posted).toEqual([]);
+
+    await page.getByRole("button", { name: "Back to brief", exact: true }).click();
+    await expect(prompt).toHaveValue(draftPrompt);
+    await enterManual.click();
+    await page.getByRole("button", { name: "Review & export", exact: true }).click();
+    await expect(page.locator("[aria-current=step]")).toHaveText(/Review & export/);
+    await expect(page.locator(":modal")).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Public topic", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Approve for export|Download as/ })).toHaveCount(0);
+    expect(await countLocalDrafts(page)).toBe(draftCount);
+    expect(posted).toEqual([]);
+    await page.getByRole("textbox", { name: "Draft name (optional)", exact: true }).fill("Cassette rehearsal");
+    await page.getByRole("button", { name: "Save draft on this device", exact: true }).click();
+    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/i);
     await expect(page.getByRole("heading", { name: "Cassette rehearsal", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "Brief & artwork", exact: true }).click();
     await page.getByText("Release context", { exact: true }).click();

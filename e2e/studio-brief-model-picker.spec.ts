@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openReleaseReview } from "./local-release";
 
 for (const { width, theme } of [
   { width: 320, theme: "light" },
@@ -47,7 +48,7 @@ for (const { width, theme } of [
     const before = await layout();
     await trigger.press("Enter");
     const picker = brief.getByRole("region", { name: "Choose a model", exact: true });
-    const review = page.getByRole("dialog", { name: "Save draft on this device", exact: true });
+    const review = page.getByRole("region", { name: "Review and save this draft", exact: true });
     await expect(picker).toBeVisible();
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await expect(picker).toHaveAttribute("id", (await trigger.getAttribute("aria-controls"))!);
@@ -165,7 +166,7 @@ for (const { width, theme } of [
     await expect(page.getByRole("status").filter({ hasText: /^No models available here\.$/u })).toBeVisible();
     await expect(page.locator(":modal")).toHaveCount(0);
     await expect(review).toBeHidden();
-    await brief.getByRole("button", { name: "Save draft", exact: true }).click();
+    await openReleaseReview(page);
     await expect(review).toBeVisible();
     await expect(review.getByRole("checkbox", { name: /Keep text files in this browser/ })).not.toBeChecked();
     expect(apiRequests).toEqual([]);

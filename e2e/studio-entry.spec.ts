@@ -63,7 +63,10 @@ for (const { width, height } of [
     await expect(page.getByText("Start with a working title. Add a private brief if you like.", { exact: true })).toHaveCount(0);
     const progressBox = (await steps.getByRole("listitem").first().boundingBox())!;
     expect(progressBox.y + progressBox.height).toBeLessThan((await heading.boundingBox())!.y);
-    if (width >= 896) expect(progressBox.y).toBeLessThan(60);
+    if (width >= 896) {
+      expect(progressBox.y).toBeGreaterThanOrEqual(36);
+      expect(progressBox.y).toBeLessThan(84);
+    }
     await expect(heading).toBeVisible();
     expect(parseFloat(await input.evaluate(node => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
     await expect(page.getByRole("button", { name: "Generate release kit" })).toHaveCSS("transition-duration", "0s");
@@ -113,9 +116,11 @@ for (const { width, height } of [
     await expect(page.getByRole("main")).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(input).toBeFocused();
-    await expect(input).toHaveCSS("outline-style", "solid");
-    await expect(input).toHaveCSS("outline-width", "3px");
-    await expect(input).toHaveCSS("outline-offset", "4px");
+    // Brief uses a single focus ring on the composer rather than two nested outlines.
+    await expect(input).toHaveCSS("outline-style", "none");
+    const focusedComposer = page.getByRole("region", { name: "Release brief", exact: true });
+    await expect(focusedComposer).toHaveCSS("outline-style", "solid");
+    await expect(focusedComposer).toHaveCSS("outline-width", "2px");
     const inputBox = await input.boundingBox();
     expect(inputBox).not.toBeNull();
     expect(inputBox!.x).toBeGreaterThan(6);

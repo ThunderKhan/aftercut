@@ -132,3 +132,33 @@ test("a selected still counts as unsaved even when the title is empty", async ({
   await expect(references.getByText("local-still.png", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toHaveValue("");
 });
+
+test("manual copy alone counts as unsaved and New release resets it only after discard", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 430 });
+  await page.goto("/studio");
+  const go = page.getByRole("button", { name: "Continue to titles & copy", exact: true });
+  await go.press("Enter");
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
+  await expect(title).toHaveValue("");
+  const edited = "A private manual title";
+  await title.fill(edited);
+  const dialog = page.getByRole("dialog", { name: "Leave without saving?", exact: true });
+  const keep = dialog.getByRole("button", { name: "Keep editing", exact: true });
+
+  await title.press("Control+Shift+O");
+  await expect(keep).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue(edited);
+
+  await title.press("Control+Shift+O");
+  await expect(keep).toBeFocused();
+  await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "What are you releasing?", exact: true })).toBeVisible();
+  const prompt = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  await expect(prompt).toBeFocused();
+  await expect(prompt).toHaveValue("");
+  await go.press("Enter");
+  await expect(title).toHaveValue("");
+});

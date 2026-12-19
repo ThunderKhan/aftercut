@@ -75,7 +75,14 @@ export function StudioProfileMenu({ currentSettings, onSignOutConfirmed }: {
           if (!open) setChecking(true);
           setOpen(!open);
         }}>
-        <span aria-hidden="true" className={styles.guestMark}>{account ? "A" : "G"}</span>
+        <span aria-hidden="true" className={styles.guestMark}>
+          <svg viewBox="0 0 20 20" width="17" height="17" focusable="false" fill="none"
+            stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7 4H4v3m9-3h3v3m0 6v3h-3m-6 0H4v-3" />
+            <circle cx="10" cy="10" r="3.25" />
+            <circle className={styles.guestMarkGlint} cx="10.9" cy="9.1" r=".85" stroke="none" />
+          </svg>
+        </span>
         <span className={styles.guestLabel}>
           <span>{name}</span>
           <span className={styles.guestFootNote}>{account ? "Signed in" : "Browser drafts"}</span>

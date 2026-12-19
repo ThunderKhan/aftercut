@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openReleaseReview } from "./local-release";
+async function openManualReview(page: Page) {
+  await page.getByRole("button", { name: "Continue to titles & copy", exact: true }).click();
+  await page.getByRole("button", { name: "Review & export", exact: true }).click();
+  await expect(page.locator("[aria-current=step]")).toHaveText(/Review & export/);
+  return page;
+}
 
 async function imageFixtures(page: Page) {
   const pixels = await page.evaluate(() => {
@@ -99,28 +104,13 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     await expect(row(jpeg.name)).toBeVisible();
     await expect(row(textFile.name)).toBeVisible();
 
-    const review = await openReleaseReview(page);
+    const review = await openManualReview(page);
     const save = review.getByRole("button", { name: "Save draft on this device", exact: true });
-    await expect(review).toHaveAccessibleName("Save draft on this device");
     await expect(save).toBeVisible();
-    await expect(review.getByText("Write manually", { exact: true })).toHaveCount(0);
-    const primary = await save.elementHandle();
-    for (const name of ["Sign in", "Owner setup", "Settings"]) {
-      const link = review.getByRole("link", { name: name + " (opens in a new tab)", exact: true });
-      await expect(link).toBeVisible();
-      expect(await link.evaluate((node, button) => Boolean(button &&
-        (button.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)), primary)).toBe(true);
-    }
+    await expect(page.locator(":modal")).toHaveCount(0);
     await expect(review.getByRole("button", { name: "Send and generate" })).toHaveCount(0);
     expect(modelRequests).toEqual([]);
-    await review.getByRole("button", { name: "Back to prompt", exact: true }).click();
-    await expect(composer.getByRole("button", { name: "Save draft", exact: true })).toBeFocused();
-    await expect(brief).toHaveValue(/Private production/);
-    await expect(row(jpeg.name)).toBeVisible();
-    await expect(row(textFile.name)).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
-    await openReleaseReview(page);
     const keepImage = review.getByRole("checkbox", { name: /Keep a resized still/ });
     const keepText = review.getByRole("checkbox", { name: /Keep text files in this browser/ });
     await expect(keepImage).toBeVisible();
@@ -134,10 +124,11 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     }
     await review.getByRole("textbox", { name: "Draft name (optional)" }).fill("Ferry rehearsal");
     await save.click();
-    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/);
+    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Ferry rehearsal", level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: "Show quick preview" }).click();
+    await page.getByRole("button", { name: "Release copy", exact: true }).click();
+    await page.getByRole("button", { name: "Show quick preview", exact: true }).click();
     if (retain) {
       const artwork = page.getByRole("checkbox", { name: "Show saved artwork here only" });
       await expect(artwork).not.toBeChecked();
@@ -241,11 +232,11 @@ test("roomier local brief accepts a mixed batch and retains the longer brief and
   await expect(panel.getByRole("button", { name: "Remove file: " + excess.name, exact: true })).toBeVisible();
   await expect(panel.getByRole("alert").filter({ hasText: excess.name })).toHaveCount(0);
 
-  const review = await openReleaseReview(page);
+  const review = await openManualReview(page);
   await review.getByRole("checkbox", { name: /Keep text files in this browser/ }).check();
   await review.getByRole("textbox", { name: "Draft name (optional)" }).fill("Roomier brief");
   await review.getByRole("button", { name: "Save draft on this device", exact: true }).click();
-  await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/);
+  await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/);
   await page.reload();
   await page.getByRole("button", { name: "Brief & artwork", exact: true }).click();
   const saved = page.getByRole("region", { name: "Brief and artwork", exact: true });

@@ -84,15 +84,18 @@ test("the Studio shortcut does not intercept modifier variants, repeats, IME, or
   await expect(brief).toHaveValue("Keep this draft.");
 });
 
-test("the Studio shortcut does not replace an open review or navigate from Settings", async ({ page }) => {
+test("the Studio shortcut guards the manual review and does not navigate from Settings", async ({ page }) => {
   await page.goto("/studio");
   const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await brief.fill("Preserve this while reviewing");
   const review = await openReleaseReview(page);
   await page.keyboard.press(newReleaseShortcut);
+  const guard = page.getByRole("dialog", { name: "Leave without saving?", exact: true });
+  await expect(guard).toBeVisible();
+  await guard.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect(review).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Leave without saving?", exact: true })).toBeHidden();
-  await review.getByRole("button", { name: "Back to prompt", exact: true }).click();
+  await review.getByRole("button", { name: "Back to titles & copy", exact: true }).click();
+  await page.getByRole("button", { name: "Back to brief", exact: true }).click();
   await expect(brief).toHaveValue("Preserve this while reviewing");
 
   const settings = await page.context().newPage();
