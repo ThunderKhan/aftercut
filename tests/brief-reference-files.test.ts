@@ -1,6 +1,9 @@
 import { expect, it, vi } from "vitest";
 
-import { prepareBriefReferenceFiles } from "@/browser/brief-reference-files";
+import { briefReferenceLimit, prepareBriefReferenceFiles } from "@/browser/brief-reference-files";
+import { briefArtworkLimits, checkedDimensions, LocalArtworkError } from "@/services/artwork";
+import { privateTextByteLimit, privateTextTotalByteLimit } from "@/services/private-text";
+import { asReleaseContextDraft, contextScalarFields, normalizeReleaseContext, privateBriefLimit, releaseContextDraft, savedReleaseContext } from "@/services/release-context";
 
 function txt(name: string, content: string = "Local release note.") {
   return new File([content], name, { type: "text/plain" });
@@ -17,7 +20,7 @@ it("accepts valid text in a mixed batch, keeps same-name files distinct and reje
   expect(result.items.map(({ name }) => name)).toEqual(["same.txt", "same.txt"]);
   expect(new Set(result.items.map(({ id }) => id)).size).toBe(2);
   expect(result.issues.map(({ name, message }) => [name, message])).toEqual([
-    ["broken.txt", "The file is not valid UTF-8. Re-save it as UTF-8 and try again."],
+    ["broken.txt", "We couldn’t read this note. Save it as a plain-text (.txt) file and try again."],
     ["fake.png", expect.stringContaining("supported PNG or JPEG")],
     ["mislabeled.txt", "The file type does not match this text file extension."],
   ]);
@@ -25,18 +28,18 @@ it("accepts valid text in a mixed batch, keeps same-name files distinct and reje
 });
 
 it("checks both file size and cumulative item limits before reading files", async () => {
-  const oversized = txt("oversized.txt", "a".repeat(128 * 1024 + 1));
+  const oversized = txt("oversized.txt", "a".repeat(privateTextByteLimit + 1));
   const oversizedRead = vi.spyOn(oversized, "arrayBuffer");
-  const initial = await prepareBriefReferenceFiles([oversized, txt("1.txt"), txt("2.txt"), txt("3.txt")], []);
-  expect(initial.items).toHaveLength(3);
-  expect(initial.issues).toEqual([expect.objectContaining({ name: "oversized.txt", message: expect.stringContaining("128 KiB") })]);
+  const initial = await prepareBriefReferenceFiles([oversized, ...Array.from({ length: briefReferenceLimit }, (_, index) => txt(index + ".txt"))], []);
+  expect(initial.items).toHaveLength(briefReferenceLimit);
+  expect(initial.issues).toEqual([expect.objectContaining({ name: "oversized.txt", message: expect.stringContaining("Try splitting it") })]);
   expect(oversizedRead).not.toHaveBeenCalled();
 
-  const additional = txt("4.txt");
+  const additional = txt("additional.txt");
   const additionalRead = vi.spyOn(additional, "arrayBuffer");
   const atCap = await prepareBriefReferenceFiles([additional], initial.items);
   expect(atCap.items).toEqual([]);
-  expect(atCap.issues).toEqual([expect.objectContaining({ name: "4.txt", message: expect.stringContaining("Up to 3") })]);
+  expect(atCap.issues).toEqual([expect.objectContaining({ name: "additional.txt", message: expect.stringContaining("20 files") })]);
   expect(additionalRead).not.toHaveBeenCalled();
   const afterRemoval = await prepareBriefReferenceFiles([additional], initial.items.slice(1));
   expect(afterRemoval.items).toHaveLength(1);
@@ -60,9 +63,38 @@ it("rejects normalized text duplicates in the same or a later selection and acce
 });
 
 it("bounds unsupported-file feedback without reading the rest of a large batch", async () => {
-  const files = Array.from({ length: 20 }, (_, index) => new File(["not allowed"], `upload-${index}.pdf`));
+  const files = Array.from({ length: 40 }, (_, index) => new File(["not allowed"], `upload-${index}.pdf`));
   const result = await prepareBriefReferenceFiles([...files, txt("skipped.txt")], []);
   expect(result.items).toEqual([]);
-  expect(result.issues).toHaveLength(13);
+  expect(result.issues).toHaveLength(33);
   expect(result.issues.at(-1)).toEqual(expect.objectContaining({ name: "Additional files", message: expect.stringContaining("9 files") }));
+});
+
+it("allows larger notes but bounds their combined size before reading", async () => {
+  const payload = "x".repeat(privateTextByteLimit);
+  const full = Array.from({ length: privateTextTotalByteLimit / privateTextByteLimit }, (_, index) => txt("full-" + index + ".txt", payload));
+  const accepted = await prepareBriefReferenceFiles(full, []);
+  expect(accepted.items).toHaveLength(8);
+  expect(accepted.issues).toEqual([]);
+  const extra = txt("extra.txt");
+  const read = vi.spyOn(extra, "arrayBuffer");
+  const rejected = await prepareBriefReferenceFiles([extra], accepted.items);
+  expect(rejected.items).toEqual([]);
+  expect(rejected.issues).toEqual([expect.objectContaining({ message: expect.stringContaining("too large together") })]);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("accepts larger photos only with the bounded Brief profile", () => {
+  expect(() => checkedDimensions(6000, 4000)).toThrow(LocalArtworkError);
+  expect(checkedDimensions(6000, 4000, briefArtworkLimits)).toEqual({ width: 6000, height: 4000 });
+  expect(() => checkedDimensions(6001, 4000, briefArtworkLimits)).toThrow(LocalArtworkError);
+});
+
+it("validates and reloads longer private briefs at the same limit as the editor", () => {
+  const content = "x".repeat(privateBriefLimit);
+  expect(contextScalarFields[0][2]).toBe(privateBriefLimit);
+  const draft = releaseContextDraft.parse({ ...asReleaseContextDraft(), brief: content });
+  const saved = normalizeReleaseContext(draft, undefined, () => crypto.randomUUID());
+  expect(asReleaseContextDraft(savedReleaseContext.parse(saved)).brief).toBe(content);
+  expect(releaseContextDraft.safeParse({ ...asReleaseContextDraft(), brief: content + "x" }).success).toBe(false);
 });

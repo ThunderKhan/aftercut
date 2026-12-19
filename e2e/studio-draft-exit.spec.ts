@@ -121,7 +121,7 @@ test("a selected still counts as unsaved even when the title is empty", async ({
     return canvas.toDataURL().split(",")[1];
   });
   const chooser = page.waitForEvent("filechooser");
-  const references = page.getByRole("region", { name: "Reference artwork", exact: true });
+  const references = page.getByRole("region", { name: "Reference files", exact: true });
   await references.getByRole("button", { name: "Attach files", exact: true }).click();
   await (await chooser).setFiles({ name: "local-still.png", mimeType: "image/png", buffer: Buffer.from(bits!, "base64") });
   await expect(references.getByText("local-still.png", { exact: true })).toBeVisible();

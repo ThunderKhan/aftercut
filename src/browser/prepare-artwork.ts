@@ -1,15 +1,16 @@
 import {
-  artworkMetadata, checkedDimensions, inspectArtwork, LocalArtworkError, MAX_ARTWORK_BYTES, MAX_NORMALIZED_BYTES,
+  artworkMetadata, checkedDimensions, inspectArtwork, LocalArtworkError, MAX_NORMALIZED_BYTES, standardArtworkLimits, type ArtworkLimits,
   NORMALIZED_EDGE, paletteFromPixels, type ArtworkMetadata, type ArtworkRetention,
 } from "@/services/artwork";
 
 export async function prepareArtwork(
   file: Blob,
   retention: ArtworkRetention,
+  limits: ArtworkLimits = standardArtworkLimits,
 ): Promise<{ artwork: ArtworkMetadata; resized?: Blob }> {
-  if (!file.size || file.size > MAX_ARTWORK_BYTES) throw new LocalArtworkError("size");
+  if (!file.size || file.size > limits.maxBytes) throw new LocalArtworkError("size");
   const bytes = await file.arrayBuffer();
-  const inspected = inspectArtwork(bytes, file.type);
+  const inspected = inspectArtwork(bytes, file.type, limits);
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(new Blob([bytes], { type: inspected.mime }), { imageOrientation: "from-image" });
@@ -18,7 +19,7 @@ export async function prepareArtwork(
   }
   const canvas = document.createElement("canvas");
   try {
-    const { width, height } = checkedDimensions(bitmap.width, bitmap.height);
+    const { width, height } = checkedDimensions(bitmap.width, bitmap.height, limits);
     if (!((width === inspected.width && height === inspected.height) ||
         (width === inspected.height && height === inspected.width))) throw new LocalArtworkError("corrupt");
     const ratio = Math.min(1, NORMALIZED_EDGE / Math.max(width, height));

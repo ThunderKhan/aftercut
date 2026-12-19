@@ -7,7 +7,7 @@ import {
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit } from "@/services/generation/quick";
 import { changeSectionLock, type ReleaseSection } from "@/services/generation/section-change";
-import { preparedTextSource, privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
+import { preparedTextSource, privateTextBytes, privateTextSourceLimit, privateTextTotalByteLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
 import {
   asReleaseContextDraft, normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
@@ -223,7 +223,9 @@ export async function createGuestProject(
   const context = privateBrief.trim()
     ? releaseContextDraft.parse({ ...asReleaseContextDraft(), brief: privateBrief })
     : null;
-  if (textReferences.length > privateTextSourceLimit) throw new GuestProjectError("write");
+  if (textReferences.length > privateTextSourceLimit || privateTextBytes(textReferences) > privateTextTotalByteLimit) {
+    throw new GuestProjectError("write");
+  }
   const preparedTexts: PreparedTextSource[] = [];
   for (const textReference of textReferences) {
     const parsed = preparedTextSource.safeParse(textReference);
@@ -339,7 +341,9 @@ export function attachGuestTextSource(
   return changeDraft<AttachTextResult>(project.id, project.revision, (destination, current) => {
     if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
     const existing = current.textSources ?? [];
-    if (existing.length >= privateTextSourceLimit) return { state: "limit" };
+    if (existing.length >= privateTextSourceLimit || privateTextBytes(existing) + prepared.bytes > privateTextTotalByteLimit) {
+      return { state: "limit" };
+    }
     if (existing.some(({ name, kind, text }) => name === prepared.name && kind === prepared.kind && text === prepared.text)) {
       return { state: "duplicate" };
     }

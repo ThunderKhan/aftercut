@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import type { RefObject } from "react";
 
 import type { ModelAccess } from "@/app/settings/model-access";
 import { providerCatalog, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
@@ -12,8 +11,7 @@ import { resolveInferenceIdentity, resolveProviderIdentity, type IdentityTheme }
 import styles from "./brief-model-picker.module.css";
 
 type Props = {
-  dialogRef: RefObject<HTMLDialogElement | null>;
-  onClose: () => void;
+  open: boolean;
   onSelect: (selection: NamedProviderSelection) => void;
   selection?: NamedProviderSelection;
   verifiedRoutes: readonly NamedProviderSelection[];
@@ -35,21 +33,15 @@ function sameSelection(left: NamedProviderSelection | undefined, right: NamedPro
 }
 
 export function BriefModelPicker({
-  dialogRef, onClose, onSelect, selection, verifiedRoutes, state, statusMessage, mayCheckAccess,
+  open, onSelect, selection, verifiedRoutes, state, statusMessage, mayCheckAccess,
   onCheckAccess, onProviderSettings, theme, disabled = false,
 }: Props) {
   const checking = state === "checking";
   const neutral = identityAssets[theme === "dark" ? "neutral-dark" : "neutral-light"].path;
   return (
-    <dialog ref={dialogRef} id="studio-brief-model-picker" className={styles.drawer}
-      aria-labelledby="studio-brief-model-title" aria-describedby="studio-brief-model-description" onClose={onClose}>
-      <div className={styles.header}>
-        <h2 id="studio-brief-model-title" tabIndex={-1}>Choose a model</h2>
-        <button type="button" className={styles.quiet} onClick={() => dialogRef.current?.close()}>Close</button>
-      </div>
-      <p id="studio-brief-model-description" className={styles.description}>
-        Models listed here are not automatically available. Only routes verified for your account can be selected.
-      </p>
+    <section id="studio-brief-model-picker" className={styles.picker} hidden={!open}
+      aria-labelledby="studio-brief-model-title">
+      <h2 id="studio-brief-model-title" className="sr-only">Choose a model</h2>
       <p className={styles.status} role="status">{statusMessage}</p>
       <div className={styles.groupList}>
         {groups.map(group => {
@@ -78,9 +70,7 @@ export function BriefModelPicker({
                         aria-describedby={rowId + "-route " + rowId + "-state"} aria-pressed={selected}
                         disabled={disabled || !selectable}
                         onClick={() => {
-                          if (disabled || !selectable) return;
-                          onSelect(route);
-                          dialogRef.current?.close();
+                          if (!disabled && selectable) onSelect(route);
                         }}>
                         <Image className={styles.modelMark} src={modelMark} alt="" width={24} height={24} unoptimized />
                         <span>
@@ -102,10 +92,10 @@ export function BriefModelPicker({
       <div className={styles.actions}>
         {mayCheckAccess && (
           <>
+            <button type="button" className={styles.quiet} disabled={disabled} aria-disabled={checking || undefined}
+              onClick={() => { if (!disabled && !checking) onCheckAccess(); }}>Check account access</button>
             <button type="button" className={styles.quiet} disabled={disabled || checking}
-              onClick={onCheckAccess}>Check account access</button>
-            <button type="button" className={styles.quiet} disabled={disabled || checking}
-              onClick={event => onProviderSettings(event.currentTarget)}>Provider settings</button>
+              aria-haspopup="dialog" onClick={event => onProviderSettings(event.currentTarget)}>Provider settings</button>
           </>
         )}
         {(!mayCheckAccess || state === "sign-in") && (
@@ -117,6 +107,6 @@ export function BriefModelPicker({
         <span className="sr-only" id="studio-brief-model-new-tab">Opens in a new tab</span>
       </div>
       <p className={styles.attribution}>Groq is a trademark of Groq LLC and its affiliates. Aftercut is not endorsed by or affiliated with Groq LLC.</p>
-    </dialog>
+    </section>
   );
 }

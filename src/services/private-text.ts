@@ -1,7 +1,12 @@
 import { z } from "zod";
 
-export const privateTextByteLimit = 128 * 1024;
-export const privateTextSourceLimit = 6;
+export const privateTextByteLimit = 256 * 1024;
+export const privateTextSourceLimit = 20;
+export const privateTextTotalByteLimit = 2 * 1024 * 1024;
+
+export function privateTextBytes(sources: readonly { bytes: number }[]) {
+  return sources.reduce((total, { bytes }) => total + bytes, 0);
+}
 const passageLimit = 650;
 const chunkLength = 1000;
 const kindSchema = z.enum(["txt", "srt"]);
@@ -152,7 +157,8 @@ export function preparePrivateTextSource(name: string, mime: string, bytes: Uint
   if (!kind) throw new TextSourceError("Choose a file ending in .txt or .srt.");
   const contentType = mime.trim().toLowerCase();
   if (!acceptedMime[kind].has(contentType)) throw new TextSourceError("The file type does not match this text file extension.");
-  if (!bytes.length || bytes.length > privateTextByteLimit) throw new TextSourceError("Choose a nonempty text file up to 128 KiB.");
+  if (!bytes.length) throw new TextSourceError("Choose a file with some text in it.");
+  if (bytes.length > privateTextByteLimit) throw new TextSourceError("This note is too large. Try splitting it into smaller text files.");
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/\r\n?/g, "\n");

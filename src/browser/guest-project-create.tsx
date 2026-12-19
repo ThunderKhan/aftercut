@@ -11,7 +11,7 @@ import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefModelPicker } from "@/browser/brief-model-picker";
 import { BriefPublicReferenceControls } from "@/browser/brief-public-reference-controls";
 import {
-  briefImageLimit, briefReferenceAccept, briefTextLimit, prepareBriefReferenceFiles,
+  briefReferenceAccept, prepareBriefReferenceFiles,
   type BriefReference, type BriefReferenceIssue,
 } from "@/browser/brief-reference-files";
 import { useGuestDraftExit } from "@/browser/guest-draft-exit";
@@ -82,7 +82,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [references, setReferences] = useState<BriefReference[]>([]);
-  const [hiddenPreviews, setHiddenPreviews] = useState<string[]>([]);
+  const [referencePreviews, setReferencePreviews] = useState<Record<string, boolean>>({});
   const [primaryId, setPrimaryId] = useState<string | null>(null);
   const [keepStill, setKeepStill] = useState(false);
   const [keepTextFiles, setKeepTextFiles] = useState(false);
@@ -92,6 +92,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const textFiles = references.filter(item => item.kind === "text");
   const primaryImage = images.find(item => item.id === primaryId) ?? images[0];
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [modelsOpen, setModelsOpen] = useState(false);
   const [settingsSource, setSettingsSource] = useState<"review" | "models" | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const briefInput = useRef<HTMLTextAreaElement>(null);
@@ -99,7 +100,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const attach = useRef<HTMLButtonElement>(null);
   const arrow = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const modelDialog = useRef<HTMLDialogElement>(null);
   const modelTrigger = useRef<HTMLButtonElement>(null);
   const settings = useRef<HTMLDialogElement>(null);
   const settingsOpener = useRef<HTMLButtonElement | null>(null);
@@ -147,7 +147,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   }
 
   async function chooseReferences(files: File[]) {
-    if (!files.length || reading.current || busy.current) return;
+    if (!files.length || !ready || reading.current || busy.current) return;
     const version = ++selection.current;
     reading.current = true;
     setPreparing(true);
@@ -169,7 +169,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   function removeReference(item: BriefReference) {
     if (reading.current || busy.current) return;
     setReferences(current => current.filter(file => file.id !== item.id));
-    setHiddenPreviews(current => current.filter(id => id !== item.id));
+    setReferencePreviews(current => {
+      const next = { ...current };
+      delete next[item.id];
+      return next;
+    });
     if (item.id === primaryImage?.id) { setPrimaryId(null); setKeepStill(false); }
     if (item.kind === "text") setKeepTextFiles(false);
     attach.current?.focus();
@@ -177,7 +181,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
 
   function review(trigger: HTMLElement) {
     const next = dialog.current;
-    if (!ready || !next || next.open || modelDialog.current?.open || busy.current || reading.current) return;
+    if (!ready || !next || next.open || settings.current?.open || busy.current || reading.current || quickPending) return;
+    setModelsOpen(false);
     if (preparedPrompt.current !== prompt) {
       // This is a fresh Studio prompt, never a loaded browser draft. A short
       // valid candidate is visible and editable before the user explicitly
@@ -196,18 +201,21 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     reviewTitle.current?.focus();
   }
 
-  function openModels() {
-    const next = modelDialog.current;
-    if (!ready || !next || next.open || dialog.current?.open || settings.current?.open ||
-      busy.current || reading.current || quickPending) return;
-    next.showModal();
-    next.querySelector<HTMLElement>("#studio-brief-model-title")?.focus();
+  function toggleModels() {
+    if (!ready || dialog.current?.open || settings.current?.open || busy.current || reading.current || quickPending) return;
+    setModelsOpen(open => !open);
+  }
+
+  function closeModels() {
+    setModelsOpen(false);
+    modelTrigger.current?.focus();
   }
 
   function chooseBriefModel(selection: NamedProviderSelection) {
-    if (!modelDialog.current?.open || quickPending || busy.current || quickAccess.state !== "ready" ||
+    if (!modelsOpen || quickPending || busy.current || reading.current || quickAccess.state !== "ready" ||
       !quickAccess.selections.some(entry => entry.provider === selection.provider && entry.model === selection.model)) return;
     quickChoose({ providerId: selection.provider, modelId: selection.model });
+    closeModels();
   }
 
   function openProviderSettings(opener: HTMLButtonElement, source: "review" | "models") {
@@ -360,17 +368,28 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
               placeholder="Describe your release…" />
             <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
           </div>
-          <div className={styles.toolbar}>
+          <div className={styles.toolbar} onKeyDown={event => {
+            if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement) ||
+              (event.target !== modelTrigger.current && !event.target.closest("#studio-brief-model-picker"))) return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeModels();
+          }}>
             <div className={styles.generationControls}>
               <span className={styles.mode} title="Quick makes a release kit from a short public topic. Deep is not available yet.">Quick</span>
-              <button ref={modelTrigger} type="button" className={styles.modelButton} aria-haspopup="dialog"
+              <button ref={modelTrigger} type="button" className={styles.modelButton} aria-expanded={modelsOpen}
                 aria-controls="studio-brief-model-picker" aria-label={selectedModelLabel ? `Choose model, selected ${selectedModelLabel}` : undefined}
-                disabled={!ready || preparing || quickPending || saving} onClick={openModels}>
+                disabled={!ready || preparing || quickPending || saving} onClick={toggleModels}>
                 <span>{selectedModelLabel ?? "Choose model"}</span>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
                   strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
               </button>
             </div>
+            <BriefModelPicker open={modelsOpen} onSelect={chooseBriefModel} {...(quickSelected ? { selection: quickSelected } : {})}
+              verifiedRoutes={quickAccess.state === "ready" ? quickAccess.selections : []}
+              state={quickAccess.state} statusMessage={quickModels.message} mayCheckAccess={mayCheckAccess}
+              onCheckAccess={quickCheckAccess} onProviderSettings={opener => openProviderSettings(opener, "models")}
+              theme={quickScheme} disabled={quickPending || saving || preparing} />
             <button ref={arrow} type="button" className={styles.generate} aria-haspopup="dialog"
               disabled={!ready || preparing} aria-label="Generate release kit" title="Generate release kit"
               onClick={event => review(event.currentTarget)}>
@@ -380,11 +399,21 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           </div>
         </section>
 
-        <section className={styles.attachmentPanel} aria-label="Reference artwork"
-          data-has-reference={references.length ? "true" : undefined}>
+        <section className={styles.attachmentPanel} aria-labelledby="studio-reference-title"
+          data-has-reference={references.length ? "true" : undefined}
+          onDragOver={event => {
+            if (!event.dataTransfer.types.includes("Files")) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = ready && !reading.current && !busy.current ? "copy" : "none";
+          }}
+          onDrop={event => {
+            if (!event.dataTransfer.types.includes("Files") && !event.dataTransfer.files.length) return;
+            event.preventDefault();
+            void chooseReferences(Array.from(event.dataTransfer.files));
+          }}>
           <div className={styles.attachmentIntro}>
-            <h2>Reference files</h2>
-            <p>Add images or notes that help describe the release.</p>
+            <h2 id="studio-reference-title">Reference files</h2>
+            <p id="studio-reference-help">Drop in images or text notes about your release. Files stay on this device.</p>
           </div>
           <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference files"
             accept={briefReferenceAccept} multiple disabled={!ready || preparing} aria-describedby="studio-reference-help"
@@ -394,14 +423,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             disabled={!ready || preparing} aria-describedby="studio-reference-help">
             Attach files
           </button>
-          <details className={styles.referenceLimits}>
-            <summary>File limits and privacy</summary>
-            <p id="studio-reference-help">Up to {briefImageLimit} PNG or JPEG images (5 MiB and 12 megapixels each) and {briefTextLimit} UTF-8 TXT files (128 KiB each). Files stay on this device.</p>
-          </details>
           {references.length > 0 && <ul role="list" className={styles.referenceList} aria-label="Attached files">
             {references.map(item => {
-              const previewOpen = item.kind === "image" && !hiddenPreviews.includes(item.id);
               const isPrimary = item.id === primaryImage?.id;
+              const previewOpen = item.kind === "image" && (referencePreviews[item.id] ?? isPrimary);
               return <li key={item.id} className={styles.referenceRow}>
                 {item.kind === "image" ? (
                   <div id={"studio-reference-" + item.id} hidden={!previewOpen}>
@@ -415,7 +440,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
                 <div className={styles.referenceActions}>
                   {item.kind === "image" && <button type="button" className={styles.quiet} aria-expanded={previewOpen}
                     aria-controls={"studio-reference-" + item.id} aria-label={`${previewOpen ? "Hide" : "Show"} reference: ${item.name}`}
-                    onClick={() => setHiddenPreviews(current => previewOpen ? [...current, item.id] : current.filter(id => id !== item.id))}>
+                    onClick={() => setReferencePreviews(current => ({ ...current, [item.id]: !previewOpen }))}>
                     {previewOpen ? "Hide" : "Show"}
                   </button>}
                   {item.kind === "image" && images.length > 1 && <button type="button" className={styles.quiet} aria-pressed={isPrimary}
@@ -443,14 +468,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           </ul>}
           {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
-
-        <BriefModelPicker dialogRef={modelDialog} onClose={() => requestAnimationFrame(() => {
-          if (!modelDialog.current?.open && !dialog.current?.open && !settings.current?.open) modelTrigger.current?.focus();
-        })} onSelect={chooseBriefModel} {...(quickSelected ? { selection: quickSelected } : {})}
-          verifiedRoutes={quickAccess.state === "ready" ? quickAccess.selections : []}
-          state={quickAccess.state} statusMessage={quickModels.message} mayCheckAccess={mayCheckAccess}
-          onCheckAccess={quickCheckAccess} onProviderSettings={opener => openProviderSettings(opener, "models")}
-          theme={quickScheme} disabled={quickPending || saving || preparing} />
 
         <dialog ref={dialog} className={styles.review} aria-labelledby="studio-send-title"
           onCancel={event => { if (saving || quickPending) event.preventDefault(); }}

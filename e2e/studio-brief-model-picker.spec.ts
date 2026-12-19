@@ -17,7 +17,7 @@ for (const { width, theme } of [
     const prompt = brief.getByRole("textbox", { name: "Release prompt", exact: true });
     const trigger = brief.getByRole("button", { name: "Choose model", exact: true });
     const arrow = brief.getByRole("button", { name: "Generate release kit", exact: true });
-    const references = page.getByRole("region", { name: "Reference artwork", exact: true });
+    const references = page.getByRole("region", { name: "Reference files", exact: true });
     const privatePrompt = "Keep these unreleased film details private.";
     const privateFilename = "director-private-notes.txt";
     const privateText = "PRIVATE DIRECTOR NOTE: Don't reveal the ending.";
@@ -29,14 +29,29 @@ for (const { width, theme } of [
     await expect(attachedFile).toBeVisible();
 
     const originalTrigger = await trigger.elementHandle();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).not.toHaveAttribute("aria-haspopup", /.+/);
+    // Document coordinates make flow assertions independent of browser scroll anchoring.
+    const documentTop = (locator: typeof trigger) =>
+      locator.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
+    const before = await documentTop(references);
+    const promptBefore = await documentTop(prompt);
     await trigger.press("Enter");
-    const picker = page.getByRole("dialog", { name: "Choose a model", exact: true });
-    const close = picker.getByRole("button", { name: "Close", exact: true });
+    const picker = brief.getByRole("region", { name: "Choose a model", exact: true });
     const review = page.getByRole("dialog", { name: "Save draft on this device", exact: true });
     await expect(picker).toBeVisible();
-    await expect(picker).toHaveJSProperty("open", true);
-    await expect(picker.getByRole("heading", { name: "Choose a model", exact: true })).toBeFocused();
-    await expect(close).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(picker).toHaveAttribute("id", (await trigger.getAttribute("aria-controls"))!);
+    await expect(trigger).toBeFocused();
+    await expect(page.locator(":modal")).toHaveCount(0);
+    const anchor = (await trigger.boundingBox())!;
+    const disclosure = (await picker.boundingBox())!;
+    expect(disclosure.y).toBeGreaterThanOrEqual(anchor.y + anchor.height - 1);
+    expect(disclosure.y - (anchor.y + anchor.height)).toBeLessThan(32);
+    expect(disclosure.x).toBeLessThanOrEqual(anchor.x + anchor.width);
+    expect(disclosure.x + disclosure.width).toBeGreaterThanOrEqual(anchor.x);
+    expect(await documentTop(references)).toBeGreaterThan(before + 80);
+    expect(Math.abs((await documentTop(prompt)) - promptBefore)).toBeLessThan(2);
     await expect(review).toBeHidden();
     await expect(picker.getByRole("textbox")).toHaveCount(0);
     await expect(picker.getByRole("button", { name: /save draft|send and generate/i })).toHaveCount(0);
@@ -75,8 +90,13 @@ for (const { width, theme } of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     expect(apiRequests).toEqual([]);
 
-    await close.press("Enter");
+    // With no available models, Tab moves to the first usable link inside
+    // the disclosure. Escape closes from there and restores the same trigger.
+    await page.keyboard.press("Tab");
+    await expect(picker.getByRole("link", { name: "Sign in", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(trigger).toBeFocused();
     expect(await trigger.evaluate((button, original) => button === original, originalTrigger)).toBe(true);
     await expect(prompt).toHaveValue(privatePrompt);
@@ -84,14 +104,20 @@ for (const { width, theme } of [
 
     await trigger.press("Enter");
     await expect(picker).toBeVisible();
-    await page.keyboard.press("Escape");
+    // Neither a focus trap nor a backdrop may block the rest of the composer.
+    await prompt.click();
+    await expect(prompt).toBeFocused();
+    await expect(picker).toBeVisible();
+    await trigger.click();
     await expect(picker).toBeHidden();
     await expect(trigger).toBeFocused();
     await expect(prompt).toHaveValue(privatePrompt);
     await expect(attachedFile).toBeVisible();
     expect(apiRequests).toEqual([]);
 
-    await arrow.press("Enter");
+    await trigger.click();
+    await expect(picker).toBeVisible();
+    await arrow.click();
     await expect(review).toBeVisible();
     await expect(picker).toBeHidden();
     await expect(review.getByRole("checkbox", { name: /Keep text files in this browser/ })).not.toBeChecked();

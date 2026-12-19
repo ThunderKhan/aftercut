@@ -64,14 +64,23 @@
     .composer:has(.writing textarea:focus-visible) { outline-color: Highlight; }
   }
 }
-.toolbar, .generationControls {
-  min-inline-size: 0;
-  display: flex;
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: .375rem;
+  min-inline-size: 0;
+  padding: .45rem .625rem .55rem;
 }
-.toolbar { position: relative; padding: .45rem .625rem .55rem; }
-.generationControls { flex: 1; justify-content: flex-end; }
+.generationControls {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .375rem;
+  min-inline-size: 0;
+}
 .attachmentButton, .iconButton, .generate, .modelButton, .quiet {
   display: inline-flex;
   align-items: center;
@@ -87,13 +96,15 @@
   font-weight: 540;
 }
 .iconButton:hover,.modelButton:hover,.quiet:hover { background: var(--studio-selection, var(--canvas)); }
-.generate { padding-inline: 0; border-radius: 50%; color: var(--studio-on-action); background: var(--action); }
+.generate { grid-column: 2; grid-row: 1; padding-inline: 0; border-radius: 50%; color: var(--studio-on-action); background: var(--action); }
 .generate:not(:disabled):hover { background: color-mix(in srgb, var(--action) 87%, var(--studio-on-action)); }
-.toolbar button:disabled { opacity: .65; }
+.toolbar > button:disabled, .generationControls > button:disabled { opacity: .65; }
 .mode { color: var(--muted); font-size: .77rem; font-weight: 570; padding-inline: .35rem; }
 .modelButton { flex: 0 1 auto; max-inline-size: min(16rem, 100%); border-radius: .5rem; }
 .modelButton > span { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .modelButton > svg { flex: none; }
+.modelButton[aria-expanded="true"] { background: var(--studio-selection, var(--canvas)); }
+.modelButton[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .muted, .feedback, .field small { color: var(--muted); font-size: .83rem; line-height: 1.5; }
 .attachmentPanel {
   display: grid;
@@ -135,20 +146,6 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.attachmentPanel .referenceLimits {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  color: var(--muted);
-  font-size: .8rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.referenceLimits > summary {
-  min-block-size: 1.5rem;
-  color: var(--secondary);
-  font-weight: 560;
-}
-.referenceLimits[open] { display: grid; gap: .25rem; }
 .referenceList {
   --reference-glyph: clamp(2rem, 11vw, 2.75rem);
   display: grid;
@@ -238,7 +235,7 @@
     align-items: center;
   }
   .attachmentPanel[data-has-reference] > .attachmentButton { justify-self: end; }
-  .attachmentPanel[data-has-reference] > :is(.referenceLimits, .referenceList, .feedback, .referenceFeedback) {
+  .attachmentPanel[data-has-reference] > :is(.referenceList, .feedback, .referenceFeedback) {
     grid-column: 1 / -1;
   }
 }

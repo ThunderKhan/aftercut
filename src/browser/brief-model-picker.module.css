@@ -1,50 +1,24 @@
-.drawer {
-  position: fixed;
-  inset: auto;
-  inset-block-start: 1.25rem;
-  inset-inline-end: 1.25rem;
-  inline-size: min(29rem, calc(100% - 2.5rem));
-  max-inline-size: 100%;
-  max-block-size: calc(100dvh - 2.5rem);
+.picker {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: end;
+  inline-size: min(100%, 26rem);
   min-inline-size: 0;
-  margin: 0;
-  padding: 1.125rem;
-  overflow: auto;
-  overscroll-behavior: contain;
+  padding: .75rem;
   color: var(--ink);
-  background: var(--studio-paper);
-  border: 1px solid var(--studio-field-border);
-  border-radius: .875rem;
+  background: var(--studio-raised, var(--canvas));
+  border: 1px solid var(--studio-rule);
+  border-radius: .65rem;
   overflow-wrap: anywhere;
 }
 
-.drawer[open] {
+.picker:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: .75rem;
+  gap: .5rem;
 }
 
-.drawer::backdrop { background: rgb(0 0 0 / .62); }
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .625rem;
-  min-inline-size: 0;
-}
-
-.header h2 {
-  min-inline-size: 0;
-  color: var(--ink);
-  font-size: 1.25rem;
-  line-height: 1.25;
-  font-weight: 620;
-  letter-spacing: -.025em;
-}
-
-.description, .status {
+.status {
   min-inline-size: 0;
   color: var(--muted);
   font-size: .875rem;
@@ -62,10 +36,10 @@
   list-style: none;
 }
 
-.groupList { gap: .75rem; }
+.groupList { gap: .375rem; }
 .models { gap: .125rem; }
 .group { min-inline-size: 0; }
-.group + .group { padding-block-start: .75rem; border-block-start: 1px solid var(--studio-rule); }
+.group + .group { padding-block-start: .375rem; border-block-start: 1px solid var(--studio-rule); }
 
 .provider {
   display: flex;
@@ -157,28 +131,33 @@
 }
 
 .actions a { text-decoration: underline; text-underline-offset: .17em; }
-.drawer :is(button, a):focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
+.quiet:is(:disabled, [aria-disabled="true"]) { color: var(--muted); cursor: default; }
+.picker :is(button, a):focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
 
 @media (hover: hover) {
   button.row:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover,
-  .quiet:not(:disabled):hover,
+  .quiet:not(:disabled, [aria-disabled="true"]):hover,
   .actions a:hover { background: var(--studio-selection, var(--canvas)); color: var(--ink); }
 }
 
 @media (max-width: 36rem) {
-  .drawer {
-    inset-block-start: auto;
-    inset-block-end: 0;
-    inset-inline: 0;
-    inline-size: 100%;
-    max-block-size: calc(100dvh - max(.75rem, env(safe-area-inset-top, 0px)));
-    padding-inline: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
-    padding-block-end: calc(.875rem + env(safe-area-inset-bottom, 0px));
-    border-radius: .875rem .875rem 0 0;
+  .picker { grid-column: 1 / -1; }
+}
+
+@media (max-width: 28rem) {
+  .row {
+    grid-template-columns: 1.125rem minmax(0, 1fr);
+    row-gap: .125rem;
+  }
+  .row > .state {
+    grid-column: 2;
+    justify-self: start;
+    padding-block-start: 0;
+    text-align: start;
   }
 }
 
 @media (forced-colors: active) {
-  .drawer :is(button, a):focus-visible { outline-color: Highlight; }
+  .picker :is(button, a):focus-visible { outline-color: Highlight; }
   .row[aria-pressed="true"] { border-color: Highlight; }
 }

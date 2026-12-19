@@ -33,13 +33,14 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
     await page.goto("/studio");
     const composer = page.getByRole("region", { name: "Release brief", exact: true });
     const brief = composer.getByRole("textbox", { name: "Release prompt", exact: true });
-    const panel = page.getByRole("region", { name: "Reference artwork", exact: true });
+    const panel = page.getByRole("region", { name: "Reference files", exact: true });
     const attach = panel.getByRole("button", { name: "Attach files", exact: true });
     const file = panel.getByLabel("Reference files", { exact: true });
     const attached = panel.getByRole("list", { name: "Attached files", exact: true });
     const row = (name: string) => attached.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
     await expect(composer).toBeVisible();
     await expect(panel).toBeVisible();
+    await expect(attach).toHaveAccessibleDescription("Drop in images or text notes about your release. Files stay on this device.");
     await expect(panel).toHaveCSS("border-top-style", "dashed");
     await expect(composer.getByRole("button", { name: "Attach files", exact: true })).toHaveCount(0);
     await expect(file).toHaveAttribute("type", "file");
@@ -171,21 +172,90 @@ for (const { width, retain } of [{ width: 390, retain: false }, { width: 1440, r
   });
 }
 
-test("reference limits reject only the excess image and text file in a mixed batch", async ({ page }) => {
+test("roomier local brief accepts a mixed batch and retains the longer brief and opted-in notes", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  const modelRequests: string[] = [];
+  await context.route("**/api/generate**", route => {
+    modelRequests.push(route.request().url());
+    return route.abort();
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/studio");
-  const panel = page.getByRole("region", { name: "Reference artwork", exact: true });
+  const endOfBrief = "The last paragraph stays private.";
+  const brief = "Describe character motivation, location, and how the tension builds. ".repeat(220)
+    .slice(0, 12_000 - endOfBrief.length) + endOfBrief;
+  expect(brief.length).toBe(12_000);
+  const prompt = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  await prompt.fill(brief);
+  await expect(prompt).toHaveValue(brief);
+  const panel = page.getByRole("region", { name: "Reference files", exact: true });
   const { png } = await imageFixtures(page);
-  const images = Array.from({ length: 4 }, (_, i) => ({ ...png, name: `still-${i + 1}.png` }));
-  const texts = Array.from({ length: 4 }, (_, i) => ({
+  const photoName = "phone-photo.png";
+  const images = Array.from({ length: 12 }, (_, i) => ({ ...png, name: i === 0 ? photoName : `still-${i + 1}.png` }));
+  const texts = Array.from({ length: 9 }, (_, i) => ({
     name: `notes-${i + 1}.txt`, mimeType: "text/plain", buffer: Buffer.from(`Private notes ${i + 1}`),
   }));
-  await panel.getByLabel("Reference files", { exact: true }).setInputFiles([...images, ...texts]);
-  for (const file of [...images.slice(0, 3), ...texts.slice(0, 3)]) {
+  await expect(panel.getByRole("button", { name: "Attach files" })).toBeEnabled();
+  const handled = await panel.evaluate(async (target, { files, photoName }) => {
+    const transfer = new DataTransfer();
+    for (const file of files) {
+      let bytes: BlobPart = new Uint8Array(file.bytes);
+      if (file.name === photoName) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 4032;
+        canvas.height = 3024;
+        const drawing = canvas.getContext("2d")!;
+        drawing.fillStyle = "#537890";
+        drawing.fillRect(0, 0, canvas.width, canvas.height);
+        const photo = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
+        if (!photo) throw new Error("Could not create the phone-size PNG fixture");
+        bytes = photo;
+      }
+      transfer.items.add(new File([bytes], file.name, { type: file.mimeType }));
+    }
+    const over = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer });
+    const drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer });
+    target.dispatchEvent(over);
+    target.dispatchEvent(drop);
+    return { over: over.defaultPrevented, drop: drop.defaultPrevented };
+  }, { files: [...images, ...texts].map(file => ({ name: file.name, mimeType: file.mimeType, bytes: Array.from(file.buffer) })), photoName });
+  expect(handled).toEqual({ over: true, drop: true });
+  for (const file of [...images, ...texts.slice(0, 8)]) {
     await expect(panel.getByRole("button", { name: "Remove file: " + file.name, exact: true })).toBeVisible();
   }
-  for (const [file, reason] of [[images[3]!, /up to 3 images/i], [texts[3]!, /up to 3 text files/i]] as const) {
-    await expect(panel.getByRole("button", { name: "Remove file: " + file.name, exact: true })).toHaveCount(0);
-    await expect(panel.getByRole("alert").filter({ hasText: file.name })).toContainText(reason);
+  const excess = texts[8]!;
+  await expect(panel.getByRole("button", { name: "Remove file: " + excess.name, exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("alert").filter({ hasText: excess.name })).toContainText("up to 20 files");
+  await expect(panel.getByRole("img")).toHaveCount(1);
+  const normalizedPhoto = panel.getByRole("listitem").filter({ hasText: photoName }).getByRole("img");
+  await expect(normalizedPhoto).toHaveJSProperty("width", 640);
+  await expect(normalizedPhoto).toHaveJSProperty("height", 480);
+  const extraPreview = panel.getByRole("button", { name: "Show reference: still-12.png" });
+  await extraPreview.click();
+  await expect(panel.getByRole("img")).toHaveCount(2);
+  await panel.getByRole("button", { name: "Hide reference: still-12.png" }).click();
+  await expect(panel.getByRole("img")).toHaveCount(1);
+  const dropped = texts[7]!;
+  await panel.getByRole("button", { name: "Remove file: " + dropped.name, exact: true }).click();
+  await panel.getByLabel("Reference files", { exact: true }).setInputFiles(excess);
+  await expect(panel.getByRole("button", { name: "Remove file: " + excess.name, exact: true })).toBeVisible();
+  await expect(panel.getByRole("alert").filter({ hasText: excess.name })).toHaveCount(0);
+
+  const review = await openReleaseReview(page);
+  await review.getByRole("checkbox", { name: /Keep text files in this browser/ }).check();
+  await review.getByRole("textbox", { name: "Draft name (optional)" }).fill("Roomier brief");
+  await review.getByRole("button", { name: "Save draft on this device", exact: true }).click();
+  await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/);
+  await page.reload();
+  await page.getByRole("button", { name: "Brief & artwork", exact: true }).click();
+  const saved = page.getByRole("region", { name: "Brief and artwork", exact: true });
+  await expect(saved.getByText("Private release inputs", { exact: true })).toBeVisible();
+  await saved.getByText("Release context", { exact: true }).click();
+  await expect(saved.getByRole("textbox", { name: "Creative brief", exact: true })).toHaveValue(brief);
+  await saved.getByText("Private text sources", { exact: true }).click();
+  for (const note of [...texts.slice(0, 7), excess]) {
+    await expect(saved.getByText(note.name, { exact: true })).toBeVisible();
   }
+  await expect(saved.getByText(dropped.name, { exact: true })).toHaveCount(0);
+  expect(modelRequests).toEqual([]);
 });
