@@ -180,41 +180,206 @@ test("empty Projects keeps New release readable at 200% text size", async ({ pag
   await expect(action).toBeInViewport({ ratio: 1 });
 });
 
-test("a populated browser shelf preserves local search, management and refresh for drafts from another tab", async ({ page, context }) => {
+for (const { width, height, textZoom } of [
+  { width: 1440, height: 850, textZoom: false },
+  { width: 390, height: 680, textZoom: false },
+  { width: 320, height: 650, textZoom: true },
+] as const) {
+  test("populated Projects keeps actual draft routes and controls at " + width + "px" + (textZoom ? " with 200% text" : ""), async ({ page, context }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const requests: string[] = [];
+    await context.route("**/api/**", route => {
+      requests.push(route.request().method() + " " + new URL(route.request().url()).pathname);
+      return route.abort();
+    });
+
+    await page.goto("/studio");
+    const older = "Sound test";
+    const newest = "A long evening release with notes from the recording session";
+    await page.clock.setFixedTime(new Date("2026-06-01T10:00:00Z"));
+    await seedBrowserDraft(page, { title: older, prompt: "Local notes for the sound test.", format: "film" });
+    const olderPath = new URL(page.url()).pathname;
+    await page.clock.setFixedTime(new Date("2026-06-01T10:01:00Z"));
+    await seedBrowserDraft(page, { title: newest, prompt: "A local recording note.", format: "song" });
+    const newestPath = new URL(page.url()).pathname;
+
+    await page.goto("/studio/projects");
+    if (textZoom) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const main = page.getByRole("main");
+    const shelf = page.getByRole("region", { name: "Your projects", exact: true });
+    const listHeading = shelf.getByRole("heading", { name: "Your projects", exact: true });
+    const banner = shelf.locator("[data-populated-release-banner]");
+    const refresh = shelf.getByRole("button", { name: "Refresh list", exact: true });
+    const search = shelf.getByRole("searchbox", { name: "Find a release", exact: true });
+    const releases = shelf.getByRole("list", { name: "Saved releases", exact: true });
+    const rows = releases.getByRole("listitem");
+    await expect(banner).toBeVisible();
+    await expect(main.locator("[data-empty-release-hero]")).toHaveCount(0);
+    await expect(main.locator('a[href="/studio"]')).toHaveCount(1);
+    const create = main.getByRole("link", { name: "New release", exact: true });
+    await expect(create).toHaveAttribute("href", "/studio");
+    await expect(create).toHaveCSS("background-color", "rgb(236, 78, 2)");
+    await expect(refresh).toBeVisible();
+    await expect(search).toBeVisible();
+    await expect(rows).toHaveCount(2);
+    for (const [index, [title, href]] of [[newest, newestPath], [older, olderPath]].entries()) {
+      const row = rows.nth(index);
+      await expect(row.getByRole("link", { name: title!, exact: true })).toHaveAttribute("href", href!);
+      await expect(row.getByRole("link", { name: /^Open brief(?: |$)/ })).toHaveAttribute("href", href + "?view=brief");
+      await expect(row.getByLabel("Manage " + title, { exact: true })).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(await countDrafts(page)).toBe(2);
+
+    await search.fill("nothing matches");
+    await expect(banner).toBeVisible();
+    await expect(shelf.getByText("No releases match this search.", { exact: true })).toBeVisible();
+    await expect(shelf.getByRole("link", { name: newest, exact: true })).toHaveCount(0);
+    await expect(shelf.getByRole("link", { name: older, exact: true })).toHaveCount(0);
+    await search.fill(older);
+    const results = shelf.getByRole("list", { name: "Search results", exact: true });
+    await expect(results.getByRole("listitem")).toHaveCount(1);
+    await expect(results.getByRole("link", { name: older, exact: true })).toHaveAttribute("href", olderPath);
+    await search.clear();
+
+    const target = rows.nth(1);
+    const manage = target.getByLabel("Manage " + older, { exact: true });
+    await manage.press("Enter");
+    const rename = target.getByRole("button", { name: /^Rename(?: |$)/ });
+    const remove = target.getByRole("button", { name: /^Delete(?: |$)/ });
+    await expect(rename).toBeVisible();
+    await expect(remove).toBeVisible();
+    await expect(rows.nth(0).getByRole("button", { name: /^Rename(?: |$)/ })).toHaveCount(0);
+    await rename.press("Enter");
+    const renameDialog = page.getByRole("dialog", { name: "Rename draft", exact: true });
+    const name = renameDialog.getByRole("textbox", { name: "Project name", exact: true });
+    await expect(name).toHaveValue(older);
+    await name.fill("Never saved");
+    await renameDialog.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(renameDialog).toBeHidden();
+    await expect(manage).toBeFocused();
+    await expect(target.getByRole("link", { name: older, exact: true })).toHaveAttribute("href", olderPath);
+    await expect(shelf.getByText("Never saved", { exact: true })).toHaveCount(0);
+
+    if (!await remove.isVisible()) await manage.press("Enter");
+    await remove.press("Enter");
+    const deleteDialog = page.getByRole("dialog", { name: "Delete draft?", exact: true });
+    await expect(deleteDialog).toContainText(older);
+    await expect(deleteDialog).not.toContainText(newest);
+    await deleteDialog.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(deleteDialog).toBeHidden();
+    await expect(manage).toBeFocused();
+    await expect(rows).toHaveCount(2);
+    expect(await countDrafts(page)).toBe(2);
+
+    const otherTab = await context.newPage();
+    const other = "From another tab";
+    await otherTab.clock.setFixedTime(new Date("2026-06-01T10:02:00Z"));
+    await otherTab.goto("/studio");
+    await seedBrowserDraft(otherTab, { title: other, prompt: "Another browser-local note." });
+    const otherPath = new URL(otherTab.url()).pathname;
+    await otherTab.close();
+
+    await refresh.press("Enter");
+    await expect(listHeading).toBeFocused();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).getByRole("link", { name: other, exact: true })).toHaveAttribute("href", otherPath);
+    await expect(rows.nth(1).getByRole("link", { name: newest, exact: true })).toHaveAttribute("href", newestPath);
+    await expect(rows.nth(2).getByRole("link", { name: older, exact: true })).toHaveAttribute("href", olderPath);
+    await expect(shelf.getByRole("status")).toHaveText("Project list refreshed.");
+    expect(await countDrafts(page)).toBe(3);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("populated Projects renames and deletes only the selected browser draft by keyboard", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 850 });
+  const requests: string[] = [];
+  await context.route("**/api/**", route => {
+    requests.push(route.request().method() + " " + new URL(route.request().url()).pathname);
+    return route.abort();
+  });
   await page.goto("/studio");
-  const existing = "Already saved release";
-  await seedBrowserDraft(page, { title: existing, prompt: "A local note." });
+  const untouched = "Keep this draft";
+  const original = "Rename this draft";
+  const renamed = "Renamed and ready to remove";
+  await seedBrowserDraft(page, { title: untouched });
+  const untouchedPath = new URL(page.url()).pathname;
+  await seedBrowserDraft(page, { title: original, prompt: "Private test note." });
+  const selectedPath = new URL(page.url()).pathname;
   await page.goto("/studio/projects");
+
   const shelf = page.getByRole("region", { name: "Your projects", exact: true });
-  const listHeading = shelf.getByRole("heading", { name: "Your projects", exact: true });
-  const refresh = shelf.getByRole("button", { name: "Refresh list", exact: true });
-  const search = shelf.getByRole("searchbox", { name: "Find a release", exact: true });
-  await expect(shelf.getByRole("link", { name: existing, exact: true })).toBeVisible();
-  await expect(page.locator("[data-empty-release-hero]")).toHaveCount(0);
-  const main = page.getByRole("main");
-  await expect(main.locator('a[href="/studio"]')).toHaveCount(1);
-  await expect(main.getByRole("link", { name: "New release", exact: true })).toHaveAttribute("href", "/studio");
-  await expect(refresh).toBeVisible();
-  await expect(search).toBeVisible();
-  await search.fill("nothing matches");
-  await expect(shelf.getByRole("link", { name: existing, exact: true })).toHaveCount(0);
-  await expect(shelf.getByText("No releases match this search.", { exact: true })).toBeVisible();
-  await search.clear();
-  await search.fill(existing);
-  await expect(shelf.getByRole("button", { name: "Rename " + existing, exact: true })).toBeVisible();
-  await expect(shelf.getByRole("button", { name: "Delete " + existing, exact: true })).toBeVisible();
-  await search.clear();
+  const heading = shelf.getByRole("heading", { name: "Your projects", exact: true });
+  const rows = shelf.getByRole("list", { name: "Saved releases", exact: true }).getByRole("listitem");
+  const namedRow = (title: string) => rows.filter({ has: page.getByRole("link", { name: title, exact: true }) });
+  const manage = (title: string) => namedRow(title).getByLabel("Manage " + title, { exact: true });
+  await expect(rows).toHaveCount(2);
+  await manage(untouched).press("Enter");
+  await expect(namedRow(untouched).getByRole("button", { name: "Rename " + untouched, exact: true })).toBeVisible();
+  await manage(original).press("Enter");
+  await expect(namedRow(untouched).getByRole("button", { name: "Rename " + untouched, exact: true })).toHaveCount(0);
+  const rename = namedRow(original).getByRole("button", { name: "Rename " + original, exact: true });
+  await expect(rename).toBeInViewport();
+  await rename.press("Enter");
+  const renameDialog = page.getByRole("dialog", { name: "Rename draft", exact: true });
+  await renameDialog.getByRole("textbox", { name: "Project name", exact: true }).fill(renamed);
+  await renameDialog.getByRole("button", { name: "Save name", exact: true }).press("Enter");
+  await expect(renameDialog).toBeHidden();
+  await expect(heading).toBeFocused();
+  await expect(namedRow(renamed).getByRole("link", { name: renamed, exact: true })).toHaveAttribute("href", selectedPath);
+  await expect(namedRow(untouched).getByRole("link", { name: untouched, exact: true })).toHaveAttribute("href", untouchedPath);
+  expect(await countDrafts(page)).toBe(2);
 
-  const otherTab = await context.newPage();
-  const topic = "Release from the other tab";
-  await otherTab.goto("/studio");
-  await seedBrowserDraft(otherTab, { title: topic, prompt: "A sound test." });
-  await expect(otherTab.getByRole("heading", { name: topic, level: 1 })).toBeVisible();
-  await otherTab.close();
-
-  await refresh.press("Enter");
-  await expect(listHeading).toBeFocused();
-  await expect(shelf.getByRole("link", { name: topic, exact: true })).toBeVisible();
-  await expect(shelf.getByRole("link", { name: existing, exact: true })).toBeVisible();
-  await expect(shelf.getByRole("status")).toHaveText("Project list refreshed.");
+  await manage(renamed).press("Enter");
+  const remove = namedRow(renamed).getByRole("button", { name: "Delete " + renamed, exact: true });
+  await expect(remove).toBeInViewport();
+  // A test-only transaction holds the existing owner store without writing.
+  // This makes the asynchronous preview boundary observable before approval.
+  const lock = await page.evaluateHandle(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("aftercut-guest");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const transaction = database.transaction("meta", "readwrite");
+    let held = true;
+    const deadline = performance.now() + 10_000;
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => database.close();
+      transaction.onabort = () => { database.close(); reject(transaction.error); };
+      function hold() {
+        transaction.objectStore("meta").get("owner").onsuccess = () => {
+          resolve();
+          if (held && performance.now() < deadline) hold();
+        };
+      }
+      hold();
+    });
+    return () => { held = false; };
+  });
+  const deletion = page.getByRole("dialog", { name: "Delete draft?", exact: true });
+  const confirm = deletion.getByRole("button", { name: "Delete draft", exact: true });
+  try {
+    await remove.press("Enter");
+    await expect(deletion).toContainText(renamed);
+    await expect(deletion).not.toContainText(untouched);
+    await expect(deletion.getByText("Checking what will be removed…", { exact: true })).toBeVisible();
+    await expect(confirm).toBeDisabled();
+  } finally {
+    await lock.evaluate(unlock => unlock());
+    await lock.dispose();
+  }
+  await expect(confirm).toBeEnabled();
+  await expect(deletion.getByText("This also removes: release context.", { exact: true })).toBeVisible();
+  await confirm.press("Enter");
+  await expect(deletion).toBeHidden();
+  await expect(heading).toBeFocused();
+  await expect(rows).toHaveCount(1);
+  await expect(namedRow(renamed)).toHaveCount(0);
+  await expect(namedRow(untouched).getByRole("link", { name: untouched, exact: true })).toHaveAttribute("href", untouchedPath);
+  expect(await countDrafts(page)).toBe(1);
+  expect(requests).toEqual([]);
 });
