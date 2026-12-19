@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -134,6 +134,77 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   useEffect(() => {
     if (focusOnOpen && ready) briefInput.current?.focus();
   }, [focusOnOpen, ready]);
+  useLayoutEffect(() => {
+    if (!modelsOpen) return;
+    const trigger = modelTrigger.current;
+    const picker = document.getElementById("studio-brief-model-picker");
+    const composer = trigger?.closest("section");
+    if (!trigger || !picker || !composer) return;
+
+    const viewport = window.visualViewport;
+    const inset = 10;
+    const gap = 6;
+    let frame = 0;
+    function positionPicker() {
+      if (!trigger || !picker) return;
+      const anchor = trigger.getBoundingClientRect();
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
+      const width = viewport?.width ?? document.documentElement.clientWidth;
+      const height = viewport?.height ?? document.documentElement.clientHeight;
+      const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const panelWidth = Math.max(0, Math.min(20 * rootFontSize, width - 2 * inset));
+      const maxPanelHeight = 20 * rootFontSize;
+      const minLeft = left + inset;
+      const maxLeft = Math.max(minLeft, left + width - inset - panelWidth);
+      picker.style.inlineSize = panelWidth + "px";
+      picker.style.left = Math.min(maxLeft, Math.max(minLeft, anchor.right - panelWidth)) + "px";
+
+      const minTop = top + inset;
+      const maxBottom = Math.max(minTop, top + height - inset);
+      const belowStart = Math.min(maxBottom, Math.max(minTop, anchor.bottom + gap));
+      const aboveEnd = Math.max(minTop, Math.min(maxBottom, anchor.top - gap));
+      const availableBelow = maxBottom - belowStart;
+      const availableAbove = aboveEnd - minTop;
+      const preferredHeight = Math.min(maxPanelHeight, picker.scrollHeight + picker.offsetHeight - picker.clientHeight);
+      const above = availableBelow < preferredHeight && availableAbove > availableBelow;
+      const panelHeight = Math.min(maxPanelHeight, above ? availableAbove : availableBelow);
+      picker.style.maxBlockSize = panelHeight + "px";
+      picker.style.top = (above ? aboveEnd - picker.getBoundingClientRect().height : belowStart) + "px";
+    }
+    function schedulePosition(event?: Event) {
+      if (event?.target instanceof Node && picker?.contains(event.target)) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(positionPicker);
+    }
+    function dismissOutside(event: Event) {
+      if (!(event.target instanceof Node) || settings.current?.open ||
+        trigger?.contains(event.target) || picker?.contains(event.target)) return;
+      setModelsOpen(false);
+    }
+
+    positionPicker();
+    const observer = new ResizeObserver(() => schedulePosition());
+    observer.observe(composer);
+    observer.observe(trigger);
+    observer.observe(picker);
+    window.addEventListener("resize", schedulePosition);
+    window.addEventListener("scroll", schedulePosition, true);
+    viewport?.addEventListener("resize", schedulePosition);
+    viewport?.addEventListener("scroll", schedulePosition);
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", schedulePosition);
+      window.removeEventListener("scroll", schedulePosition, true);
+      viewport?.removeEventListener("resize", schedulePosition);
+      viewport?.removeEventListener("scroll", schedulePosition);
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+    };
+  }, [modelsOpen]);
   const draftExit = useGuestDraftExit({
     dirty: Boolean(prompt.trim() || manualTitle.trim() || format || languageChoice || references.length || preparing),
     heading, guardDocument: !quickResult,
@@ -208,7 +279,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
 
   function closeModels() {
     setModelsOpen(false);
-    modelTrigger.current?.focus();
+    modelTrigger.current?.focus({ preventScroll: true });
   }
 
   function chooseBriefModel(selection: NamedProviderSelection) {

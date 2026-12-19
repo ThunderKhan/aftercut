@@ -37,12 +37,20 @@ export function BriefModelPicker({
   onCheckAccess, onProviderSettings, theme, disabled = false,
 }: Props) {
   const checking = state === "checking";
+  const hasVerifiedRoutes = state === "ready" && verifiedRoutes.length > 0;
+  const status = hasVerifiedRoutes ? "" :
+    checking ? "Checking model access…" :
+    state === "sign-in" ? "Sign in to check which models you can use." :
+    state === "closed" && !mayCheckAccess ? "Live generation isn’t available here. You can still save a draft." :
+    state === "spent" ? "Generation isn’t available for this account right now." :
+    state === "unchecked" ? "Check which models you can use." : statusMessage;
+  const statusId = "studio-brief-model-status";
   const neutral = identityAssets[theme === "dark" ? "neutral-dark" : "neutral-light"].path;
   return (
     <section id="studio-brief-model-picker" className={styles.picker} hidden={!open}
-      aria-labelledby="studio-brief-model-title">
+      aria-labelledby="studio-brief-model-title" aria-describedby={status ? statusId : undefined}>
       <h2 id="studio-brief-model-title" className="sr-only">Choose a model</h2>
-      <p className={styles.status} role="status">{statusMessage}</p>
+      {status && <p id={statusId} className={styles.status} role="status">{status}</p>}
       <div className={styles.groupList}>
         {groups.map(group => {
           const provider = resolveProviderIdentity(group.id, theme);
@@ -62,24 +70,30 @@ export function BriefModelPicker({
                   const selectable = state === "ready" && verifiedRoutes.some(pair => sameSelection(pair, route));
                   const selected = selectable && sameSelection(selection, route);
                   const mark = resolveInferenceIdentity(group.id, entry.id, theme).model.mark;
-                  const modelMark = mark !== neutral ? mark : provider.official ? provider.mark : neutral;
+                  const modelMark = mark !== neutral && mark !== headingMark ? mark : null;
                   const rowId = providerId + "-" + index;
+                  const showUnavailable = hasVerifiedRoutes && !selectable;
                   return (
                     <li key={entry.id}>
                       <button type="button" className={styles.row} aria-labelledby={rowId + "-label"}
-                        aria-describedby={rowId + "-route " + rowId + "-state"} aria-pressed={selected}
+                        aria-describedby={rowId + "-route" + (!selectable ? " " + rowId + "-state" : "")} aria-pressed={selected}
                         disabled={disabled || !selectable}
                         onClick={() => {
                           if (!disabled && selectable) onSelect(route);
                         }}>
-                        <Image className={styles.modelMark} src={modelMark} alt="" width={24} height={24} unoptimized />
-                        <span>
-                          <span className={styles.label} id={rowId + "-label"}>{entry.displayName}</span>
-                          <code className={styles.route} id={rowId + "-route"}>{entry.id}</code>
+                        <span className={styles.identity}>
+                          {modelMark && <Image className={styles.modelMark} src={modelMark} alt="" width={24} height={24} unoptimized />}
+                          <span className={styles.identityText}>
+                            <span className={styles.label} id={rowId + "-label"}>{entry.displayName}</span>
+                            <code className={styles.route} id={rowId + "-route"}>{entry.id}</code>
+                          </span>
                         </span>
-                        <span className={styles.state} id={rowId + "-state"}>
-                          {selected ? "Selected" : selectable ? "Verified" : checking ? "Checking access" : "Unavailable"}
-                        </span>
+                        {selected && <svg className={styles.selectedMark} aria-hidden="true" viewBox="0 0 16 16"
+                          fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m3 8 3 3 7-7" />
+                        </svg>}
+                        {!selectable && <span className={showUnavailable ? styles.state : "sr-only"}
+                          id={rowId + "-state"}>{checking ? "Checking access" : "Unavailable"}</span>}
                       </button>
                     </li>
                   );

@@ -4,7 +4,7 @@ for (const { width, theme } of [
   { width: 320, theme: "light" },
   { width: 1440, theme: "dark" },
 ] as const) {
-  test(`the ${theme} Studio model picker only lists supported model routes at ${width}px and preserves the brief`, async ({ page, context }) => {
+  test(`the ${theme} Studio model picker floats at ${width}px without moving the composer or exposing the brief`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     const apiRequests: string[] = [];
@@ -18,7 +18,7 @@ for (const { width, theme } of [
     const trigger = brief.getByRole("button", { name: "Choose model", exact: true });
     const arrow = brief.getByRole("button", { name: "Generate release kit", exact: true });
     const references = page.getByRole("region", { name: "Reference files", exact: true });
-    const privatePrompt = "Keep these unreleased film details private.";
+    const privatePrompt = "Keep these unreleased film details private.\n" + "The cast notes remain on this device.\n".repeat(36);
     const privateFilename = "director-private-notes.txt";
     const privateText = "PRIVATE DIRECTOR NOTE: Don't reveal the ending.";
     await prompt.fill(privatePrompt);
@@ -31,11 +31,20 @@ for (const { width, theme } of [
     const originalTrigger = await trigger.elementHandle();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(trigger).not.toHaveAttribute("aria-haspopup", /.+/);
-    // Document coordinates make flow assertions independent of browser scroll anchoring.
-    const documentTop = (locator: typeof trigger) =>
-      locator.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
-    const before = await documentTop(references);
-    const promptBefore = await documentTop(prompt);
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.focus();
+    const layout = async () => ({
+      brief: await brief.boundingBox(),
+      prompt: await prompt.boundingBox(),
+      references: await references.boundingBox(),
+      viewport: await page.evaluate(() => ({
+        x: window.scrollX,
+        y: window.scrollY,
+        bodyOverflow: getComputedStyle(document.body).overflow,
+        rootOverflow: getComputedStyle(document.documentElement).overflow,
+      })),
+    });
+    const before = await layout();
     await trigger.press("Enter");
     const picker = brief.getByRole("region", { name: "Choose a model", exact: true });
     const review = page.getByRole("dialog", { name: "Save draft on this device", exact: true });
@@ -46,13 +55,27 @@ for (const { width, theme } of [
     await expect(page.locator(":modal")).toHaveCount(0);
     const anchor = (await trigger.boundingBox())!;
     const disclosure = (await picker.boundingBox())!;
+    // Standard-height layout should prefer a compact menu close to its
+    // trigger, with neither document scrolling nor any reflow.
     expect(disclosure.y).toBeGreaterThanOrEqual(anchor.y + anchor.height - 1);
-    expect(disclosure.y - (anchor.y + anchor.height)).toBeLessThan(32);
+    expect(disclosure.y - (anchor.y + anchor.height)).toBeLessThan(24);
     expect(disclosure.x).toBeLessThanOrEqual(anchor.x + anchor.width);
     expect(disclosure.x + disclosure.width).toBeGreaterThanOrEqual(anchor.x);
-    expect(await documentTop(references)).toBeGreaterThan(before + 80);
-    expect(Math.abs((await documentTop(prompt)) - promptBefore)).toBeLessThan(2);
+    expect(disclosure.x).toBeGreaterThanOrEqual(0);
+    expect(disclosure.x + disclosure.width).toBeLessThanOrEqual(width + 1);
+    expect(disclosure.y + disclosure.height).toBeLessThanOrEqual(851);
+    if (width > 320) {
+      expect(Math.abs(disclosure.x + disclosure.width - (anchor.x + anchor.width))).toBeLessThan(8);
+      expect(disclosure.width).toBeLessThan(400);
+    }
+    expect(await layout()).toEqual(before);
     await expect(review).toBeHidden();
+    const statusText = "Live generation isn’t available here. You can still save a draft.";
+    const availabilityNotice = picker.getByRole("status").filter({ hasText: statusText });
+    await expect(availabilityNotice).toHaveCount(1);
+    await expect(availabilityNotice).toBeVisible();
+    await expect(availabilityNotice).toHaveText(statusText);
+    await expect(picker).toHaveAccessibleDescription(statusText);
     await expect(picker.getByRole("textbox")).toHaveCount(0);
     await expect(picker.getByRole("button", { name: /save draft|send and generate/i })).toHaveCount(0);
     for (const privateValue of [privatePrompt, privateFilename, privateText]) {
@@ -77,6 +100,7 @@ for (const { width, theme } of [
       await expect(option).toBeVisible();
       await expect(option).toBeDisabled();
       await expect(option).toHaveAccessibleDescription(id + " Unavailable");
+      await expect(option.getByText("Unavailable", { exact: true })).toHaveClass("sr-only");
       await expect(group.getByText(id, { exact: true })).toBeVisible();
       const logo = heading.locator("img");
       await expect(logo).toBeVisible();
@@ -90,30 +114,47 @@ for (const { width, theme } of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     expect(apiRequests).toEqual([]);
 
-    // With no available models, Tab moves to the first usable link inside
-    // the disclosure. Escape closes from there and restores the same trigger.
-    await page.keyboard.press("Tab");
-    await expect(picker.getByRole("link", { name: "Sign in", exact: true })).toBeFocused();
+    // With no available models, the first actionable item is Sign in. In
+    // Chromium a scrollable non-interactive region can also get a Tab stop.
+    const signIn = picker.getByRole("link", { name: "Sign in", exact: true });
+    const help = picker.getByRole("link", { name: "Help and docs", exact: true });
+    async function tabToSignIn() {
+      await page.keyboard.press("Tab");
+      if (await picker.evaluate(node => document.activeElement === node)) await page.keyboard.press("Tab");
+      await expect(signIn).toBeFocused();
+    }
+    await tabToSignIn();
     await page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(trigger).toBeFocused();
     expect(await trigger.evaluate((button, original) => button === original, originalTrigger)).toBe(true);
-    await expect(prompt).toHaveValue(privatePrompt);
-    await expect(attachedFile).toBeVisible();
 
     await trigger.press("Enter");
     await expect(picker).toBeVisible();
-    // Neither a focus trap nor a backdrop may block the rest of the composer.
+    await tabToSignIn();
+    await page.keyboard.press("Tab");
+    await expect(help).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(picker).toBeHidden();
+    await expect(arrow).toBeFocused();
+
+    // Click away should dismiss without blocking the pointer or stealing
+    // focus back from the new destination.
+    await trigger.click();
+    await expect(picker).toBeVisible();
     await prompt.click();
     await expect(prompt).toBeFocused();
+    await expect(picker).toBeHidden();
+    await expect(prompt).toHaveValue(privatePrompt);
+    await expect(attachedFile).toBeVisible();
+    expect(apiRequests).toEqual([]);
+
+    await trigger.click();
     await expect(picker).toBeVisible();
     await trigger.click();
     await expect(picker).toBeHidden();
     await expect(trigger).toBeFocused();
-    await expect(prompt).toHaveValue(privatePrompt);
-    await expect(attachedFile).toBeVisible();
-    expect(apiRequests).toEqual([]);
 
     await trigger.click();
     await expect(picker).toBeVisible();
