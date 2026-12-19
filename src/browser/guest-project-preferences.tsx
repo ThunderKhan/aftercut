@@ -19,6 +19,7 @@ export function GuestProjectPreferences({ preferences, disabled, onDirtyChange, 
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
   const languageControl = useRef<HTMLSelectElement>(null);
+  const saving = useRef(false);
   const values = pending ?? preferences;
   const dirty = values.language !== preferences.language || values.type !== preferences.type;
 
@@ -31,17 +32,24 @@ export function GuestProjectPreferences({ preferences, disabled, onDirtyChange, 
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!dirty || disabled) return;
+    if (!dirty || disabled || saving.current) return;
+    saving.current = true;
     setProblem("");
-    const result = await onSave({ language: values.language, type: values.type });
-    if (!result.ok) {
-      setProblem(result.message);
-      return;
+    try {
+      const result = await onSave({ language: values.language, type: values.type });
+      if (!result.ok) {
+        setProblem(result.message);
+        return;
+      }
+      setPending(null);
+      onDirtyChange(false);
+      setNotice("Preferences saved to this browser.");
+    } catch {
+      setProblem("Could not save these preferences. Your previous choices are unchanged.");
+    } finally {
+      saving.current = false;
+      requestAnimationFrame(() => { if (document.activeElement === document.body) languageControl.current?.focus(); });
     }
-    setPending(null);
-    onDirtyChange(false);
-    setNotice("Preferences saved to this browser.");
-    requestAnimationFrame(() => { if (document.activeElement === document.body) languageControl.current?.focus(); });
   }
 
   return (

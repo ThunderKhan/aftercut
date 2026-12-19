@@ -9,6 +9,7 @@ import { guestLanguage } from "@/services/guest-language";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit } from "@/services/generation/quick";
 import { changeSectionLock, type ReleaseSection } from "@/services/generation/section-change";
+import { validateLocalReviewPhraseArray } from "@/services/local-review-phrases";
 import { privateTextBytes, privateTextSourceLimit, privateTextTotalByteLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
 import {
@@ -125,6 +126,24 @@ export async function saveGuestProjectPreferences(project: GuestProject, values:
       ...current, language, type, revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
     });
     if (type === undefined) delete updated.type;
+    destination.put(updated);
+    return updated;
+  });
+}
+
+export async function saveGuestPrivateReviewPhrases(project: GuestProject, values: unknown): Promise<GuestProject> {
+  const parsed = validateLocalReviewPhraseArray(values);
+  if (!parsed.ok) throw new GuestProjectError("write");
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const prior = current.protectedFacts ?? [];
+    const { phrases } = parsed;
+    if (prior.length === phrases.length && prior.every((phrase, index) => phrase === phrases[index])) return current;
+    // The private declaration only belongs to this local input revision.
+    const updated = guestProject.parse({
+      ...current, protectedFacts: phrases, revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+    });
+    if (!phrases.length) delete updated.protectedFacts;
     destination.put(updated);
     return updated;
   });

@@ -26,22 +26,25 @@ export function guestStorageMessage(error: unknown): string {
   return "Browser storage could not be used. Your last saved draft was not changed. Try again.";
 }
 
+// The project shelf and recent-drafts rail can open storage together. Only
+// the first native upgrade request receives `blocked`; an independent request
+// queued behind it could otherwise leave one view loading indefinitely.
+let openingGuestDatabase: Promise<IDBDatabase> | undefined;
 function openGuestDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined") {
-      reject(new GuestProjectError("unavailable"));
-      return;
-    }
-    let request: IDBOpenDBRequest;
-    try {
-      request = window.indexedDB.open(databaseName, databaseVersion);
-    } catch {
-      reject(new GuestProjectError("unavailable"));
-      return;
-    }
+  if (openingGuestDatabase) return openingGuestDatabase;
+  if (typeof window === "undefined") return Promise.reject(new GuestProjectError("unavailable"));
+  let request: IDBOpenDBRequest;
+  try {
+    request = window.indexedDB.open(databaseName, databaseVersion);
+  } catch {
+    return Promise.reject(new GuestProjectError("unavailable"));
+  }
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     let blocked = false;
     request.onblocked = () => {
       blocked = true;
+      // Keep this rejected result until the native request settles. A retry
+      // while the old tab remains open must not queue another invisible wait.
       reject(new GuestProjectError("blocked"));
     };
     request.onupgradeneeded = ({ oldVersion }) => {
@@ -56,8 +59,12 @@ function openGuestDatabase(): Promise<IDBDatabase> {
       if (oldVersion < 2) request.result.createObjectStore("kits", { keyPath: "projectId" });
       if (oldVersion < 3) request.result.createObjectStore("artwork", { keyPath: "projectId" });
     };
-    request.onerror = () => reject(new GuestProjectError("unavailable"));
+    request.onerror = () => {
+      openingGuestDatabase = undefined;
+      reject(new GuestProjectError("unavailable"));
+    };
     request.onsuccess = () => {
+      openingGuestDatabase = undefined;
       const db = request.result;
       if (blocked) {
         db.close();
@@ -67,6 +74,8 @@ function openGuestDatabase(): Promise<IDBDatabase> {
       resolve(db);
     };
   });
+  openingGuestDatabase = opening;
+  return opening;
 }
 
 type Observe = <T>(request: IDBRequest<T>, consume: (value: T) => void) => void;
@@ -76,6 +85,8 @@ export async function transact<T>(
   work: (tx: IDBTransaction, observe: Observe, finish: (value: T) => void) => void,
 ): Promise<T> {
   const db = await openGuestDatabase();
+  // All waiters create their native transaction synchronously upon opening.
+  // IDBDatabase.close waits for those already-created transactions to settle.
   try {
     return await new Promise<T>((resolve, reject) => {
       const fail = () => new GuestProjectError(mode === "readonly" ? "unreadable" : "write");

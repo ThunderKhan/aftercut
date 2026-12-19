@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { approvedPublicKit, initialEditorialDraft } from "@/services/editorial-kit";
+import { releaseResult } from "@/services/release-contract";
+import { buildReleaseDownload } from "@/services/release-export";
+import legacyResult from "./fixtures/release-result.v1.json";
+
 import {
   descriptionDocumentLimits, readLegacyReleaseDescription, releaseDescriptionDocument, serializeReleaseDescription,
 } from "@/services/release-description-document";
@@ -18,6 +23,46 @@ describe("AC-032 release description boundary", () => {
     expect(serializeReleaseDescription(readLegacyReleaseDescription(""))).toBe("");
     const manyLines = "\n".repeat(descriptionDocumentLimits.blocks + 32);
     expect(serializeReleaseDescription(readLegacyReleaseDescription(manyLines))).toBe(manyLines);
+  });
+
+  it("preserves the approved v1 public projection and download bytes through local description conversion", () => {
+    const source = releaseResult.parse(legacyResult);
+    if (!source.ok) throw new Error("Expected the historical v1 kit fixture.");
+    const legacyDescription = "नमस्ते 🎞️\r\n\r\nSéance — https://example.test/preview?q=film\r\n\r\n";
+    const exactCanonical = legacyDescription.replace(/\r\n?/gu, "\n");
+    const initial = initialEditorialDraft(source.kit);
+    const approved = Object.freeze({
+      ...initial, approvedRevision: initial.revision, description: legacyDescription,
+    });
+    const originalBytes = JSON.stringify(approved);
+    const revision = approved.revision;
+    const publicBefore = approvedPublicKit(approved, revision);
+    // The local candidate preserves terminal blank lines; approved v1 public
+    // copy already trims edge whitespace. Interior blank lines remain exact.
+    expect(publicBefore?.description).toBe(exactCanonical.trim());
+    const candidate = releaseDescriptionDocument.parse(readLegacyReleaseDescription(approved.description));
+    const serialized = serializeReleaseDescription(candidate);
+    if (serialized === null) throw new Error("Expected the converted v1 description.");
+    expect(serialized).toBe(exactCanonical);
+    const equivalentV1Fixture = { ...approved, description: serialized };
+    expect(approvedPublicKit(equivalentV1Fixture, revision)).toEqual(publicBefore);
+
+    const formats = ["txt", "markdown", "json"] as const;
+    const downloads = formats.map(format => buildReleaseDownload(approved, revision, format));
+    expect(downloads.every(download => download !== null)).toBe(true);
+    expect(downloads[0]?.content).toContain(exactCanonical.trim());
+    expect(JSON.parse(downloads[2]!.content).description).toBe(exactCanonical.trim());
+    expect(formats.map(format => buildReleaseDownload(equivalentV1Fixture, revision, format))).toEqual(downloads);
+
+    const invalid = doc(paragraph(link("broken candidate", "javascript:alert(1)")));
+    expect(serializeReleaseDescription(invalid)).toBeNull();
+    expect(approvedPublicKit({ ...approved, description: invalid }, revision)).toBeNull();
+    expect(approvedPublicKit({ ...approved, approvedRevision: null }, revision)).toBeNull();
+    for (const format of formats) {
+      expect(buildReleaseDownload({ ...approved, description: invalid }, revision, format)).toBeNull();
+    }
+    expect(JSON.stringify(approved)).toBe(originalBytes);
+    expect(formats.map(format => buildReleaseDownload(approved, revision, format))).toEqual(downloads);
   });
 
   it("flattens known nodes and adjacent link fragments to plain text without losing destinations", () => {

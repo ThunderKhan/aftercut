@@ -14,6 +14,7 @@ import {
   planManualCopyRebase, type ManualCopyChoices, type ManualCopyField, type ManualCopyFields, type ManualCopyRebase,
 } from "@/services/editorial-kit";
 import type { GuestProject } from "@/services/guest-project";
+import { inspectLocalReviewPhrases } from "@/services/local-review-phrases";
 import { publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
 import type { ReleaseDownloadFormat } from "@/services/release-export";
 
@@ -255,6 +256,9 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
 
   const readOnly = busy || earlier || comparison !== null;
   const projection = stage === "review" && !approved ? manualCopyProjection(draft) : null;
+  const hasReviewPhrases = Boolean(project.protectedFacts?.length);
+  const phraseReview = hasReviewPhrases && projection?.success
+    ? inspectLocalReviewPhrases(projection.data, project.protectedFacts) : null;
   const showWorkingPreview = stage === "copy" && previewOpen;
 
   function goTo(next: GuestStage) {
@@ -262,13 +266,15 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
     requestAnimationFrame(() => document.getElementById("studio-release-copy")?.focus());
   }
 
+  function jumpToField(field: ManualCopyField) {
+    setStage("copy");
+    setFieldFocus({ field });
+  }
+
   function reviewFindingRows(findings: typeof reviewFindings) {
     return findings.map(finding => (
       <li key={finding.field + "-" + finding.code + "-" + (finding.itemIndex ?? "field")}>
-        <button type="button" className={styles.findingJump} onClick={() => {
-          setStage("copy");
-          setFieldFocus({ field: finding.field });
-        }}>
+        <button type="button" className={styles.findingJump} onClick={() => jumpToField(finding.field)}>
           <strong>{findingLabel[finding.severity]}:</strong>{" "}
           <span>{labels[finding.field]}</span>
           {" · "}{finding.itemIndex !== undefined && "Item " + (finding.itemIndex + 1) + ". "}{finding.message}
@@ -433,6 +439,20 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
               <summary>More findings</summary>
               <ul className={styles.findingJumps}>{reviewFindingRows(reviewFindings.slice(4))}</ul>
             </details>}
+            {hasReviewPhrases && <>
+              <p className={styles.note}>Private phrase check looks for the same wording and capitalization. It doesn’t check paraphrases or other spoilers.</p>
+              {!phraseReview && <p className={styles.note}>Fix the marked public fields before checking private phrases.</p>}
+              {phraseReview?.coverage === "partial" && <p className={styles.note}>Some saved phrases couldn’t be checked. Review your private phrase list in Brief &amp; artwork.</p>}
+              {phraseReview?.coverage === "complete" && !phraseReview.findings.length &&
+                <p className={styles.note}>No exact match found in the public copy.</p>}
+              {Boolean(phraseReview?.findings.length) && <ul className={styles.findingJumps} aria-label="Private phrase advisories">
+                {phraseReview?.findings.map(({ field }) => <li key={field}>
+                  <button type="button" className={styles.findingJump} onClick={() => jumpToField(field)}>
+                    <strong>Review:</strong> <span>{labels[field]}</span> matches a private review phrase.
+                  </button>
+                </li>)}
+              </ul>}
+            </>}
             <p className={styles.note}>Check spoilers, claims and private details. Approval saves this revision in your browser and unlocks export.</p>
             <div className={styles.actions}>
               <button type="button" className="guest-quiet" disabled={busy} onClick={() => goTo("copy")}>Edit copy</button>
