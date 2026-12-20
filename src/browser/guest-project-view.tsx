@@ -40,6 +40,7 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
   const copyDirty = manualDirty || legacyDirty;
   const draftExit = useGuestDraftExit({
     dirty: copyDirty || revisionInputsDirty, heading,
+    guardDocument: revisionInputsDirty,
     description: phrasesDirty ? "Your unsaved private phrase changes will be lost. Save them before leaving." :
       preferencesDirty ? "Your unsaved preference changes will be lost. Save them before leaving." :
       "Your unsaved release copy will be lost. Keep editing to save your draft before leaving.",
