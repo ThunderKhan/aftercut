@@ -57,7 +57,11 @@ export function useGuestDraftExit({ dirty, heading, description, onDiscard, guar
     previousFocus.current = null;
     pendingExit.current = null;
     if (target.returnValue === "discard") return;
-    if (active?.isConnected) active.focus();
+    // Native close can restore focus before the queued close event. Respect
+    // a subsequent keyboard move, but recover if the opener became hidden.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused !== active && !target.contains(focused)) return;
+    if (active?.isConnected && focused !== active) active.focus();
     // A mobile navigation disclosure can collapse while the dialog is open.
     if (!active || document.activeElement !== active) heading.current?.focus();
   }
