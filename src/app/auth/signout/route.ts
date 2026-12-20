@@ -6,31 +6,29 @@ import { clearSignup, consumeSignup } from "@/server/auth/google-signup";
 import { authUnavailable, loginRedirect, sameOriginPost } from "@/server/auth/http";
 import { clearPreviewSessionCookies, clearRestrictedSessionCookies, createPreviewSession, createRestrictedSession } from "@/server/auth/session";
 
+async function revokeLocalSession(
+  createSession: () => ReturnType<typeof createPreviewSession>,
+): Promise<"signed-out" | "sign-out-unconfirmed"> {
+  try {
+    const { error } = await createSession().client.auth.signOut({ scope: "local" });
+    if (!error) return "signed-out";
+  } catch {
+    // The caller always removes its local cookies, even if revocation cannot be confirmed.
+  }
+  return "sign-out-unconfirmed";
+}
+
 export async function POST(request: NextRequest) {
   const restricted = getRestrictedGoogleAuth();
   if (restricted) {
     if (!sameOriginPost(request, restricted)) return authUnavailable();
-    let result: "signed-out" | "sign-out-unconfirmed" = "sign-out-unconfirmed";
-    try {
-      const session = createRestrictedSession(request, restricted);
-      const { error } = await session.client.auth.signOut({ scope: "local" });
-      if (!error) result = "signed-out";
-    } catch {
-      // The local cookie is still removed if revocation cannot be confirmed.
-    }
+    const result = await revokeLocalSession(() => createRestrictedSession(request, restricted));
     return clearRestrictedSessionCookies(request, loginRedirect(result));
   }
 
   const config = getPreviewAuth();
   if (!config || !sameOriginPost(request, config)) return authUnavailable();
   consumeSignup(request);
-  let result: "signed-out" | "sign-out-unconfirmed" = "sign-out-unconfirmed";
-  try {
-    const session = createPreviewSession(request, config);
-    const { error } = await session.client.auth.signOut({ scope: "local" });
-    if (!error) result = "signed-out";
-  } catch {
-    // Local cookie teardown still applies even if remote revocation failed.
-  }
+  const result = await revokeLocalSession(() => createPreviewSession(request, config));
   return clearSignup(removeEmailChallenge(clearPreviewSessionCookies(request, loginRedirect(result))));
 }

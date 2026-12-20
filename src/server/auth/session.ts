@@ -7,18 +7,19 @@ import type { PreviewAuth, RestrictedGoogleAuth } from "./config";
 
 const cookieName = "aftercut-preview-auth";
 const restrictedCookieName = "aftercut-restricted-google";
+type CookieNamespace = typeof cookieName | typeof restrictedCookieName;
 // Match the pinned SSR session, legacy verifier, flow index and individual
 // verifier families, optionally followed by a canonical numeric chunk suffix.
 const authCookie = /^(aftercut-preview-auth|aftercut-restricted-google)(-code-verifier|-flows-code-verifier|-flow-[A-Za-z0-9_-]{8,64}-code-verifier)?(?:\.(?:0|[1-9][0-9]*))?$/;
 const verifierLifetimeSeconds = 20 * 60;
 
-function cookieFamily(name: string, namespace = cookieName): "session" | "verifier" | null {
+function cookieFamily(name: string, namespace: CookieNamespace): "session" | "verifier" | null {
   const match = authCookie.exec(name);
   if (!match || match[0] !== name || match[1] !== namespace) return null;
   return match[2] ? "verifier" : "session";
 }
 
-function writeCookie(response: NextResponse, name: string, value: string, options: CookieOptions, namespace = cookieName) {
+function writeCookie(response: NextResponse, name: string, value: string, options: CookieOptions, namespace: CookieNamespace) {
   const maxAge = cookieFamily(name, namespace) === "verifier"
     ? Math.min(options.maxAge ?? verifierLifetimeSeconds, verifierLifetimeSeconds)
     : options.maxAge;
@@ -28,19 +29,20 @@ function writeCookie(response: NextResponse, name: string, value: string, option
   });
 }
 
+function createRequestSession(request: NextRequest, config: PreviewAuth, namespace: CookieNamespace) {
+  const known = new Map(request.cookies.getAll()
+    .filter(({ name }) => cookieFamily(name, namespace) !== null)
+    .map(({ name, value }) => [name, value]));
+  return sessionAdapter(config, known, namespace);
+}
+
 // Isolated server-only PKCE adapter; not an account or project ownership boundary.
 export function createPreviewSession(request: NextRequest, config: PreviewAuth) {
-  const known = new Map(request.cookies.getAll()
-    .filter(({ name }) => cookieFamily(name) !== null)
-    .map(({ name, value }) => [name, value]));
-  return sessionAdapter(config, known);
+  return createRequestSession(request, config, cookieName);
 }
 
 export function createRestrictedSession(request: NextRequest, config: RestrictedGoogleAuth) {
-  const known = new Map(request.cookies.getAll()
-    .filter(({ name }) => cookieFamily(name, restrictedCookieName) !== null)
-    .map(({ name, value }) => [name, value]));
-  return sessionAdapter(config, known, restrictedCookieName);
+  return createRequestSession(request, config, restrictedCookieName);
 }
 
 export function isolatedRestrictedSession(config: RestrictedGoogleAuth) {
@@ -56,14 +58,23 @@ export function hasRestrictedVerifierCookie(request: NextRequest) {
     cookieFamily(name, restrictedCookieName) === "verifier" && !name.includes("-flows-code-verifier"));
 }
 
-export function clearRestrictedSessionCookies(request: NextRequest, response: NextResponse, verifiersOnly = false) {
+// Expire orphan chunks even if the SDK could not read the index or confirm revocation.
+function clearSessionCookies(request: NextRequest, response: NextResponse, namespace: CookieNamespace, verifiersOnly = false) {
   for (const { name } of request.cookies.getAll()) {
-    const family = cookieFamily(name, restrictedCookieName);
+    const family = cookieFamily(name, namespace);
     if (family && (!verifiersOnly || family === "verifier")) {
-      writeCookie(response, name, "", { maxAge: 0 }, restrictedCookieName);
+      writeCookie(response, name, "", { maxAge: 0 }, namespace);
     }
   }
   return response;
+}
+
+export function clearPreviewSessionCookies(request: NextRequest, response: NextResponse) {
+  return clearSessionCookies(request, response, cookieName);
+}
+
+export function clearRestrictedSessionCookies(request: NextRequest, response: NextResponse, verifiersOnly = false) {
+  return clearSessionCookies(request, response, restrictedCookieName, verifiersOnly);
 }
 
 // Signup never sees a browser's login cookies, flow index or fallback verifier.
@@ -72,7 +83,7 @@ export function isolatedSignupSession(config: PreviewAuth, slot?: { flowId: stri
   const name = (flowId: string) => cookieName + "-flow-" + flowId + "-code-verifier";
   const known = new Map<string, string>();
   if (slot) known.set(name(slot.flowId), slot.verifier);
-  const session = sessionAdapter(config, known);
+  const session = sessionAdapter(config, known, cookieName);
   return {
     client: session.client,
     verifier: (flowId: string) => known.get(name(flowId)),
@@ -80,7 +91,7 @@ export function isolatedSignupSession(config: PreviewAuth, slot?: { flowId: stri
   };
 }
 
-function sessionAdapter(config: PreviewAuth, known: Map<string, string>, namespace = cookieName) {
+function sessionAdapter(config: PreviewAuth, known: Map<string, string>, namespace: CookieNamespace) {
   const changes = new Map<string, { value: string; options: CookieOptions }>();
   const protectedHeaders = new Headers();
 
@@ -134,13 +145,4 @@ function sessionAdapter(config: PreviewAuth, known: Map<string, string>, namespa
   }
 
   return { client, apply, applyVerifierCleanup };
-}
-
-export function clearPreviewSessionCookies(request: NextRequest, response: NextResponse) {
-  // Also expire orphan chunks supplied by this browser, even if the SDK could
-  // not read their index or confirmation of remote revocation was unavailable.
-  for (const { name } of request.cookies.getAll()) {
-    if (cookieFamily(name) !== null) writeCookie(response, name, "", { maxAge: 0 });
-  }
-  return response;
 }

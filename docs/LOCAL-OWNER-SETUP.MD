@@ -54,6 +54,12 @@ configuration values into chat, GitHub, screenshots, or a diagnostic command.
    different callbacks. Put Google's client secret only in the authorized
    Supabase dashboard, not in Aftercut. See the
    [auth qualification record](evidence/AC-035/AUTH-PREPARATION.MD).
+   This is existing-account sign-in only. Confirm the approved Google identity
+   is already present and **Allow new users to sign up** is off in
+   [Supabase Auth](https://supabase.com/docs/guides/auth/general-configuration)
+   before trying it. Aftercut's callback cannot prevent upstream account creation.
+   Test new-account enrollment only on a separately approved and isolated project
+   using the [restricted Google setup](LOCAL-GOOGLE-PREVIEW.MD).
 2. In the ignored operator settings set `AFTERCUT_AUTH_PREVIEW=local`,
    `AFTERCUT_AUTH_GOOGLE=on`, `AFTERCUT_AUTH_EMAIL=off`,
    `AFTERCUT_AUTH_ORIGIN=http://localhost:3002`, the exact project

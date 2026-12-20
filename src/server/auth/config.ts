@@ -18,23 +18,24 @@ export function normalizeEmail(value: string | undefined) {
   return email && email.length <= 254 && emailPattern.test(email) ? email : undefined;
 }
 
-export function getPreviewAuth(): PreviewAuth | null {
-  // This source slice intentionally has no production capability.
-  if (process.env.NODE_ENV !== "development" || process.env.AFTERCUT_AUTH_PREVIEW !== "local" ||
-      process.env.AFTERCUT_AUTH_ORIGIN !== previewOrigin) return null;
+// This connection can only be used in one explicitly selected local mode.
+function localConnection(mode: "local" | "restricted-google-v1") {
+  const env = process.env;
+  if (env.NODE_ENV !== "development" || env.AFTERCUT_AUTH_PREVIEW !== mode ||
+      env.AFTERCUT_AUTH_ORIGIN !== previewOrigin) return null;
+  const { NEXT_PUBLIC_SUPABASE_URL: supabaseUrl = "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key = "" } = env;
+  return hostedProject.test(supabaseUrl) && publishableKey.test(key) ? { origin: previewOrigin, supabaseUrl, key } as const : null;
+}
 
+export function getPreviewAuth(): PreviewAuth | null {
+  const connection = localConnection("local");
+  if (!connection) return null;
   const google = process.env.AFTERCUT_AUTH_GOOGLE ?? "off";
   const email = process.env.AFTERCUT_AUTH_EMAIL ?? "off";
   if ((google !== "on" && google !== "off") || (email !== "on" && email !== "off") ||
       (google === "off" && email === "off")) return null;
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
-  if (!hostedProject.test(supabaseUrl) || !publishableKey.test(key)) return null;
-
   const emailRecipient = email === "on" ? normalizeEmail(process.env.AFTERCUT_AUTH_EMAIL_RECIPIENT) : undefined;
-  if (email === "on" && !emailRecipient) return null;
-  return { origin: previewOrigin, supabaseUrl, key, google: google === "on", emailRecipient };
+  return email === "on" && !emailRecipient ? null : { ...connection, google: google === "on", emailRecipient };
 }
 
 export type RestrictedGoogleAuth = PreviewAuth & Readonly<{
@@ -44,19 +45,15 @@ export type RestrictedGoogleAuth = PreviewAuth & Readonly<{
 // Separate from the owner preview. The explicit mode and project binding record
 // the operator's attestation that the upstream pre-create policy is active.
 export function getRestrictedGoogleAuth(): RestrictedGoogleAuth | null {
+  const connection = localConnection("restricted-google-v1");
   const env = process.env;
-  const url = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  if (!connection || env.AFTERCUT_RESTRICTED_GOOGLE_PROJECT !== connection.supabaseUrl ||
+      env.AFTERCUT_AUTH_GOOGLE !== "on" || (env.AFTERCUT_AUTH_EMAIL ?? "off") !== "off") return null;
   const subject = env.AFTERCUT_RESTRICTED_GOOGLE_SUBJECT ?? "";
   const email = normalizeEmail(env.AFTERCUT_RESTRICTED_GOOGLE_EMAIL);
-  if (env.NODE_ENV !== "development" || env.AFTERCUT_AUTH_PREVIEW !== "restricted-google-v1" ||
-      env.AFTERCUT_AUTH_ORIGIN !== previewOrigin || env.AFTERCUT_AUTH_GOOGLE !== "on" ||
-      (env.AFTERCUT_AUTH_EMAIL ?? "off") !== "off" ||
-      !hostedProject.test(url) || env.AFTERCUT_RESTRICTED_GOOGLE_PROJECT !== url ||
-      !publishableKey.test(key) || !email || !/^[0-9]{6,64}$/u.test(subject)) return null;
-
-  return { origin: previewOrigin, supabaseUrl: url, key, google: true, emailRecipient: undefined,
-    restricted: { subject, email } };
+  return email && /^[0-9]{6,64}$/u.test(subject)
+    ? { ...connection, google: true, emailRecipient: undefined, restricted: { subject, email } }
+    : null;
 }
 
 // Registration can create an identity before a callback. Require a separate,

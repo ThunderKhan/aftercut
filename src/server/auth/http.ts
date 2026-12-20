@@ -13,6 +13,13 @@ export const loginNotices = {
   "sign-out-unconfirmed": "Signed out of this browser. Server revocation could not be confirmed.",
 } as const;
 
+export const authNoStore = "private, no-store, max-age=0";
+const privateHeaders = {
+  "Cache-Control": authNoStore,
+  "Referrer-Policy": "no-referrer",
+  "X-Robots-Tag": "noindex, nofollow",
+};
+
 export type LoginNotice = keyof typeof loginNotices;
 
 export function matchesOrigin(request: NextRequest, config: PreviewAuth) {
@@ -24,13 +31,13 @@ export function sameOriginPost(request: NextRequest, config: PreviewAuth) {
 }
 
 export function authUnavailable() {
-  return new NextResponse(null, { status: 404, headers: privateHeaders() });
+  return new NextResponse(null, { status: 404, headers: privateHeaders });
 }
 
 export function authRedirect(location: string) {
   return new NextResponse(null, {
     status: 303,
-    headers: { ...privateHeaders(), Location: location },
+    headers: { ...privateHeaders, Location: location },
   });
 }
 
@@ -38,12 +45,11 @@ export function loginRedirect(notice: LoginNotice) {
   return authRedirect("/login?result=" + notice);
 }
 
-function privateHeaders() {
-  return {
-    "Cache-Control": "private, no-store, max-age=0",
-    "Referrer-Policy": "no-referrer",
-    "X-Robots-Tag": "noindex, nofollow",
-  };
+export function authJson(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { ...privateHeaders, "X-Content-Type-Options": "nosniff" },
+  });
 }
 
 export function readCallbackValue(request: NextRequest, field: "code" | "token_hash") {

@@ -7,6 +7,10 @@ import styles from "./access.module.css";
 
 const signupAutofillHint = "new-password";
 const signinAutofillHint = "current-password";
+const signupNames = [
+  ["firstName", "First name", "given-name"],
+  ["lastName", "Last name", "family-name"],
+] as const;
 
 type AccessFormProps = {
   mode: "signup" | "login";
@@ -36,12 +40,7 @@ export function RestrictedGoogleForm() {
   const hint = useId();
   return (
     <div className={styles.actions}>
-      <form method="post" action="/auth/google">
-        <button className={styles.google} type="submit" aria-describedby={hint}>
-          <GoogleIcon />
-          Continue with Google
-        </button>
-      </form>
+      <GoogleForm action="/auth/google" label="Continue with Google" description={hint} />
       <p id={hint} className={styles.notice}>
         Use an approved Google account to sign in or create an account.
       </p>
@@ -122,18 +121,10 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
 
   return (
     <div className={styles.actions}>
-      <form method="post" action={signUp ? "/auth/signup" : "/auth/google"}>
-        <button
-          className={styles.google}
-          type={google ? "submit" : "button"}
-          onClick={google ? undefined : () => setMessage(password || emailLink
-            ? "Use your email to continue."
-            : "Continue as a guest to open Studio.")}
-        >
-          <GoogleIcon />
-          {action} with Google
-        </button>
-      </form>
+      <GoogleForm action={signUp ? "/auth/signup" : "/auth/google"} label={action + " with Google"}
+        fallback={google ? undefined : () => setMessage(password || emailLink
+          ? "Use your email to continue."
+          : "Continue as a guest to open Studio.")} />
 
       <div className={styles.divider}>or</div>
 
@@ -144,22 +135,16 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
         {password && !linkOnly && <input name="mode" type="hidden" value={mode} />}
         {signUp && (
           <div className={styles.names}>
-            <div>
-              <label className={styles.field}>
-                <input {...fieldState("firstName")} name={password ? "firstName" : undefined} autoComplete="given-name"
-                  type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
-                <span>First name</span>
-              </label>
-              {renderError("firstName")}
-            </div>
-            <div>
-              <label className={styles.field}>
-                <input {...fieldState("lastName")} name={password ? "lastName" : undefined} autoComplete="family-name"
-                  type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
-                <span>Last name</span>
-              </label>
-              {renderError("lastName")}
-            </div>
+            {signupNames.map(([field, label, autoComplete]) => (
+              <div key={field}>
+                <label className={styles.field}>
+                  <input {...fieldState(field)} name={password ? field : undefined} autoComplete={autoComplete}
+                    type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
+                  <span>{label}</span>
+                </label>
+                {renderError(field)}
+              </div>
+            ))}
           </div>
         )}
         <div>
@@ -212,6 +197,23 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
         </button>
       )}
     </div>
+  );
+}
+
+function GoogleForm({ action, label, description, fallback }: {
+  action: "/auth/google" | "/auth/signup";
+  label: string;
+  description?: string;
+  fallback?: (() => void) | undefined;
+}) {
+  return (
+    <form method="post" action={action}>
+      <button className={styles.google} type={fallback ? "button" : "submit"}
+        aria-describedby={description} onClick={fallback}>
+        <GoogleIcon />
+        {label}
+      </button>
+    </form>
   );
 }
 

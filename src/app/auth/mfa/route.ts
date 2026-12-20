@@ -1,7 +1,8 @@
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { readBoundedJson } from "@/server/byok/json-body";
+import { authJson } from "@/server/auth/http";
 import {
   applyMfaCookies, beginMfaIntent, beginMfaStatusCheck, confirmedStepUp, getLocalMfaConfig, hasMfaSessionCookie,
   inspectMfaCaller, issueMfaIntent, mfaDirectoryReady, mfaEnrollmentMs, mfaIntentMatchesSession, mfaMutationActive,
@@ -19,12 +20,7 @@ const factorId = z.uuid();
 const checkWindow = 90_000;
 
 function panel(body: MfaPanel, status = 200) {
-  return NextResponse.json(body, { status, headers: {
-    "Cache-Control": "private, no-store, max-age=0",
-    "Referrer-Policy": "no-referrer",
-    "X-Content-Type-Options": "nosniff",
-    "X-Robots-Tag": "noindex, nofollow",
-  } });
+  return authJson(body, status);
 }
 
 function error(code: FailureCode, status: number) {

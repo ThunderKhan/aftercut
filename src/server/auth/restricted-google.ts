@@ -4,6 +4,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { normalizeEmail, type RestrictedGoogleAuth } from "./config";
+import { singleGoogleIdentity } from "./google-oauth";
 import type { createPreviewSession } from "./session";
 
 const uuid = z.uuid();
@@ -28,20 +29,13 @@ const claimsSchema = z.object({
 // access, and a different or linked identity never qualifies.
 export function isApprovedRestrictedGoogleUser(user: User, config: RestrictedGoogleAuth): boolean {
   const { subject, email } = config.restricted;
-  const identities = user.identities;
-  const identity = Array.isArray(identities) ? identities[0] : undefined;
-  const details = identity?.identity_data;
-  const providers = user.app_metadata?.providers;
+  const details = singleGoogleIdentity(user, subject)?.identity_data;
 
   return Boolean(
     user.is_anonymous === false && typeof user.confirmed_at === "string" && user.confirmed_at.length > 0 &&
     typeof user.email_confirmed_at === "string" && user.email_confirmed_at.length > 0 &&
     uuid.safeParse(user.id).success && typeof user.email === "string" && normalizeEmail(user.email) === email &&
-    user.app_metadata?.provider === "google" && Array.isArray(providers) &&
-    providers.length === 1 && providers[0] === "google" &&
-    identities?.length === 1 && identity?.provider === "google" && identity.user_id === user.id &&
-    identity.id === subject && details?.sub === subject && details.email_verified === true &&
-    typeof details.email === "string" && normalizeEmail(details.email) === email,
+    details?.email_verified === true && typeof details.email === "string" && normalizeEmail(details.email) === email,
   );
 }
 

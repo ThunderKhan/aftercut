@@ -11,7 +11,8 @@ import { POST as signout } from "@/app/auth/signout/route";
 import { GET as profile } from "@/app/api/profile/route";
 import { GET as projects } from "@/app/api/projects/route";
 import { GET as credentials } from "@/app/api/credentials/route";
-import { GET as generation } from "@/app/api/generate/route";
+import { GET as generation, POST as generate } from "@/app/api/generate/route";
+import { POST as discoverModels } from "@/app/api/generate/models/route";
 import { getPreviewAuth, previewOrigin } from "@/server/auth/config";
 
 vi.mock("server-only", () => ({}));
@@ -72,6 +73,17 @@ const cookieHeader = (r: NextResponse) => r.cookies.getAll().filter(c => c.value
   .map(c => c.name + "=" + c.value).join("; ");
 const sessionCookies = (r: NextResponse) => r.cookies.getAll().filter(c => c.value &&
   (c.name === prefix || new RegExp("^" + prefix + "\\.\\d+$").test(c.name)));
+const ownerAndGuestCookies = "aftercut-preview-auth=owner-fixture; guest-choice=keep";
+
+function restrictedStatus(cookie: string) {
+  return sessionStatus(new NextRequest(previewOrigin + "/auth/session-status", {
+    headers: { host: headers.host, "sec-fetch-site": "same-origin", cookie },
+  }));
+}
+
+function mockPaths() {
+  return http.mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : input).pathname);
+}
 
 async function begin() {
   const r = await start(new NextRequest(previewOrigin + "/auth/google", {method: "POST", headers}));
@@ -116,13 +128,14 @@ test("two independent Google journeys promote only the same verified Supabase id
   expect(http.mock.calls.some(([input]) => new URL(String(input)).pathname === "/auth/v1/user")).toBe(true);
 });
 
-test("an ordinary restricted session cannot read profile, cloud projects, keys or generation grants", async () => {
+test("an ordinary restricted session cannot read profile, cloud projects, keys or generation grants or dispatch live generation", async () => {
   authFixture();
   const r = await complete((await begin()).cookie);
   expect(r.headers.get("location")).toBe("/studio");
   const cookie = cookieHeader(r);
-  const resource = (path: string) => new NextRequest(previewOrigin + path, {headers: {host: headers.host,
-    "sec-fetch-site": "same-origin", cookie}});
+  const resource = (path: string, method = "GET") => new NextRequest(previewOrigin + path, {
+    method, headers: { ...headers, cookie },
+  });
   const calls = http.mock.calls.length;
   expect(getPreviewAuth()).toBeNull();
   expect((await profile(resource("/api/profile"))).status).toBe(404);
@@ -131,6 +144,12 @@ test("an ordinary restricted session cannot read profile, cloud projects, keys o
   expect(await (await credentials(resource("/api/credentials"))).json()).toMatchObject({
     configured: false, credentials: [] });
   expect(await (await generation(resource("/api/generate"))).json()).toMatchObject({state: "closed"});
+  const run = await generate(resource("/api/generate", "POST"));
+  expect(run.status).toBe(403);
+  expect(await run.json()).toMatchObject({ ok: false, code: "UNAVAILABLE", retryable: false });
+  const discover = await discoverModels(resource("/api/generate/models", "POST"));
+  expect(discover.status).toBe(403);
+  expect(await discover.json()).toEqual({ schemaVersion: 1, state: "unavailable", candidates: null });
   expect(http).toHaveBeenCalledTimes(calls);
 });
 
@@ -138,6 +157,80 @@ test("user cancellation never exchanges a code or sets a browser session", async
   const r = await complete((await begin()).cookie, "error=access_denied");
   expect(r.headers.get("location")).toBe("/login?result=sign-in-failed");
   expect(sessionCookies(r)).toHaveLength(0);
+  expect(http).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["provider cancellation", "error=access_denied"],
+  ["missing return code", ""],
+  ["repeated return code", "code=first&code=second"],
+  ["unexpected callback parameter", "code=first&unexpected=value"],
+  ["ill-formed return code", "code=contains%20space"],
+])("%s clears only verifier cookies and preserves an already signed-in browser", async (_case, query) => {
+  authFixture();
+  const established = await complete((await begin()).cookie);
+  expect(established.headers.get("location")).toBe("/studio");
+  const active = ownerAndGuestCookies + "; " + cookieHeader(established);
+  const pending = await begin();
+  const calls = http.mock.calls.length;
+  const r = await complete(active + "; " + pending.cookie, query);
+  expect(r.headers.get("location")).toBe("/login?result=sign-in-failed");
+  expect(r.headers.get("cache-control")).toContain("no-store");
+  const changes = r.cookies.getAll();
+  expect(changes.length).toBeGreaterThan(0);
+  expect(changes.every(c => c.name.startsWith(prefix + "-") && c.name.includes("code-verifier") && c.maxAge === 0)).toBe(true);
+  expect(http).toHaveBeenCalledTimes(calls);
+  const status = await restrictedStatus(active);
+  expect(await status.json()).toEqual({ signedIn: true, access: "studio" });
+  expect(mockPaths().slice(calls)).toEqual(["/auth/v1/user"]);
+});
+
+test("a provider exchange error does not promote or unset the existing browser session", async () => {
+  authFixture();
+  const established = await complete((await begin()).cookie);
+  expect(established.headers.get("location")).toBe("/studio");
+  const active = ownerAndGuestCookies + "; " + cookieHeader(established);
+  const pending = await begin();
+  const calls = http.mock.calls.length;
+  http.mockResolvedValueOnce(Response.json({ code: "bad_code_verifier", message: "Synthetic exchange failure" }, { status: 400 }));
+  const result = await complete(active + "; " + pending.cookie);
+  expect(result.headers.get("location")).toBe("/login?result=sign-in-failed");
+  expect(mockPaths().slice(calls)).toEqual(["/auth/v1/token"]);
+  const changes = result.cookies.getAll();
+  expect(changes.length).toBeGreaterThan(0);
+  expect(changes.every(c => c.name.startsWith(prefix + "-") && c.name.includes("code-verifier") && c.maxAge === 0)).toBe(true);
+  expect(await (await restrictedStatus(active)).json()).toEqual({ signedIn: true, access: "studio" });
+});
+
+test("session status refuses malformed browser storage without contacting the upstream", async () => {
+  const cookie = ownerAndGuestCookies + "; " + prefix + "=not-a-session";
+  const response = await restrictedStatus(cookie);
+  expect(await response.json()).toEqual({ signedIn: false });
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(response.cookies.getAll()).toHaveLength(0);
+  expect(http).not.toHaveBeenCalled();
+});
+
+test("session status refuses the same established cookie after upstream session revocation", async () => {
+  authFixture();
+  const established = await complete((await begin()).cookie);
+  expect(established.headers.get("location")).toBe("/studio");
+  const active = ownerAndGuestCookies + "; " + cookieHeader(established);
+  const calls = http.mock.calls.length;
+  http.mockResolvedValueOnce(Response.json({ code: "session_not_found", message: "Synthetic revoked session" }, { status: 403 }));
+  const response = await restrictedStatus(active);
+  expect(await response.json()).toEqual({ signedIn: false });
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(response.cookies.getAll().every(c => c.name.startsWith(prefix) && c.maxAge === 0)).toBe(true);
+  expect(mockPaths().slice(calls)).toEqual(["/auth/v1/user"]);
+});
+
+test("a neighboring origin cannot initiate restricted Google authentication", async () => {
+  const result = await start(new NextRequest(previewOrigin + "/auth/google", {
+    method: "POST", headers: { ...headers, origin: "http://localhost:3003" },
+  }));
+  expect(result.status).toBe(404);
+  expect(result.cookies.getAll()).toHaveLength(0);
   expect(http).not.toHaveBeenCalled();
 });
 
