@@ -33,6 +33,7 @@
   border-radius: .75rem;
   color: var(--muted);
 }
+.steps[data-stage="brief"] { background-color: light-dark(transparent, #0e0e0f); }
 .steps[data-stage="copy"] { --step-position: 100%; }
 .steps[data-stage="review"] { --step-position: 200%; }
 .steps::before {
