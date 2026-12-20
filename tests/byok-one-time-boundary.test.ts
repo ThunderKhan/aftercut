@@ -80,7 +80,7 @@ test("mock verified account one-time send uses the exact granted route once and 
   expect(boundaries.owner.mock.calls[0]?.[2]).toBe(accountId);
   expect(boundaries.prepare).toHaveBeenCalledExactlyOnceWith(selection, input, grant);
   expect(boundaries.reserve).toHaveBeenCalledTimes(1);
-  expect(boundaries.dispatch).toHaveBeenCalledExactlyOnceWith(prepared, synthetic, expect.any(AbortSignal));
+  expect(boundaries.dispatch).toHaveBeenCalledExactlyOnceWith(prepared, synthetic, expect.any(AbortSignal), expect.any(Function));
 });
 
 test.each([
