@@ -69,7 +69,45 @@
   font-size: .84rem;
   line-height: 1.25;
 }
-.steps li:not([aria-current="step"]) .manualStep:enabled:hover { text-decoration: underline; text-underline-offset: .18em; }
+/* Preview the neighboring action without moving the real selection or hit target. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .steps :is(li[aria-current="step"] + li, li:has(+ li[aria-current="step"])) > .manualStep:enabled {
+    isolation: isolate;
+  }
+  .steps :is(li[aria-current="step"] + li, li:has(+ li[aria-current="step"])) > .manualStep:enabled::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: .25rem .5rem;
+    border-radius: inherit;
+    background: var(--ink);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .steps :is(li[aria-current="step"] + li, li:has(+ li[aria-current="step"])) > .manualStep:enabled:hover::before {
+    opacity: .09;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .steps :is(li[aria-current="step"] + li, li:has(+ li[aria-current="step"])) > .manualStep:enabled::before {
+    transform: translateX(var(--step-preview-start, -4px));
+    transition: transform 120ms cubic-bezier(.23, 1, .32, 1), opacity 100ms ease;
+  }
+  .steps li:has(+ li[aria-current="step"]) > .manualStep:enabled::before { --step-preview-start: 4px; }
+  .steps:dir(rtl) :is(li[aria-current="step"] + li, li:has(+ li[aria-current="step"])) > .manualStep:enabled::before {
+    transform: translateX(calc(-1 * var(--step-preview-start, -4px)));
+  }
+  .steps :is(li[aria-current="step"] + li, li:has(+ li[aria-current="step"])) > .manualStep:enabled:hover::before {
+    transform: translateX(0);
+    transition-delay: 60ms;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (forced-colors: active) {
+  .steps :is(li[aria-current="step"] + li, li:has(+ li[aria-current="step"])) > .manualStep:enabled:hover {
+    text-decoration: underline;
+    text-underline-offset: .18em;
+  }
+}
 .steps [aria-current="step"] .manualStep { color: #fff; font-weight: 620; }
 .manualStep:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
 .stepNumber {
