@@ -54,10 +54,13 @@ export function useStudioTrayMotion(stage: Stage) {
     }
 
     function reveal(element: HTMLElement | null) {
-      if (!element || !measure(element) || typeof element.animate !== "function") return;
+      const last = measure(element);
+      if (!element || !last || typeof element.animate !== "function") return;
+      const viewportRight = window.scrollX + document.documentElement.clientWidth;
+      // Enter from the right but never grow the page's horizontal scroll range.
+      const inset = Math.min(64, Math.max(0, viewportRight - last.x - last.width - 6));
       animations.current.push(element.animate([
-        { opacity: 0, left: "-8px", offset: 0 },
-        { opacity: 0, left: "-8px", offset: .15 },
+        { opacity: .1, left: `${inset}px` },
         { opacity: 1, left: "0px" },
       ], { duration, easing: ease }));
     }

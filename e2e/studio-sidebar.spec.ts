@@ -409,7 +409,8 @@ test("the collapsed desktop logo reveals the same expand control on hover and ke
   await expect(icon).toBeVisible();
   await expect(icon.locator('[data-lucide="panel-left-open"]')).toBeVisible();
   await expect(hint).toBeVisible();
-  await expect(hint).not.toContainText(/Ctrl|Shift/i);
+  await expect(expand.locator("kbd")).toHaveText("Ctrl+Shift+S");
+  await expect(expand.locator("kbd")).toBeVisible();
 
   await page.mouse.move(500, 350);
   await page.getByRole("link", { name: "Skip to content" }).focus();
@@ -427,6 +428,27 @@ test("the collapsed desktop logo reveals the same expand control on hover and ke
   await expect(collapse.locator('svg path[d="M7.25 3.75v12.5"]')).toHaveCount(1);
   expect(await collapse.evaluate((button, original) => button === original, node)).toBe(true);
   expect(await collapse.boundingBox()).toEqual(box);
+});
+
+test("Ctrl+Shift+S toggles the desktop sidebar without taking focus from the editor", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/studio");
+  const rail = page.locator('[aria-controls="studio-primary-rail"]');
+  const brief = page.getByRole("textbox", { name: "Release prompt" });
+  await expect(rail).toHaveAttribute("aria-expanded", "false");
+  await expect(rail).toHaveAttribute("aria-keyshortcuts", "Control+Shift+S");
+  await rail.focus();
+  await rail.press("Control+Shift+s");
+  await expect(rail).toHaveAttribute("aria-expanded", "true");
+  await expect(rail).toBeFocused();
+  await brief.fill("Editing stays private.");
+  await brief.press("Control+Shift+s");
+  await expect(rail).toHaveAttribute("aria-expanded", "true");
+  await expect(brief).toBeFocused();
+  await expect(brief).toHaveValue("Editing stays private.");
+  await rail.focus();
+  await rail.press("Control+Shift+s");
+  await expect(rail).toHaveAttribute("aria-expanded", "false");
 });
 
 test("a touch-only desktop sidebar shows an explicit expand icon without hovering", async ({ browser, baseURL }) => {

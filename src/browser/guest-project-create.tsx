@@ -533,8 +533,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               </div>
             </section>}
             {quickResult && <fieldset className={styles.generatedPane} hidden={!showGeneration} disabled={quickPending}>
-              {quickResultInput && <p className={styles.stageLead}>Generated for: <bdi>{quickResultInput.topic}</bdi></p>}
-              <BriefGenerationDetails receipt={quickResult.generation} theme={quickScheme} />
+              <div className={styles.generationContext}>
+                {quickResultInput && <p className={styles.stageLead}>Generated for: <bdi>{quickResultInput.topic}</bdi></p>}
+                <BriefGenerationDetails receipt={quickResult.generation} theme={quickScheme} />
+              </div>
               <AccountQuickReview key={quickResult.requestId + ":" + quickResult.kit.id} kit={quickResult.kit} inline={{
                 stage: stage === "review" ? "review" : "copy",
                 onStageChange: moveToStage,

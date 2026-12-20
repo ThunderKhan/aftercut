@@ -84,7 +84,7 @@ for (const width of [390, 1440]) {
       for (const value of [privateBrief, filename, privateNote]) expect(JSON.stringify(sent[0])).not.toContain(value);
       if (width > 390) {
         await expect(brief).toBeEditable();
-        expect((await pending.boundingBox())!.x).toBeLessThan((await brief.boundingBox())!.x);
+        expect((await brief.boundingBox())!.x).toBeLessThan((await pending.boundingBox())!.x);
         copyBriefWidth = (await page.locator('[data-studio-tray="brief"]').boundingBox())!.width;
       } else {
         await expect(brief).toHaveCount(0);
@@ -120,15 +120,15 @@ for (const width of [390, 1440]) {
           expect(parseFloat(await panel.evaluate(el => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(10);
           await expect(panel).toHaveCSS("animation-name", "none");
         }
-        const left = (await workWindow.boundingBox())!;
+        const left = (await briefWindow.boundingBox())!;
         const middle = (await summary.boundingBox())!;
-        const right = (await briefWindow.boundingBox())!;
+        const right = (await workWindow.boundingBox())!;
         expect(left.x + left.width).toBeLessThan(middle.x);
         expect(middle.x + middle.width).toBeLessThan(right.x);
         expect(Math.abs(left.y - right.y)).toBeLessThan(1);
         expect(Math.abs(middle.y - right.y)).toBeLessThan(1);
-        expect(left.width).toBeGreaterThan(right.width);
-        expect(right.width).toBeLessThan(copyBriefWidth);
+        expect(right.width).toBeGreaterThan(left.width);
+        expect(left.width).toBeLessThan(copyBriefWidth);
         await expect(button("Collapse sidebar")).toHaveAttribute("aria-expanded", "true");
         const trigger = button("Choose model");
         await trigger.click();
@@ -149,7 +149,7 @@ for (const width of [390, 1440]) {
         const main = (await workWindow.boundingBox())!;
         expect(Math.abs(compact.x - below.x)).toBeLessThan(1);
         expect(Math.abs(compact.y + compact.height - below.y)).toBeLessThan(1);
-        expect(main.x + main.width).toBeLessThan(compact.x);
+        expect(compact.x + compact.width).toBeLessThan(main.x);
         const compactView = await page.evaluate(() => ({
           width: document.documentElement.scrollWidth,
           offenders: Array.from(document.querySelectorAll("body *")).flatMap(node => {

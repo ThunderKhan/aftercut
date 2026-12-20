@@ -102,7 +102,10 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
     return {
       id: fieldId(field),
       "aria-invalid": problems[field].length ? true : undefined,
-      "aria-describedby": problems[field].length ? fieldId(field) + "-issues" : undefined,
+      "aria-describedby": [
+        inline && field === "tags" ? fieldId(field) + "-hint" : "",
+        problems[field].length ? fieldId(field) + "-issues" : "",
+      ].filter(Boolean).join(" ") || undefined,
     };
   }
 
@@ -189,12 +192,13 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
   }
 
   return (
-    <section className={styles.review + " " + audition.review} aria-label="Edit and approve this release">
+    <section className={styles.review + " " + audition.review} aria-label="Edit and approve this release"
+      data-studio-inline-copy={inline && stage === "copy" ? "" : undefined}>
       <StudioCopyToast field={copyToast.field} />
       {!inline && <ReleaseSteps steps={["copy", "preview", "review"]} current={stage} onChange={navigate} />}
       <div className={styles.reviewHeading}>
         <h2 ref={heading} tabIndex={-1}>
-          {stage === "copy" ? "Find the right words." : stage === "preview" ? "Preview" :
+          {stage === "copy" ? inline ? "Choose a title and refine your copy" : "Find the right words." : stage === "preview" ? "Preview" :
             kitForExport ? "Ready to export" : "Review your kit"}
         </h2>
         <span>{kitForExport ? "Approved" : hadApproval ? "Approval cleared" : "Draft"} · This tab only</span>
@@ -204,13 +208,14 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
           strategy, title: draft.titles[strategy], rationale: draft.titles[strategy] === text ? rationale : null,
         }))}
           selected={draft.selectedTitle}
+          embedded={Boolean(inline)}
           onSelect={strategy => { if (draft.selectedTitle !== strategy) edit({ selectedTitle: strategy }); }}
         />
       </div>
       <div className={workbench.desk + " " + audition.desk} data-stage={stage}>
         {stage === "copy" && <div className={styles.writing + " " + audition.copyPanel}>
           <header className={audition.copyHeader}>
-            <p>YouTube release kit</p>
+            {!inline && <p>YouTube release kit</p>}
             <h3>Release copy</h3>
           </header>
           <div className={audition.copyBody}>
@@ -229,7 +234,9 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
                 <FieldIssues id={fieldId("description") + "-issues"} messages={problems.description} />
               </div>
             </div>
-            <div className={styles.options + " " + audition.copyMeta}>
+            <div className={styles.options + " " + audition.copyMeta}
+              role={inline ? "group" : undefined} aria-labelledby={inline ? prefix + "-metadata" : undefined}>
+              {inline && <h4 id={prefix + "-metadata"} className={audition.metadataHeading}>Metadata</h4>}
               <div className={styles.field}>
                 <div className={styles.measure}><label htmlFor={fieldId("hashtags")}>Hashtags</label><span>{count("hashtags")}</span></div>
                 <textarea {...guidanceFor("hashtags")} rows={3} value={draft.hashtags} maxLength={editorialStorageLimits.hashtags}
@@ -237,7 +244,12 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
                 <FieldIssues id={fieldId("hashtags") + "-issues"} messages={problems.hashtags} />
               </div>
               <div className={styles.field}>
-                <div className={styles.measure}><label htmlFor={fieldId("tags")}>YouTube tags (one per line)</label><span>{count("tags")}</span></div>
+                {inline ? <div className={styles.measure}>
+                  <label htmlFor={fieldId("tags")}>YouTube tags</label>
+                  <span><span id={fieldId("tags") + "-hint"}>One per line</span> · {count("tags")}</span>
+                </div> : <div className={styles.measure}>
+                  <label htmlFor={fieldId("tags")}>YouTube tags (one per line)</label><span>{count("tags")}</span>
+                </div>}
                 <textarea {...guidanceFor("tags")} rows={3} value={draft.tags} maxLength={editorialStorageLimits.tags}
                   onChange={event => edit({ tags: event.currentTarget.value })} />
                 <FieldIssues id={fieldId("tags") + "-issues"} messages={problems.tags} />
@@ -245,7 +257,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
             </div>
           </div>
           <div className={audition.copyFooter}>
-            <p>Approve the current revision to unlock copy and export.</p>
+            <p>{inline ? "Next, review and approve this version before exporting." : "Approve the current revision to unlock copy and export."}</p>
             <button type="button" className="studio-primary" onClick={() => navigate("preview")}>
               {inline ? "Review & export" : "Preview & review"} <span aria-hidden="true">→</span>
             </button>

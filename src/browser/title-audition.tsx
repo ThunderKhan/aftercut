@@ -10,10 +10,11 @@ type Strategy = GeneratedKit["titles"][number]["strategy"];
 type Option = Readonly<{ strategy: Strategy; title: string; rationale: string | null }>;
 type Pair = Readonly<{ left: Strategy; right: Strategy }>;
 
-export function TitleAudition({ options, selected, onSelect }: {
+export function TitleAudition({ options, selected, onSelect, embedded = false }: {
   options: readonly Option[];
   selected: Strategy;
   onSelect: (strategy: Strategy) => void;
+  embedded?: boolean;
 }) {
   const heading = useId();
   const [pair, setPair] = useState<Pair>(() => ({
@@ -31,7 +32,7 @@ export function TitleAudition({ options, selected, onSelect }: {
     <section className={styles.audition} aria-labelledby={heading}>
       <div className={styles.auditionHeader}>
         <h3 id={heading}>Title audition</h3>
-        <p>Compare two suggestions before choosing the title for your release.</p>
+        <p>{embedded ? "Pick a title to edit below, or see the other options." : "Compare two suggestions before choosing the title for your release."}</p>
       </div>
       <details className={styles.allTitles}>
         <summary>All {options.length} titles</summary>
@@ -77,16 +78,27 @@ export function TitleAudition({ options, selected, onSelect }: {
         {cards.map(option => {
           const chosen = selected === option.strategy;
           const order = options.indexOf(option) + 1;
+          const choose = (
+            <button type="button" className={styles.choose} aria-disabled={chosen}
+              aria-label={(chosen ? "Selected: " : "Use this title: ") + option.strategy}
+              onClick={() => { if (!chosen) onSelect(option.strategy); }}>
+              {chosen ? <><span aria-hidden="true">✓</span> {embedded ? "Selected title" : "Selected"}</> : <>Use this title <span aria-hidden="true">→</span></>}
+            </button>
+          );
           return (
             <article key={option.strategy} className={styles.card} data-selected={chosen || undefined}>
               <p className={styles.strategy}>{String(order).padStart(2, "0")} · {option.strategy}</p>
               <p dir="auto" className={styles.optionTitle}>{option.title || "Untitled"}</p>
-              {option.rationale && <p dir="auto" className={styles.rationale}>{option.rationale}</p>}
-              <button type="button" className={styles.choose} aria-disabled={chosen}
-                aria-label={(chosen ? "Selected: " : "Use this title: ") + option.strategy}
-                onClick={() => { if (!chosen) onSelect(option.strategy); }}>
-                {chosen ? <><span aria-hidden="true">✓</span> Selected</> : <>Use this title <span aria-hidden="true">→</span></>}
-              </button>
+              {embedded && option.rationale ? <>
+                <div className={styles.cardActions}>{choose}</div>
+                <details className={styles.cardRationale}>
+                  <summary aria-label={`Why this title: ${option.strategy}`}>Why this title?</summary>
+                  <p dir="auto" className={styles.rationale}>{option.rationale}</p>
+                </details>
+              </> : <>
+                {option.rationale && <p dir="auto" className={styles.rationale}>{option.rationale}</p>}
+                {choose}
+              </>}
             </article>
           );
         })}

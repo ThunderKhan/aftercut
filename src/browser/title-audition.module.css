@@ -10,6 +10,8 @@
   color: var(--ink);
 }
 
+.review[data-studio-inline-copy] .audition { container-type: inline-size; }
+
 .auditionHeader h3, .copyHeader h3 {
   font-size: clamp(1.25rem, 3vw, 1.625rem);
   font-weight: 650;
@@ -160,6 +162,41 @@
 
 .choose { margin-block-start: auto; }
 .choose[aria-disabled="true"] { color: var(--studio-link); cursor: default; border-color: transparent; }
+.card:has(.cardRationale) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: end;
+}
+.card:has(.cardRationale) > :is(.strategy, .optionTitle) { grid-column: 1 / -1; }
+.card:has(.cardRationale) .cardActions { grid-column: 1; }
+.cardRationale { grid-column: 2; min-inline-size: 0; }
+.cardRationale summary {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: .35rem;
+  color: var(--studio-link);
+  cursor: pointer;
+  font-size: .8rem;
+}
+.cardRationale summary::after {
+  content: "";
+  flex: none;
+  inline-size: .35rem;
+  block-size: .35rem;
+  margin-inline-start: .45rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.cardRationale[open] summary::after { transform: rotate(225deg); }
+.cardRationale summary:hover { text-decoration: underline; }
+.cardRationale[open] { grid-column: 1 / -1; }
+@container (max-width: 26rem) {
+  .card:has(.cardRationale) > :is(.cardActions, .cardRationale) { grid-column: 1 / -1; }
+}
+
 
 .review .desk[data-stage="copy"] {
   grid-template-columns: minmax(0, 1fr);
@@ -190,6 +227,12 @@
 
 .copyMain { min-width: 0; display: grid; gap: .75rem; }
 .copyMeta { align-self: start; }
+.metadataHeading {
+  grid-column: 1 / -1;
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 640;
+}
 
 .copyFooter {
   display: flex;
@@ -220,4 +263,33 @@
   .titlePickMark { color: Highlight; }
   .choose[aria-disabled="true"] { color: ButtonText; }
   .audition :is(summary, button, select):focus-visible { outline-color: Highlight; }
+}
+
+/* A comfortable first screen without limiting long titles, notes, errors,
+   enlarged text or a user's native textarea resizing. */
+@media (min-width: 62rem) and (min-height: 45rem) {
+  .review[data-studio-inline-copy] .audition {
+    gap: .55rem;
+    margin-block-end: .65rem;
+    padding: .75rem;
+  }
+  .review[data-studio-inline-copy] .auditionHeader { padding-inline-end: 8.5rem; }
+  .review[data-studio-inline-copy] .allTitles:not([open]) summary {
+    inset-block-start: .75rem;
+    inset-inline-end: .75rem;
+  }
+  .review[data-studio-inline-copy] .card { gap: .3rem; padding: .6rem .75rem; }
+  .review[data-studio-inline-copy] :is(.copyHeader, .copyBody, .copyFooter) { padding: .6rem .75rem; }
+  .review[data-studio-inline-copy] .copyMain { gap: .5rem; }
+  .review[data-studio-inline-copy] .copyMain textarea { block-size: 4.75rem; }
+  .review[data-studio-inline-copy] .copyMeta textarea { block-size: 3.25rem; }
+
+  @container (min-width: 28rem) {
+    .review[data-studio-inline-copy] .copyBody { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+    .review[data-studio-inline-copy] .copyMeta {
+      grid-template-columns: minmax(0, 1fr);
+      border-inline-start: 1px solid var(--studio-rule);
+      padding-inline-start: .75rem;
+    }
+  }
 }

@@ -78,13 +78,13 @@
   .surface:not([data-brief-stage="brief"]) :global(.studio-intro) { text-align: start; }
   .continuousFlow:not([data-stage="brief"]) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(17rem, .62fr);
+    grid-template-columns: minmax(17rem, .62fr) minmax(0, 1fr);
     column-gap: clamp(.75rem, 1.25vw, 1.15rem);
     align-items: start;
   }
   .continuousFlow:not([data-stage="brief"]) .briefPane {
     display: block;
-    grid-column: 2;
+    grid-column: 1;
     grid-row: 1;
     padding: var(--window-padding);
     border: 1px solid var(--studio-workspace-rule, var(--studio-rule));
@@ -93,7 +93,7 @@
     overflow: visible;
   }
   .continuousFlow:not([data-stage="brief"]) .workPane {
-    grid-column: 1;
+    grid-column: 2;
     grid-row: 1;
     min-block-size: clamp(23rem, 52svh, 42rem);
   }
@@ -114,7 +114,7 @@
     align-content: start;
     justify-items: start;
     gap: .45rem;
-    grid-column: 2;
+    grid-column: 1;
     grid-row: 2;
     border-block-start: 0;
     border-start-start-radius: 0;
@@ -130,16 +130,37 @@
   .surface:not([data-brief-stage="brief"]) :global(.studio-intro),
   .continuousFlow:not([data-stage="brief"]) { inline-size: min(100%, 106rem); }
   .continuousFlow[data-stage="review"] {
-    grid-template-columns: minmax(0, 1.22fr) minmax(10rem, .39fr) minmax(14rem, .57fr);
+    grid-template-columns: minmax(14rem, .57fr) minmax(10rem, .39fr) minmax(0, 1.22fr);
   }
   .continuousFlow[data-stage="review"] .briefPane,
   .continuousFlow[data-stage="review"] .flowSummary {
     border: 1px solid var(--studio-workspace-rule, var(--studio-rule));
     border-radius: var(--window-corner);
   }
-  .continuousFlow[data-stage="review"] .briefPane { align-self: start; grid-column: 3; grid-row: 1; }
+  .continuousFlow[data-stage="review"] .briefPane { align-self: start; grid-column: 1; grid-row: 1; }
   .continuousFlow[data-stage="review"] .flowSummary { grid-column: 2; grid-row: 1; }
-  .continuousFlow[data-stage="review"] .workPane { grid-column: 1; grid-row: 1; }
+  .continuousFlow[data-stage="review"] .workPane { grid-column: 3; grid-row: 1; }
+}
+
+/* Give the desktop Copy editor room without constraining a long draft or zoomed view. */
+@media (min-width: 62rem) and (min-height: 46rem) {
+  .surface[data-brief-stage="copy"] :global(.studio-entry[data-studio-surface="new"]) :global(.studio-main) {
+    padding-block-end: .75rem;
+  }
+  .surface[data-brief-stage="copy"] :global(.studio-entry[data-studio-surface="new"]) :global(.studio-intro) {
+    padding-block-end: 1rem;
+  }
+  .surface[data-brief-stage="copy"] .steps { margin-block-end: clamp(1rem, 2.45svh, 1.5rem); }
+  .continuousFlow[data-stage="copy"] .generationContext {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: .75rem;
+    margin-block-end: .25rem;
+  }
+  .continuousFlow[data-stage="copy"] .generationContext > p { overflow-wrap: anywhere; }
+  .continuousFlow[data-stage="copy"] .generationContext > details { margin-block-end: 0; }
+  .continuousFlow[data-stage="copy"] .generationContext > details[open] { grid-column: 1 / -1; }
 }
 
 .steps {

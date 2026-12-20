@@ -159,3 +159,11 @@
 .writing .field :is(input,textarea) { padding:.25rem 0; border:0; line-height:1.6; }
 .writing .field input { font-size:1.25rem; font-weight:540; }
 .writing .options { grid-template-columns:minmax(0,1fr); }
+
+/* The full-page editor keeps its roomier defaults. Only the embedded desktop
+   Titles & Copy tray tightens, and deliberately remains in document flow. */
+@media (min-width: 62rem) and (min-height: 45rem) {
+  .review[data-studio-inline-copy] .reviewHeading { margin-block-end: .5rem; }
+  .review[data-studio-inline-copy] .writing { gap: 0; }
+  .review[data-studio-inline-copy] :is(.field, .options) { gap: .45rem; }
+}
