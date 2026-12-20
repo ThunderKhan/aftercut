@@ -30,7 +30,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <AccessPage mode="login">
       {notice && <p className={styles.notice} role="status">{notice}</p>}
-      {studioGoogle ? <StudioGoogleForm publicSignup={"publicGoogle" in studioGoogle} /> : (
+      {studioGoogle && "publicPassword" in studioGoogle
+        ? <AccessForm mode="login" google password studioPassword />
+        : studioGoogle ? <StudioGoogleForm publicSignup={"publicGoogle" in studioGoogle} /> : (
         <AccessForm mode="login" google={Boolean(config?.google)} password={Boolean(getPasswordAuth())}
           emailLink={Boolean(config?.emailRecipient)} />
       )}

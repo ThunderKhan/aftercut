@@ -3,7 +3,7 @@ import "server-only";
 import type { Session, User } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { normalizeEmail, type StudioGoogleAuth } from "./config";
+import { normalizeEmail, type PublicGooglePasswordAuth, type StudioGoogleAuth } from "./config";
 import { singleGoogleIdentity } from "./google-oauth";
 import type { createPreviewSession } from "./session";
 
@@ -57,16 +57,61 @@ export function isVerifiedStudioGoogleUser(user: User, config: StudioGoogleAuth)
   return config.publicGoogle === true && /^[!-~]{1,255}$/u.test(identity.id);
 }
 
+// Only used in the combined mode, with a Supabase-authoritative User. We
+// never link records ourselves or select a local account by email.
+function combinedIdentityMethods(user: User) {
+  const email = typeof user.email === "string" ? normalizePublicGoogleEmail(user.email) : undefined;
+  const identities = user.identities;
+  const providers = user.app_metadata?.providers;
+  if (!email || user.is_anonymous !== false || typeof user.confirmed_at !== "string" || !user.confirmed_at ||
+      typeof user.email_confirmed_at !== "string" || !user.email_confirmed_at ||
+      !uuid.safeParse(user.id).success || !Array.isArray(identities) || identities.length < 1 ||
+      identities.length > 2 || !Array.isArray(providers) || new Set(providers).size !== identities.length ||
+      providers.length !== identities.length || typeof user.app_metadata?.provider !== "string" ||
+      !providers.includes(user.app_metadata.provider)) return null;
+
+  const methods = new Set<"oauth" | "email">();
+  let authoritativeGoogle = false;
+  for (const identity of identities) {
+    const details = identity.identity_data;
+    if (identity.user_id !== user.id || !providers.includes(identity.provider) ||
+        typeof details?.email !== "string" || normalizePublicGoogleEmail(details.email) !== email) return null;
+    if (identity.provider === "email" && !methods.has("email") &&
+        identity.id === user.id && details.sub === user.id && details.email_verified === true) {
+      methods.add("email");
+    } else if (identity.provider === "google" && !methods.has("oauth") &&
+        typeof identity.id === "string" && /^[!-~]{1,255}$/u.test(identity.id) &&
+        details.sub === identity.id && details.email_verified === true) {
+      const domain = email.split("@")[1];
+      const customClaims = details.custom_claims;
+      // Non-Gmail addresses without a Google Workspace domain are not
+      // currently vouched for by Google. Never use those to cross identities.
+      authoritativeGoogle = domain === "gmail.com" ||
+        (typeof domain === "string" && customClaims?.hd === domain);
+      methods.add("oauth");
+    } else {
+      return null;
+    }
+  }
+  return { methods, authoritativeGoogle };
+}
+
+export function isVerifiedStudioUser(user: User, config: StudioGoogleAuth): boolean {
+  return "publicPassword" in config ? Boolean(combinedIdentityMethods(user)) : isVerifiedStudioGoogleUser(user, config);
+}
+
+type StudioMethod = "oauth" | "email/signup" | "password";
+
 // OAuth freshness is a callback requirement, not a bound on a valid session's
 // lifetime. AAL1 is enough to sign in here, not to access privileged routes.
-function matchesStudioGoogleClaims(input: unknown, config: StudioGoogleAuth, userId: string, now: number) {
+function matchesStudioClaims(input: unknown, config: StudioGoogleAuth, userId: string, now: number, method: StudioMethod) {
   const parsed = claimsSchema.safeParse(input);
   if (!parsed.success) return false;
   const { iss, sub, iat, exp, amr } = parsed.data;
   return iss === config.supabaseUrl + "/auth/v1" && sub === userId &&
     iat * 1_000 >= now - oauthLifetime && iat * 1_000 <= now + clockSkew &&
     exp * 1_000 > now &&
-    amr.some(({ method, timestamp }) => method === "oauth" &&
+    amr.some(({ method: claimed, timestamp }) => claimed === method &&
       timestamp * 1_000 >= now - oauthLifetime && timestamp * 1_000 <= now + clockSkew &&
       timestamp * 1_000 <= iat * 1_000 + clockSkew);
 }
@@ -80,7 +125,28 @@ type Promotion = {
 
 // 'session' is a fresh, empty adapter. Never apply the exchange adapter's
 // session cookies: its response may contain Google provider credentials.
-export async function promoteStudioGoogleSession({ config, exchanged, session, now }: Promotion): Promise<boolean> {
+export function promoteStudioGoogleSession(promotion: Promotion) {
+  return promoteStudioSession(promotion, "oauth");
+}
+
+export function promoteStudioEmailSignup(promotion: Promotion & { config: PublicGooglePasswordAuth }) {
+  return promoteStudioSession(promotion, "email/signup");
+}
+
+export function promoteStudioPasswordSession(promotion: Promotion & { config: PublicGooglePasswordAuth }, email: string) {
+  return promoteStudioSession(promotion, "password", email);
+}
+
+async function promoteStudioSession({ config, exchanged, session, now }: Promotion, method: StudioMethod,
+  expectedEmail?: string): Promise<boolean> {
+  const verifiedForMethod = (user: User) => {
+    if (!("publicPassword" in config)) return method === "oauth" && isVerifiedStudioGoogleUser(user, config);
+    const identity = combinedIdentityMethods(user);
+    if (!identity) return false;
+    if (method !== "oauth") return identity.methods.has("email") &&
+      (expectedEmail === undefined || normalizeEmail(user.email) === expectedEmail);
+    return identity.methods.has("oauth") && (!identity.methods.has("email") || identity.authoritativeGoogle);
+  };
   const candidate = exchanged.session;
   const userId = exchanged.user?.id;
   if (!candidate || !userId || candidate.user?.id !== userId ||
@@ -89,10 +155,10 @@ export async function promoteStudioGoogleSession({ config, exchanged, session, n
   const { access_token, refresh_token } = candidate;
   const verified = await session.client.auth.getUser(access_token);
   const user = verified.data.user;
-  if (verified.error || !user || user.id !== userId || !isVerifiedStudioGoogleUser(user, config)) return false;
+  if (verified.error || !user || user.id !== userId || !verifiedForMethod(user)) return false;
 
   const signed = await session.client.auth.getClaims(access_token);
-  if (signed.error || !matchesStudioGoogleClaims(signed.data?.claims, config, userId, now ?? Date.now())) return false;
+  if (signed.error || !matchesStudioClaims(signed.data?.claims, config, userId, now ?? Date.now(), method)) return false;
 
   // For a valid, unexpired token the SDK gets the authoritative User again
   // and constructs a Supabase-only session with exactly the supplied tokens.
@@ -100,8 +166,8 @@ export async function promoteStudioGoogleSession({ config, exchanged, session, n
   const promotedSession = promoted.data.session;
   const promotedUser = promoted.data.user;
   return Boolean(
-    !promoted.error && promotedUser?.id === userId && isVerifiedStudioGoogleUser(promotedUser, config) &&
-    promotedSession?.user?.id === userId && isVerifiedStudioGoogleUser(promotedSession.user, config) &&
+    !promoted.error && promotedUser?.id === userId && verifiedForMethod(promotedUser) &&
+    promotedSession?.user?.id === userId && verifiedForMethod(promotedSession.user) &&
     promotedSession.access_token === access_token && promotedSession.refresh_token === refresh_token &&
     promotedSession.provider_token == null && promotedSession.provider_refresh_token == null,
   );

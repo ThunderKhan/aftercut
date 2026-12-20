@@ -62,3 +62,7 @@ the same account is reused. Sign in never downloads or uploads guest drafts
 or enables a model. Only test accounts the operator is authorized to use;
 do not paste a callback URL, authorization code, email or token in a report.
 Keep the remaining assurance gates separate before any hosted release.
+
+This Google-only mode deliberately does not show an email form. See the
+[separate Google + verified email/password configuration](LOCAL-GOOGLE-EMAIL.MD) if both entry
+methods are wanted; do not change the Google-only settings in place.

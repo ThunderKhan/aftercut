@@ -27,7 +27,9 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
           We couldn’t create your account. Check your details or try signing in.
         </p>
       )}
-      {studioGoogle ? <StudioGoogleForm publicSignup={"publicGoogle" in studioGoogle} /> : (
+      {studioGoogle && "publicPassword" in studioGoogle
+        ? <AccessForm mode="signup" google password studioPassword />
+        : studioGoogle ? <StudioGoogleForm publicSignup={"publicGoogle" in studioGoogle} /> : (
         <AccessForm mode="signup" google={google} password={Boolean(getPasswordAuth())} />
       )}
     </AccessPage>

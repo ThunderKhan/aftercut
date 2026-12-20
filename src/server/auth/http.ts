@@ -5,6 +5,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { type PreviewAuth } from "./config";
 
 export const loginNotices = {
+  "studio-email-requested": "If a confirmation email can be sent, check your inbox. Open the link in this browser within 20 minutes. Already have an account? Sign in below or continue with Google.",
+  "studio-email-invalid": "This email link couldn’t be used. Request a new one and open it in the same browser.",
   "email-requested": "If the address matches your account, check your inbox for a sign-in link.",
   "confirm-email": "If you receive a confirmation email, open the link in this browser within 20 minutes. Already confirmed? Sign in below.",
   "email-failed": "The link could not be requested. You can still continue as a guest.",

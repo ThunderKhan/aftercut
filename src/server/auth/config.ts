@@ -19,7 +19,7 @@ export function normalizeEmail(value: string | undefined) {
 }
 
 // This connection can only be used in one explicitly selected local mode.
-type StudioGoogleMode = "restricted-google-v1" | "public-google-v1";
+type StudioGoogleMode = "restricted-google-v1" | "public-google-v1" | "public-google-password-v1";
 
 function localConnection(mode: "local" | StudioGoogleMode) {
   const env = process.env;
@@ -45,9 +45,10 @@ export type RestrictedGoogleAuth = PreviewAuth & Readonly<{
 }>;
 
 export type PublicGoogleAuth = PreviewAuth & Readonly<{ publicGoogle: true }>;
-export type StudioGoogleAuth = RestrictedGoogleAuth | PublicGoogleAuth;
+export type PublicGooglePasswordAuth = PublicGoogleAuth & Readonly<{ publicPassword: true }>;
+export type StudioGoogleAuth = RestrictedGoogleAuth | PublicGoogleAuth | PublicGooglePasswordAuth;
 
-function studioGoogleConnection(mode: StudioGoogleMode) {
+function studioGoogleConnection(mode: Exclude<StudioGoogleMode, "public-google-password-v1">) {
   const connection = localConnection(mode);
   const env = process.env;
   // An explicit URL binding records operator qualification; the publishable
@@ -72,8 +73,16 @@ export function getPublicGoogleAuth(): PublicGoogleAuth | null {
   return connection ? { ...connection, publicGoogle: true } : null;
 }
 
+export function getPublicGooglePasswordAuth(): PublicGooglePasswordAuth | null {
+  const connection = localConnection("public-google-password-v1");
+  const env = process.env;
+  if (!connection || env.AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT !== connection.supabaseUrl ||
+      env.AFTERCUT_AUTH_GOOGLE !== "on" || env.AFTERCUT_AUTH_EMAIL !== "on") return null;
+  return { ...connection, google: true, emailRecipient: undefined, publicGoogle: true, publicPassword: true };
+}
+
 export function getStudioGoogleAuth(): StudioGoogleAuth | null {
-  return getPublicGoogleAuth() ?? getRestrictedGoogleAuth();
+  return getPublicGooglePasswordAuth() ?? getPublicGoogleAuth() ?? getRestrictedGoogleAuth();
 }
 
 // Registration can create an identity before a callback. Require a separate,

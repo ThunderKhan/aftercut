@@ -17,6 +17,7 @@ type AccessFormProps = {
   google: boolean;
   password: boolean;
   emailLink?: boolean;
+  studioPassword?: boolean;
 };
 
 // Keep native required/type checks until React hydrates the form.
@@ -31,7 +32,9 @@ function fieldError(input: HTMLInputElement) {
     case "email": return !input.value ? "Enter your email address."
       : input.validity.typeMismatch ? "Enter a valid email address." : "";
     case "password": return !input.value ? "Enter your password."
-      : input.value.length < input.minLength ? "Use at least 8 characters." : "";
+      : input.value.length < input.minLength ? `Use at least ${input.minLength} characters.`
+      : input.dataset.byteLimit && new TextEncoder().encode(input.value).length > Number(input.dataset.byteLimit)
+        ? "Use a shorter password." : "";
     default: return "";
   }
 }
@@ -49,7 +52,7 @@ export function StudioGoogleForm({ publicSignup }: { publicSignup: boolean }) {
   );
 }
 
-export function AccessForm({ mode, google, password, emailLink }: AccessFormProps) {
+export function AccessForm({ mode, google, password, emailLink, studioPassword }: AccessFormProps) {
   const [visible, setVisible] = useState(false);
   const [useLink, setUseLink] = useState(false);
   const [message, setMessage] = useState("");
@@ -59,7 +62,8 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
   const signUp = mode === "signup";
   const action = signUp ? "Sign up" : "Sign in";
   const linkOnly = !signUp && emailLink && useLink;
-  const destination = linkOnly ? "/auth/email" : password ? "/auth/password" : undefined;
+  const destination = studioPassword ? "/auth/studio-password"
+    : linkOnly ? "/auth/email" : password ? "/auth/password" : undefined;
 
   function errorId(field: string) {
     return prefix + "-" + field + "-error";
@@ -122,7 +126,8 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
 
   return (
     <div className={styles.actions}>
-      <GoogleForm action={signUp ? "/auth/signup" : "/auth/google"} label={action + " with Google"}
+      <GoogleForm action={signUp && !studioPassword ? "/auth/signup" : "/auth/google"}
+        label={action + " with Google"}
         fallback={google ? undefined : () => setMessage(password || emailLink
           ? "Use your email to continue."
           : "Continue as a guest to open Studio.")} />
@@ -164,7 +169,8 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
               <label className={styles.field}>
                 <input {...fieldState("password")} name={password ? "password" : undefined} type={visible ? "text" : "password"}
                   autoComplete={signUp ? signupAutofillHint : signinAutofillHint} autoCapitalize="none"
-                  spellCheck={false} placeholder=" " required minLength={signUp ? 8 : 1} maxLength={256} />
+                  spellCheck={false} placeholder=" " required minLength={signUp ? (studioPassword ? 12 : 8) : 1}
+                  maxLength={256} data-byte-limit={studioPassword ? 72 : undefined} />
                 <span>Password</span>
               </label>
               <button type="button" className={styles.reveal} aria-label={visible ? "Hide password" : "Show password"}

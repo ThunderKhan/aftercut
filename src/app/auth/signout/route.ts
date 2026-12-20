@@ -4,7 +4,7 @@ import { removeEmailChallenge } from "@/server/auth/challenge";
 import { getPreviewAuth, getStudioGoogleAuth } from "@/server/auth/config";
 import { clearSignup, consumeSignup } from "@/server/auth/google-signup";
 import { authUnavailable, loginRedirect, sameOriginPost } from "@/server/auth/http";
-import { clearPreviewSessionCookies, clearRestrictedSessionCookies, createPreviewSession, createRestrictedSession } from "@/server/auth/session";
+import { clearPreviewSessionCookies, clearRestrictedSessionCookies, clearStudioEmailVerifierCookies, createPreviewSession, createRestrictedSession } from "@/server/auth/session";
 
 async function revokeLocalSession(
   createSession: () => ReturnType<typeof createPreviewSession>,
@@ -23,7 +23,8 @@ export async function POST(request: NextRequest) {
   if (studioGoogle) {
     if (!sameOriginPost(request, studioGoogle)) return authUnavailable();
     const result = await revokeLocalSession(() => createRestrictedSession(request, studioGoogle));
-    return clearRestrictedSessionCookies(request, loginRedirect(result));
+    const response = clearRestrictedSessionCookies(request, loginRedirect(result));
+    return "publicPassword" in studioGoogle ? clearStudioEmailVerifierCookies(request, response) : response;
   }
 
   const config = getPreviewAuth();
