@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mountQuickGeneration } from "./quick-generation-fixture";
 
 const background = (page: Page) => page.locator("[data-studio-exact-pewter]");
-const outline = (page: Page, phase: "focus" | "pending") =>
+const outline = (page: Page, phase: "idle" | "focus" | "pending") =>
   page.locator('[data-studio-composer-shader="' + phase + '"]');
 
 async function supportsWebGL2(page: Page) {
@@ -22,9 +22,20 @@ async function checkVisibleBorder(root: Locator, gl: boolean) {
   else await expect(target.locator("div")).toHaveCSS("opacity", "0.8");
 }
 
-test("the exact backdrop and a first-focus border work from plain Brief without sending anything", async ({ page, baseURL }) => {
-  await page.setViewportSize({ width: 1917, height: 961 });
+test("plain Brief always shows the exact idle border and focus sends nothing", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1917, height: 957 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const draw = WebGL2RenderingContext.prototype.drawArrays;
+    WebGL2RenderingContext.prototype.drawArrays = function (...args) {
+      if (this.canvas instanceof HTMLCanvasElement &&
+          this.canvas.closest('[data-slot="ai-glow-border-glow"]')) {
+        const previous = Number(this.canvas.dataset.proofDraws ?? "0");
+        this.canvas.dataset.proofDraws = String(previous + 1);
+      }
+      return Reflect.apply(draw, this, args);
+    };
+  });
   const denied: string[] = [];
   await page.route("**/*", route => {
     const request = route.request();
@@ -46,6 +57,14 @@ test("the exact backdrop and a first-focus border work from plain Brief without 
   if (gl) await expect(background(page).locator('canvas[data-shader-ready="true"]')).toBeVisible({ timeout: 25_000 });
   await expect(outline(page, "pending")).toHaveCount(0);
   await expect(outline(page, "focus")).toHaveCount(0);
+  const idle = outline(page, "idle");
+  await checkVisibleBorder(idle, gl);
+  const canvas = idle.locator("canvas");
+  const firstDraws = gl ? Number(await canvas.getAttribute("data-proof-draws")) : 0;
+  // Check persistence after the old transient animation would have disappeared.
+  await page.waitForTimeout(6200);
+  await checkVisibleBorder(idle, gl);
+  if (gl) expect(Number(await canvas.getAttribute("data-proof-draws")) - firstDraws).toBeLessThan(8);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   const bounds = await composer.boundingBox();
   await prompt.focus();
@@ -55,17 +74,23 @@ test("the exact backdrop and a first-focus border work from plain Brief without 
   expect(await composer.boundingBox()).toEqual(bounds);
   await expect(outline(page, "pending")).toHaveCount(0);
   await expect(page.getByText(/Waiting for /)).toHaveCount(0);
-  await prompt.fill("A short film about a performer on a ferry.");
+  const beforeGrowth = (await composer.boundingBox())!.height;
+  const release = "A short film about a performer on a ferry.\nA private second line.\nA private third line.";
+  await prompt.fill(release);
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(beforeGrowth);
+  const edge = outline(page, "focus").locator('[data-slot="ai-glow-border-glow"]');
+  await expect.poll(async () => (await edge.boundingBox())!.height).toBeGreaterThan(beforeGrowth);
   await composer.getByRole("button", { name: "Generate release kit", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "No models available here." })).toBeVisible();
-  await expect(prompt).toHaveValue("A short film about a performer on a ferry.");
+  await expect(prompt).toHaveValue(release);
   await expect(outline(page, "focus")).toHaveCount(0);
   await expect(outline(page, "pending")).toHaveCount(0);
+  await checkVisibleBorder(idle, gl);
   expect(denied).toEqual([]);
 });
 
 test("no WebGL, reduced motion, and forced colors keep a usable regular Brief with fixed marks", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 844 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.addInitScript(() => {
     const native = HTMLCanvasElement.prototype.getContext;
@@ -83,14 +108,15 @@ test("no WebGL, reduced motion, and forced colors keep a usable regular Brief wi
   // The server's read-only control can receive programmatic focus before React
   // attaches the handlers. Wait for the usable Studio entry point.
   await expect(prompt).toBeEditable();
+  await checkVisibleBorder(outline(page, "idle"), false);
   await prompt.focus();
   await checkVisibleBorder(outline(page, "focus"), false);
   await expect(outline(page, "focus").locator('[data-slot="ai-glow-border-glow"] div')).toHaveCSS("transition-duration", "0s");
   await page.emulateMedia({ forcedColors: "active" });
-  await expect(outline(page, "focus")).toHaveCount(0);
+  await expect(page.locator("[data-studio-composer-shader]")).toHaveCount(0);
   await expect(page.locator("[data-studio-brief-grid]")).toBeHidden();
   await expect(prompt).toBeEditable();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
 for (const scenario of ["stop", "success", "error"] as const) {
@@ -153,8 +179,10 @@ for (const scenario of ["stop", "success", "error"] as const) {
         else await expect(page.getByRole("alert")).toContainText("before a result arrived");
       }
       await expect(outline(page, "pending")).toHaveCount(0);
-      await expect(page.locator("[data-studio-composer-shader]")).toHaveCount(0);
-      if (scenario !== "success") {
+      if (scenario === "success") {
+        await expect(page.locator("[data-studio-composer-shader]")).toHaveCount(0);
+      } else {
+        await checkVisibleBorder(outline(page, "idle"), gl);
         await expect(textbox("Release prompt")).toHaveValue(privateBrief);
         await expect(page.getByText(privateFile, { exact: true })).toBeVisible();
       }

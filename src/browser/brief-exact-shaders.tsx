@@ -84,18 +84,21 @@ export function BriefExactOutline({ focus, pending, onFocusEnd }: {
     };
   }, [focus, forcedColors, onFocusEnd]);
 
-  // Stop on blur/completion/cancel. Never keep a stale busy edge alive as the
-  // browser catches up with GPU work on software-rendered devices.
-  if (forcedColors || (!pending && !focus)) return null;
+  if (forcedColors) return null;
+  const phase = pending ? "pending" : focus ? "focus" : "idle";
 
   return (
     <div className={composer.exactPerimeterClip} ref={perimeter} aria-hidden="true">
+      <span className={composer.exactPerimeterLoading} />
       <AiGlowBorder
         className={composer.exactPerimeter}
         aria-hidden="true"
-        data-studio-composer-shader={pending ? "pending" : "focus"}
+        data-studio-composer-shader={phase}
         state="thinking"
-      />
+        still={phase === "idle"}
+      >
+        <span className={composer.exactPerimeterBounds} />
+      </AiGlowBorder>
     </div>
   );
 }

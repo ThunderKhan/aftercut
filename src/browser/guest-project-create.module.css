@@ -139,10 +139,11 @@
   margin-inline: auto;
 }
 .composer {
+  --composer-corner: 1.1rem;
   position: relative;
   background: var(--studio-paper);
   border: 1px solid var(--studio-field-border);
-  border-radius: 1.1rem;
+  border-radius: var(--composer-corner);
 }
 /* The licensed renderer mounts inside the real composer with no extra layout box. */
 .exactPerimeterClip {
@@ -156,6 +157,19 @@
   pointer-events: none;
 }
 .exactPerimeter { position: relative; inline-size: 100%; block-size: 100%; }
+.exactPerimeterBounds, .exactPerimeterLoading {
+  position: absolute;
+  border-radius: var(--composer-corner);
+  pointer-events: none;
+}
+.exactPerimeterBounds { inset: 0; }
+.exactPerimeterLoading {
+  inset: var(--perimeter-room);
+  padding: 1.25px;
+  background: conic-gradient(#5b8cff, #8b6bff, #d46bff, #ff6fae, #5b8cff);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.exactPerimeterClip:has([data-shader-ready="true"]) .exactPerimeterLoading { display: none; }
 @media (forced-colors: active) { .exactPerimeterClip { display: none; } }
 
 .writing { padding: .875rem clamp(.875rem, 2vw, 1.25rem) .125rem; }

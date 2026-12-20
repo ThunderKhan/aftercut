@@ -85,6 +85,8 @@ export interface AiGlowBorderProps extends Omit<React.HTMLAttributes<HTMLDivElem
   speed?: number;
   /** Classes for the light layer, for example to change its stacking order. */
   glowClassName?: string;
+  /** Display the original shader's still state without a frame loop. */
+  still?: boolean;
 }
 
 const MAX_COLORS = 6;
@@ -321,11 +323,13 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
     className = "",
     glowClassName = "",
     style,
+    still,
     ...rest
   },
   forwardedRef,
 ) {
   const reducedMotion = usePrefersReducedMotion();
+  const stillFrame = Boolean(still) || reducedMotion;
   const [rendererFailed, setRendererFailed] = useState(false);
   const supported = useSyncExternalStore(subscribeNoop, () => !reducedMotion && probeWebGL(), () => false);
   const fallback = !supported || rendererFailed;
@@ -404,6 +408,7 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
         alpha: true,
         premultipliedAlpha: true,
         antialias: false,
+        preserveDrawingBuffer: true,
         depth: false,
         dpr: Math.min(window.devicePixelRatio || 1, 1.5),
         powerPreference: "low-power",
@@ -460,7 +465,7 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
     const lose = () => setRendererFailed(true);
     canvas.addEventListener("webglcontextlost", lose);
     const mesh = new Mesh(gl, { geometry, program });
-    const render = () => { if (!gl.isContextLost()) renderer.render({ scene: mesh }); };
+    const render = () => { if (!document.hidden && !gl.isContextLost()) renderer.render({ scene: mesh }); };
 
     const setSize = () => {
       const rect = glow.getBoundingClientRect();
@@ -523,9 +528,8 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
     uniforms.uBloom.value = Math.max(0, bloom) * dpr;
     uniforms.uMargin.value = margin * dpr;
     uniforms.uIntensity.value = clamp(intensity, 0, 1);
-    uniforms.uStill.value = reducedMotion ? 1 : 0;
     ctx.setSize();
-  }, [palette, resolvedRadius, thickness, bloom, margin, intensity, reducedMotion, themeVersion, fallback]);
+  }, [palette, resolvedRadius, thickness, bloom, margin, intensity, themeVersion, fallback]);
 
   useEffect(() => {
     speedRef.current = speed;
@@ -562,6 +566,7 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
       uniforms.uThinking.value = w.thinking;
       uniforms.uStreaming.value = w.streaming;
       uniforms.uError.value = w.error;
+      uniforms.uStill.value = stillFrame ? 1 : 0;
       ctx.render();
       // Mark an actual active draw, not the transparent canvas initialization.
       if (Math.max(w.thinking, w.streaming, w.error) >= 0.15) {
@@ -571,6 +576,10 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
     };
 
     const step = (now: number) => {
+      if (now - last < 1000 / 30) {
+        raf = requestAnimationFrame(step);
+        return;
+      }
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
       timeRef.current += dt * speedRef.current;
@@ -600,7 +609,7 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
 
     const start = () => {
       if (raf !== 0 || !onScreen || document.hidden) return;
-      if (reducedMotion) {
+      if (stillFrame) {
         // One still frame per change: the target state at full strength, and the
         // error flash shown, then cleared after the same time it would take to fade.
         const target = targets();
@@ -635,7 +644,7 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
       io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [fallback, reducedMotion]);
+  }, [fallback, stillFrame]);
 
   // State changes restart the loop. An error starts a fresh flash.
   useEffect(() => {
@@ -702,7 +711,7 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
                 mask: ringMask,
                 boxShadow: `0 0 ${bloom * 0.6}px color-mix(in oklch, currentColor 18%, transparent)`,
                 opacity: fallbackVisible ? 0.8 : 0,
-                transition: reducedMotion ? "none" : `opacity ${FADE_SECONDS * 1000}ms ease`,
+                transition: stillFrame ? "none" : `opacity ${FADE_SECONDS * 1000}ms ease`,
               }}
             />
           ) : null}
