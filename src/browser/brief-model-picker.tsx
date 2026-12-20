@@ -7,6 +7,7 @@ import { useStudioAccountAccess } from "@/app/studio/studio-profile-menu";
 import { subscribeStudioProviderKeyChanges } from "@/browser/studio-provider-key-changes";
 
 import type { ModelAccess } from "@/app/settings/model-access";
+import type { OrdinaryReadinessIssue } from "@/services/credentials/ordinary-readiness";
 import type { OrdinaryModelCheckStatus } from "@/app/settings/ordinary-model-access";
 import { providerCatalog, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
 import { briefProviderBrandMarks, identityAssets } from "@/services/identity/asset-manifest";
@@ -28,6 +29,7 @@ type Props = {
   checkStatus?: OrdinaryModelCheckStatus;
   coolingDown?: boolean;
   accessExpired?: boolean;
+  readinessIssues?: Partial<Record<"groq" | "google" | "openrouter", string>>;
   onCheckAccess?: (() => void) | undefined;
   onOpenAccess?: (() => void) | undefined;
   onInvalidateAccess?: ((reason?: "session" | "keys") => void) | undefined;
@@ -36,6 +38,29 @@ type Props = {
 };
 
 export const studioModelAccessCardId = "studio-model-access-card";
+
+const issueProviders = [["groq", "Groq"], ["google", "Gemini"], ["openrouter", "OpenRouter"]] as const;
+const issueCopy = {
+  "approval-required": { text: "This route needs operator approval." },
+  "approval-expired": { text: "The route approval expired." },
+  "approval-invalid": { text: "The route approval does not match this setup." },
+  "key-mismatch": { text: "The saved key does not match the approved key.", settings: true },
+  "key-unavailable": { text: "Could not read the saved key.", settings: true },
+  "catalog-refused": { text: "The provider refused the model check." },
+  "catalog-rate-limited": { text: "The provider rate-limited the model check.", retry: true },
+  "catalog-timeout": { text: "The provider check timed out.", retry: true },
+  "catalog-unavailable": { text: "Could not complete the provider check.", retry: true },
+  "model-not-verified": { text: "The provider did not verify this exact model." },
+  "check-cooldown": { text: "Wait before checking again.", retry: true },
+  "check-timeout": { text: "The model check did not finish.", retry: true },
+  "check-unavailable": { text: "Could not check this saved model.", retry: true },
+  stale: { text: "The key or session changed during the check.", retry: true },
+} satisfies Record<OrdinaryReadinessIssue, { text: string; settings?: true; retry?: true }>;
+
+function describeReadinessIssue(reason: string | undefined): { text: string; settings?: true; retry?: true } | undefined {
+  if (!reason || !Object.hasOwn(issueCopy, reason)) return;
+  return issueCopy[reason as keyof typeof issueCopy];
+}
 
 // This is the baseline catalog, never a list of upstream discovery candidates.
 const groups = providerCatalog.filter(row =>
@@ -48,7 +73,7 @@ function sameSelection(left: NamedProviderSelection | undefined, right: NamedPro
 export function BriefModelPicker({
   open, onSelect, selection, verifiedRoutes, state, theme, disabled = false,
   ordinaryAccess = false, accessMessage, canRetryAccess = false, accessExpired = false, checkStatus = "idle",
-  coolingDown = false, onCheckAccess, onOpenAccess, onInvalidateAccess, onPrivateBrief, onSettingsNavigate,
+  coolingDown = false, readinessIssues, onCheckAccess, onOpenAccess, onInvalidateAccess, onPrivateBrief, onSettingsNavigate,
 }: Props) {
   const { access: account, checking: checkingAccount } = useStudioAccountAccess();
   const root = useRef<HTMLElement>(null);
@@ -104,21 +129,36 @@ export function BriefModelPicker({
   listedGroups.sort((left, right) => Number(right.models[0]?.verified ?? false) - Number(left.models[0]?.verified ?? false));
 
   const signedIn = ordinaryAccess ? account === "studio" : account !== "guest";
-  const mayCheck = signedIn && Boolean(onCheckAccess) && !hasVerifiedRoutes && state !== "sign-in";
-  const legacyCheck = open && mayCheck && !ordinaryAccess && !checking;
+  const signedInAccess = signedIn && Boolean(onCheckAccess) && state !== "sign-in";
+  const legacyCheck = open && signedInAccess && !hasVerifiedRoutes && !ordinaryAccess && !checking;
+  const namedIssues = (checkStatus === "verified" || checkStatus === "unverified" || checkStatus === "unavailable")
+    ? issueProviders.flatMap(([id, label]) => {
+      const issue = describeReadinessIssue(readinessIssues?.[id]);
+      return issue ? [{ id, label, ...issue }] : [];
+    }) : [];
   const hasAccessProblem = checkStatus === "unverified" || checkStatus === "unavailable" || checkStatus === "expired";
-  const showProblemCard = open && ordinaryAccess && mayCheck && !checkingAccount && !checking &&
-    (hasAccessProblem || checkStatus === "no-key" || (checkStatus === "idle" && canRetryAccess));
+  const sessionProblem = account === "studio" && checkStatus === "sign-in";
+  const showProblemCard = open && ordinaryAccess && !checkingAccount && !checking &&
+    (sessionProblem || (signedInAccess &&
+      ((!hasVerifiedRoutes && (hasAccessProblem || checkStatus === "no-key" || (checkStatus === "idle" && canRetryAccess))) ||
+        (checkStatus === "verified" && namedIssues.length > 0))));
   const showCard = showProblemCard || legacyCheck;
-  const wait = showProblemCard && checkStatus !== "no-key" && coolingDown;
-  const showSettings = showProblemCard && (checkStatus === "no-key" || checkStatus === "unavailable");
-  const showRetry = showProblemCard && !wait && canRetryAccess;
-  const cardTitle = legacyCheck ? "Saved model access" : checkStatus === "no-key" ? "No saved model key" : "Model access not verified";
+  const supportsRetry = namedIssues.length === 0 || namedIssues.some(issue => issue.retry);
+  const wait = showProblemCard && !sessionProblem && !hasVerifiedRoutes && checkStatus !== "no-key" && supportsRetry && coolingDown;
+  const showSettings = showProblemCard &&
+    (checkStatus === "no-key" || checkStatus === "unavailable" || namedIssues.some(issue => issue.settings));
+  const showRetry = showProblemCard && !wait && canRetryAccess && supportsRetry;
+  const cardTitle = legacyCheck ? "Saved model access" : checkStatus === "no-key" ? "No saved model key" :
+    hasVerifiedRoutes ? "Some models are not verified" : "Model access not verified";
   const cardText = wait ? "Wait a few seconds before retrying." :
+    sessionProblem ? "Sign in to Studio again before checking model access." :
     checkStatus === "no-key" ? "Add a provider key in Settings." :
     checkStatus === "expired" ? "The previous check expired." :
     checkStatus === "idle" ? "Check saved model access again." :
     checkStatus === "unavailable" ? "Couldn’t check saved model access." : "No saved model was verified.";
+  // Do not announce old provider results after the whole check expires.
+  const showNames = showProblemCard && namedIssues.length > 0 && checkStatus !== "expired" && checkStatus !== "no-key";
+  const accessibleIssue = showNames ? namedIssues.map(issue => issue.label + ": " + issue.text).join(" ") : cardText;
   const status = hasVerifiedRoutes ? `${availableCount} verified model${availableCount === 1 ? "" : "s"}` :
     checking ? "Checking model access…" :
     ordinaryAccess && checkingAccount ? "Checking sign-in…" :
@@ -146,7 +186,7 @@ export function BriefModelPicker({
   return (
     <>
     <p id={statusId} className="sr-only" role="status">
-      {open ? showProblemCard ? cardTitle + ". " + cardText : status : ""}
+      {open ? showProblemCard ? cardTitle + ". " + accessibleIssue + (wait && showNames ? " " + cardText : "") : status : ""}
     </p>
     <section ref={root} id="studio-brief-model-picker" className={styles.picker} hidden={!open}
       aria-labelledby="studio-brief-model-title" aria-describedby={statusId}>
@@ -232,7 +272,10 @@ export function BriefModelPicker({
     <aside id={studioModelAccessCardId} className={styles.accessCard} hidden={!showCard}
       aria-labelledby={studioModelAccessCardId + "-title"}>
       <h3 id={studioModelAccessCardId + "-title"} className={legacyCheck ? "sr-only" : undefined}>{cardTitle}</h3>
-      {showProblemCard && <p>{cardText}</p>}
+      {showNames && <dl className={styles.accessReasons}>
+        {namedIssues.map(issue => <div key={issue.id}><dt>{issue.label}</dt><dd>{issue.text}</dd></div>)}
+      </dl>}
+      {showProblemCard && (!showNames || wait) && <p>{cardText}</p>}
       {(legacyCheck || showRetry || showSettings) && <div className={styles.accessActions}>
         {(legacyCheck || showRetry) && <button type="button" className={styles.accessAction} disabled={disabled}
           aria-label={legacyCheck ? "Check saved model access" : "Retry model check"} onClick={event => {

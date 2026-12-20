@@ -84,7 +84,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
   const {
     access: quickAccess, accessExpired: quickAccessExpired, checkAccess: quickCheckAccess, choose: quickChoose, canRetryAccess: quickCanRetry,
-    checkStatus: quickCheckStatus, coolingDown: quickCoolingDown,
+    checkStatus: quickCheckStatus, coolingDown: quickCoolingDown, readinessIssues: quickReadinessIssues,
     checkAccessOnOpen: quickCheckOnOpen, invalidateOrdinaryModelAccess: quickInvalidateAccess,
     clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
     pending: quickPending, problem: quickProblem, providerName: quickProviderName,
@@ -664,7 +664,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing}
               ordinaryAccess={ordinaryByok} accessMessage={quickModels.message}
               canRetryAccess={quickCanRetry} accessExpired={quickAccessExpired}
-              checkStatus={quickCheckStatus} coolingDown={quickCoolingDown}
+              checkStatus={quickCheckStatus} coolingDown={quickCoolingDown} readinessIssues={quickReadinessIssues}
               onSettingsNavigate={event => {
                 if (busy.current || quickPending) { event.preventDefault(); return; }
                 modelTrigger.current?.focus();

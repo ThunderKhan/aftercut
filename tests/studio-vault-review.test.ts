@@ -277,7 +277,8 @@ function ordinaryFixture(mayUseModel = true, availableProviders: readonly Ordina
     return { status: "stored", row: metadata };
   };
   const checkExactRoute = vi.fn<OrdinaryByokReviewPorts["checkExactRoute"]>(async (req, signal) =>
-    mayUseModel && !signal.aborted && rows.get(storeKey(req.actor) + "/" + req.selection.provider)?.metadata.version === req.version);
+    mayUseModel && !signal.aborted && rows.get(storeKey(req.actor) + "/" + req.selection.provider)?.metadata.version === req.version
+      ? true : "model-not-verified");
   const dispatchOnce = vi.fn<OrdinaryByokReviewPorts["dispatchOnce"]>(async req => {
     // This synthetic executor is separate from the writer port and never
     // contacts Groq. It proves the scope/version used to open a sealed record.

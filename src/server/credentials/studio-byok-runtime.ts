@@ -9,6 +9,7 @@ import { callPreparedProviderOnce, prepareProviderAttempt } from "@/server/byok/
 import { qualification } from "@/server/byok/provider-policy";
 import { catalogListsQualifiedModel } from "@/server/byok/model-catalog";
 import { ordinaryProvider } from "@/services/credentials/ordinary-provider";
+import type { OrdinaryReadinessReason } from "@/services/credentials/ordinary-readiness";
 import { exchangeRelease } from "@/services/release-contract";
 
 import { createOrdinaryByokReview, type OrdinaryByokReviewPorts, type OrdinaryVaultActor } from "./studio-byok-review";
@@ -57,24 +58,39 @@ type Configuration = NonNullable<ReturnType<typeof configuration>>;
 let runtime: { identity: string; handler: ReturnType<typeof createOrdinaryByokReview> } | undefined;
 type SelectedKey = Pick<Parameters<OrdinaryByokReviewPorts["checkExactRoute"]>[0], "actor" | "selection" | "version">;
 
-function permitFor({ actor, selection }: SelectedKey) {
-  if (!isCurrentStudioVaultActor(actor) || process.env.AFTERCUT_STUDIO_BYOK_SEND !== "approved-one-per-day-v1") return null;
-  const raw = process.env.AFTERCUT_STUDIO_BYOK_PERMITS;
-  if (!raw || raw.length > 24_576) return null;
+type PermitResult = { policy: z.infer<typeof qualification> } |
+  { reason: "approval-required" | "approval-expired" | "approval-invalid" };
+
+function assessPermit({ actor, selection }: SelectedKey): PermitResult {
+  const env = process.env;
+  const raw = env.AFTERCUT_STUDIO_BYOK_PERMITS;
+  if (!isCurrentStudioVaultActor(actor) || env.AFTERCUT_STUDIO_BYOK_SEND !== "approved-one-per-day-v1" || !raw)
+    return { reason: "approval-required" };
+  if (raw.length > 24_576) return { reason: "approval-invalid" };
   try {
     const permits = permitList.safeParse(JSON.parse(raw));
-    if (!permits.success) return null;
+    if (!permits.success) return { reason: "approval-invalid" };
     const policy = permits.data.find(row => row.accountId === actor.accountId &&
       row.policy.selection.provider === selection.provider && row.policy.selection.model === selection.model)?.policy;
-    if (!policy) return null;
+    if (!policy) return { reason: "approval-required" };
     const now = new Date();
     const remaining = Date.parse(policy.expiresAt) - now.getTime();
-    return remaining > 0 && remaining <= 3_600_000 && policy.expiresAt.slice(0, 10) === now.toISOString().slice(0, 10)
-      ? policy : null;
+    if (remaining <= 0) return { reason: "approval-expired" };
+    if (!Number.isFinite(remaining) || remaining > 3_600_000 || policy.expiresAt.slice(0, 10) !== now.toISOString().slice(0, 10))
+      return { reason: "approval-invalid" };
+    return { policy };
   } catch {
-    return null;
+    return { reason: "approval-invalid" };
   }
 }
+
+function permitFor(key: SelectedKey) {
+  const outcome = assessPermit(key);
+  return "policy" in outcome ? outcome.policy : null;
+}
+
+const catalogTimedOut = (signal?: AbortSignal | null) =>
+  signal?.aborted && signal.reason instanceof DOMException && signal.reason.name === "TimeoutError";
 
 function pool(address: URL, hostname: string) {
   return postgres(address.toString(), {
@@ -153,26 +169,56 @@ function configuredPorts(cfg: Configuration): OrdinaryByokReviewPorts {
       return rows.length === 1 ? { status: "stored", row: rows[0] } as const : { status: "stale" } as const;
     }),
     async checkExactRoute(request, signal) {
-      const permit = permitFor(request);
-      if (!permit || !request.stillBound() || signal.aborted) return false;
+      const initial = assessPermit(request);
+      if ("reason" in initial) return initial.reason;
+      if (!request.stillBound() || signal.aborted) return "catalog-unavailable";
+      const { policy: permit } = initial;
       const now = Date.now();
       for (const [id, deadline] of nextCheck) if (deadline <= now) nextCheck.delete(id);
       const checkId = request.actor.accountId + ":" + request.selection.provider;
-      if (nextCheck.has(checkId) || nextCheck.size >= 64) return false;
+      if (nextCheck.has(checkId) || nextCheck.size >= 64) return "check-cooldown";
       nextCheck.set(checkId, now + 10_000);
       const approvedPolicy = JSON.stringify(permit);
-      const permitIsCurrent = () => !signal.aborted && request.stillBound() && JSON.stringify(permitFor(request)) === approvedPolicy;
-      const key = await executor.begin(sql => readForExecutor(sql, request, cfg));
-      if (!key || !matches(key, permit.keyFingerprint) || !permitIsCurrent()) return false;
-      // Readiness may page the authenticated model catalog. Never transmit the
-      // stored key after the exact permit expired or changed, on any page.
-      const guardedFetch: typeof fetch = (input, init) => permitIsCurrent() && !init?.signal?.aborted
-        ? fetch(input, init)
-        : Promise.resolve(new Response(null, { status: 403 }));
+      const policyChanged = () => {
+        const current = assessPermit(request);
+        return "reason" in current ? current.reason :
+          JSON.stringify(current.policy) === approvedPolicy ? null : "approval-required";
+      };
+      let key: Awaited<ReturnType<typeof readForExecutor>>;
+      try { key = await executor.begin(sql => readForExecutor(sql, request, cfg)); }
+      catch { return "key-unavailable"; }
+      const beforeCatalog = policyChanged();
+      if (beforeCatalog) return beforeCatalog;
+      if (!request.stillBound() || signal.aborted) return "catalog-unavailable";
+      if (!key) return "key-unavailable";
+      if (!matches(key, permit.keyFingerprint)) return "key-mismatch";
+      let catalogIssue: OrdinaryReadinessReason = "model-not-verified";
+      let catalogSignal: AbortSignal | null | undefined;
+      // Preserve provider adapter, host, deadline, bound form and policy. We
+      // record only finite outcomes, never provider bodies, URLs or headers.
+      const guardedFetch: typeof fetch = async (input, init) => {
+        catalogSignal = init?.signal;
+        if (!request.stillBound() || signal.aborted || policyChanged() || catalogSignal?.aborted)
+          return new Response(null, { status: 403 });
+        try {
+          const response = await fetch(input, init);
+          if (response.status === 401 || response.status === 403) catalogIssue = "catalog-refused";
+          else if (response.status === 429) catalogIssue = "catalog-rate-limited";
+          else if (!response.ok || response.redirected) catalogIssue = "catalog-unavailable";
+          return response;
+        } catch (error) {
+          catalogIssue = catalogTimedOut(catalogSignal) ? "catalog-timeout" : "catalog-unavailable";
+          throw error;
+        }
+      };
       const listed = await catalogListsQualifiedModel({
         ...request.selection, key, ...(permit.openRouter ? { endpoint: permit.openRouter.endpoint } : {}),
       }, signal, guardedFetch);
-      return listed && permitIsCurrent();
+      const afterCatalog = policyChanged();
+      if (afterCatalog) return afterCatalog;
+      if (catalogTimedOut(catalogSignal)) return "catalog-timeout";
+      if (!request.stillBound() || signal.aborted) return "catalog-unavailable";
+      return listed ? true : catalogIssue;
     },
     async dispatchOnce(attempt) {
       const policy = permitFor(attempt);

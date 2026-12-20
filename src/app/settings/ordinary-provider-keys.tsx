@@ -177,27 +177,33 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     </div>}
     {account && !selected && <p className={styles.status}>No providers are enabled for saved keys here.</p>}
     {selected && <>
-      <p className={styles.muted}>Manage the provider keys saved to your Studio account.</p>
+      <p className={styles.muted}>
+        Saving a key doesn’t verify model access. Open <strong>Choose model</strong> in Studio to check a saved key.
+      </p>
       <ul className={styles.providers} aria-label="Providers">
-        {available.map(option => <li key={option}>
-          <button type="button" className={styles.provider} aria-pressed={option === selected}
-            aria-controls={id + "-provider"} disabled={busy} onClick={() => {
-              if (input.current) input.current.value = "";
-              setConfirm(false);
-              setFeedback(undefined);
-              select(option);
-            }}>
-            {option === "groq" || option === "google"
-              ? <Image src={briefProviderBrandMarks[option].path} alt="" width={28} height={28} unoptimized />
-              : <InferenceProviderMark hostId={option} theme={scheme} />}
-            <span>{labels[option]}</span>
-          </button>
-        </li>)}
+        {available.map(option => {
+          const providerId = id + "-" + option;
+          const optionSaved = account?.credentials.some(key => key.provider === option && key.status === "stored-not-verified");
+          return <li key={option}>
+            <button type="button" className={styles.provider} aria-pressed={option === selected}
+              aria-labelledby={providerId} aria-describedby={providerId + "-status"}
+              aria-controls={id + "-provider"} disabled={busy} onClick={() => {
+                if (input.current) input.current.value = "";
+                setConfirm(false);
+                setFeedback(undefined);
+                select(option);
+              }}>
+              {option === "groq" || option === "google"
+                ? <Image src={briefProviderBrandMarks[option].path} alt="" width={28} height={28} unoptimized />
+                : <InferenceProviderMark hostId={option} theme={scheme} />}
+              <span id={providerId}>{labels[option]}</span>
+              <small id={providerId + "-status"}>{optionSaved ? "Key saved" : "No key saved"}</small>
+            </button>
+          </li>;
+        })}
       </ul>
       <div className={styles.panel} id={id + "-provider"} aria-busy={busy}>
         <h3 tabIndex={-1} ref={heading}>{labels[selected]} API key</h3>
-        <p className={styles.status}>{stored ? "Stored, not verified" : "Not stored"}</p>
-        {stored && <p className={styles.muted}>Open <strong>Choose model</strong> in Studio to check saved model access.</p>}
         <form className={styles.keyForm} method="post" onSubmit={save}>
           <div className={styles.field}>
             <label htmlFor={id + "-key"}>{stored ? "Replacement API key" : "API key"}</label>

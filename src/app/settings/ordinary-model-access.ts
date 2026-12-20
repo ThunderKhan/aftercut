@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { ProviderPickerGroup } from "@/components/inference-identity/ProviderModelPicker";
 import { credentialAccountStamp, credentialExpectedVersion } from "@/services/credentials/contract";
+import { ordinaryReadinessReason, type OrdinaryReadinessIssue } from "@/services/credentials/ordinary-readiness";
 import { namedModels, providerCatalog, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
 
 const provider = z.enum(["google", "groq", "openrouter"]);
@@ -21,6 +22,10 @@ const readiness = z.strictObject({
   schemaVersion: z.literal(1), ok: z.literal(true), revision: z.string().regex(/^[a-f0-9]{64}$/u),
   version: credentialExpectedVersion, selection: providerSelection.refine(pair => pair.provider !== "xai"),
 });
+const readinessFailure = z.object({
+  schemaVersion: z.literal(1), ok: z.literal(false), code: z.enum(["NOT_READY", "STALE_VERSION"]),
+  reason: ordinaryReadinessReason.optional(),
+});
 const exactPairs = {
   google: { provider: "google", model: namedModels.google.id },
   groq: { provider: "groq", model: namedModels.groq.id },
@@ -35,9 +40,10 @@ export type OrdinaryModelGrant = Readonly<{
   freshUntil: number;
 }>;
 type Grants = Partial<Record<Provider, OrdinaryModelGrant>>;
+export type ReadinessIssues = Partial<Record<Provider, OrdinaryReadinessIssue>>;
 type Access = { state: "closed" | "unchecked" | "checking" | "sign-in" | "spent" } |
   { state: "ready"; selections: NamedProviderSelection[] };
-type Snapshot = { access: Access; stored: readonly Provider[]; grants: Grants; message: string; reuseUntil: number; retry?: true };
+type Snapshot = { access: Access; stored: readonly Provider[]; grants: Grants; issues: ReadinessIssues; message: string; reuseUntil: number; retry?: true };
 export type OrdinaryModelCheckStatus =
   | "idle" | "checking" | "verified" | "no-key" | "unverified" | "unavailable" | "sign-in" | "expired" | "spent";
 
@@ -57,7 +63,7 @@ const copy = {
 };
 
 function beforeCheck(state: keyof typeof copy, message = copy[state]): Snapshot {
-  return { access: { state }, stored: [], grants: {}, message, reuseUntil: 0 };
+  return { access: { state }, stored: [], grants: {}, issues: {}, message, reuseUntil: 0 };
 }
 
 function checkStatusOf(snapshot: Snapshot, expired: boolean): OrdinaryModelCheckStatus {
@@ -172,6 +178,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
       const checkable = credentials.filter(item => item.status === "stored-not-verified" &&
         availableProviders.includes(item.provider));
       const grants: Grants = {};
+      const issues: ReadinessIssues = {};
       const selections: NamedProviderSelection[] = [];
       // At most three named pairs. Serialize to avoid overlapping the server's
       // account-wide readiness/write lock.
@@ -187,20 +194,30 @@ export function useOrdinaryModelAccess(enabled: boolean) {
             setSnapshot(beforeCheck("sign-in"));
             return;
           }
-          if (!response.ok) continue;
+          if (!response.ok) {
+            const failed = readinessFailure.safeParse(await response.json());
+            if (!current()) return;
+            issues[host] = failed.success && failed.data.code === "STALE_VERSION" ? "stale" :
+              failed.success && failed.data.reason ? failed.data.reason : "check-unavailable";
+            continue;
+          }
           const checked = readiness.safeParse(await response.json());
           if (!current()) return;
           if (!checked.success || checked.data.version !== version || checked.data.selection.provider !== host ||
-              checked.data.selection.model !== selection.model) continue;
+              checked.data.selection.model !== selection.model) {
+            issues[host] = "check-unavailable";
+            continue;
+          }
           grants[host] = { selection, revision: checked.data.revision, version, accountStamp, freshUntil: started + grantFreshMs };
           selections.push(selection);
         } catch {
           if (!current()) return;
+          issues[host] = "check-unavailable";
           // An unavailable provider does not authorize another route or start a send.
         }
       }
       if (!current()) return;
-      setSnapshot({ access: { state: "ready", selections }, grants, stored: checkable.map(item => item.provider),
+      setSnapshot({ access: { state: "ready", selections }, grants, issues, stored: checkable.map(item => item.provider),
         reuseUntil: started + (selections.length || !checkable.length ? grantFreshMs : idleRetryMs),
         message: selections.length ? "Choose a verified model. Send shares only what you review." : checkable.length ?
           "No saved key could be verified for these models." : "Add a provider key in Settings, then check model access." });
@@ -235,5 +252,5 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     (visible.access.state === "ready" && visible.access.selections.length === 0 && visible.stored.length > 0));
   return { access: visible.access, groups: visible.access.state === "ready" ? pickerGroups(visible) : [],
     message: visible.message, grants: visible.grants, checkAccess, canRetry, accessExpired,
-    checkStatus: checkStatusOf(visible, accessExpired), coolingDown: enabled && cooldownUntil !== 0, reset };
+    checkStatus: checkStatusOf(visible, accessExpired), readinessIssues: visible.issues, coolingDown: enabled && cooldownUntil !== 0, reset };
 }

@@ -174,3 +174,38 @@ test("ordinary readiness feedback stays outside the picker list and does not ret
   expect(posts).toEqual([]);
   expect(denied).toEqual([]);
 });
+
+test("named approval issues are outside the clean picker and do not block a verified route", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const { origin, accountStamp, posts, denied } = await mountQuickGeneration(context, undefined, { ordinary: true });
+  const google = { provider: "google", model: "gemini-3.8-flash" };
+  const groq = { provider: "groq", model: "openai/gpt-oss-20b" };
+  const exactChecks: unknown[] = [];
+  await page.route(origin + "/api/studio/provider-keys", route => route.fulfill({ json: {
+    schemaVersion: 1, ok: true, accountStamp, availableProviders: ["google", "groq"],
+    credentials: ["google", "groq"].map(provider => ({ provider, status: "stored-not-verified", version: 1 })),
+  } }));
+  await page.route(origin + "/api/studio/provider-ready", route => {
+    const request = route.request().postDataJSON();
+    exactChecks.push(request.selection);
+    return request.selection.provider === "google"
+      ? route.fulfill({ json: { schemaVersion: 1, ok: true, revision: "d".repeat(64), version: 1, selection: google } })
+      : route.fulfill({ status: 409, json: { schemaVersion: 1, ok: false, code: "NOT_READY",
+        message: "Synthetic upstream text must not appear.", reason: "approval-expired" } });
+  });
+  await page.goto(origin + "/studio");
+  expect(exactChecks).toEqual([]);
+  await page.getByRole("button", { name: "Choose model", exact: true }).press("Enter");
+  const picker = page.getByRole("region", { name: "Choose a model", exact: true });
+  await expect(picker.getByRole("button", { name: "Gemini 3.8 Flash", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await expect(picker.getByRole("button", { name: "GPT-OSS 20B", exact: true })).toBeDisabled();
+  await expect(picker.getByText(/approval expired|pricing|retry/i)).toHaveCount(0);
+  const card = page.getByRole("complementary", { name: "Some models are not verified", exact: true });
+  await expect(card.getByText("Groq", { exact: true })).toBeVisible();
+  await expect(card.getByText("The route approval expired.", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Retry model check", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Synthetic upstream text must not appear.", { exact: true })).toHaveCount(0);
+  expect(exactChecks).toEqual([google, groq]);
+  expect(posts).toEqual([]);
+  expect(denied).toEqual([]);
+});

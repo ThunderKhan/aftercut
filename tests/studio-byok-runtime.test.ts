@@ -166,7 +166,9 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
   const permits = process.env.AFTERCUT_STUDIO_BYOK_PERMITS!;
   vi.advanceTimersByTime(10_001);
   revokeDuringVaultRead = true;
-  expect((await POST(req("ready", model))).status).toBe(409);
+  const revoked = await POST(req("ready", model));
+  expect(revoked.status).toBe(409);
+  expect(await revoked.json()).toMatchObject({ code: "NOT_READY", reason: "approval-required" });
   expect(mock.catalog).toHaveBeenCalledTimes(2);
   revokeDuringVaultRead = false;
 
@@ -175,7 +177,9 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
   vi.advanceTimersByTime(10_001);
   vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", permits);
   supersedeDuringVaultRead = true;
-  expect((await POST(req("ready", model))).status).toBe(409);
+  const superseded = await POST(req("ready", model));
+  expect(superseded.status).toBe(409);
+  expect(await superseded.json()).toMatchObject({ code: "STALE_VERSION" });
   expect(supersedingStamp).not.toBe(accountStamp);
   expect(mock.catalog).toHaveBeenCalledTimes(2);
   supersedeDuringVaultRead = false;
@@ -194,8 +198,37 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
     expect((await transport("https://catalog.invalid/next", { signal })).status).toBe(403);
     return true;
   });
-  expect((await POST(req("ready", { ...model, accountStamp: supersedingStamp }))).status).toBe(409);
+  const checkedModel = { ...model, accountStamp: supersedingStamp };
+  const timedPolicy = await POST(req("ready", checkedModel));
+  expect(timedPolicy.status).toBe(409);
+  expect(await timedPolicy.json()).toMatchObject({ code: "NOT_READY", reason: "approval-expired" });
   expect(mock.catalog).toHaveBeenCalledTimes(3);
   expect(fakeTransport).toHaveBeenCalledTimes(1);
+
+  // Stored same-session key/revision alone cannot qualify an unapproved
+  // credential, and a credential mismatch does not call the upstream.
+  vi.advanceTimersByTime(10_001);
+  rows[0].policy.expiresAt = new Date(Date.now() + 35_000).toISOString();
+  rows[0].policy.keyFingerprint = "5".repeat(64);
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify(rows));
+  const mismatch = await POST(req("ready", checkedModel));
+  expect(await mismatch.json()).toMatchObject({ code: "NOT_READY", reason: "key-mismatch" });
+  expect(fakeTransport).toHaveBeenCalledTimes(1);
+
+  // An already authorized simulated catalog refusal is categorized without
+  // returning the provider body or any account/credential information.
+  vi.advanceTimersByTime(10_001);
+  rows[0].policy = JSON.parse(permits)[0].policy;
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify(rows));
+  fakeTransport.mockResolvedValueOnce(new Response("PRIVATE_UPSTREAM_RESULT", { status: 403 }));
+  mock.catalog.mockImplementationOnce(async (_input, signal, transport: typeof fetch) =>
+    (await transport("https://catalog.invalid/refused", { signal })).ok);
+  const refusal = await POST(req("ready", checkedModel));
+  expect(refusal.status).toBe(409);
+  const body = await refusal.json();
+  expect(body).toMatchObject({ code: "NOT_READY", reason: "catalog-refused" });
+  for (const privateValue of [fictional, accountId, "PRIVATE_UPSTREAM_RESULT"])
+    expect(JSON.stringify(body)).not.toContain(privateValue);
+  expect(fakeTransport).toHaveBeenCalledTimes(2);
   expect(mock.vendor).toHaveBeenCalledTimes(1);
 });

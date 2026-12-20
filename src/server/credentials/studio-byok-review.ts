@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { readBoundedJson } from "@/server/byok/json-body";
 import { ordinaryProvider, ordinarySelection, type OrdinaryProvider, type OrdinarySelection } from "@/services/credentials/ordinary-provider";
+import type { OrdinaryReadinessReason } from "@/services/credentials/ordinary-readiness";
 import { credentialAccountStamp, credentialExpectedVersion, credentialKey, credentialRemoveRequest, credentialSaveRequest } from "@/services/credentials/contract";
 import { byokPublicInput, type ByokPublicInput } from "@/services/generation/byok-quick";
 import { releaseResult } from "@/services/release-contract";
@@ -42,7 +43,7 @@ export interface OrdinaryByokReviewPorts {
   keyring: { version: string; material: KeyObject };
   // The separate execution port owns reader/eligibility/reservation checks,
   // checks the exact account+credential revision, and never exposes a key.
-  checkExactRoute(key: ScopedKey & { stillBound(): boolean }, signal: AbortSignal): Promise<boolean>;
+  checkExactRoute(key: ScopedKey & { stillBound(): boolean }, signal: AbortSignal): Promise<true | OrdinaryReadinessReason>;
   dispatchOnce(attempt: ScopedKey & {
     requestId: string; grantId: string; input: ByokPublicInput; signal: AbortSignal;
   }): Promise<unknown>;
@@ -170,11 +171,18 @@ export function createOrdinaryByokReview(ports?: OrdinaryByokReviewPorts) {
         if (check?.success) {
           grants.delete(session);
           const checkSignal = AbortSignal.any([request.signal, AbortSignal.timeout(4_000)]);
-          const stillBound = () => usable(actor, checkSignal) && matchesForm(actor, check.data.accountStamp);
-          if (!stillBound()) return reject("STALE_VERSION");
-          const permitted = await ports.checkExactRoute({ ...key, stillBound }, checkSignal);
-          if (!stillBound() || !permitted)
-            return reject("NOT_READY");
+          const currentForm = () => usable(actor, request.signal) && matchesForm(actor, check.data.accountStamp);
+          const stillBound = () => !checkSignal.aborted && currentForm();
+          if (!currentForm()) return reject("STALE_VERSION");
+          const result = await ports.checkExactRoute({ ...key, stillBound }, checkSignal);
+          if (!currentForm()) return reject("STALE_VERSION");
+          const reason = checkSignal.aborted ? "check-timeout" : result !== true ? result : null;
+          if (reason) {
+            // Only a current actor's exact saved revision can reach this scoped
+            // diagnostic. Preserve the existing code and no-store response.
+            return json({ schemaVersion: 1, ok: false, code: "NOT_READY", message: messages.NOT_READY[1],
+              reason }, messages.NOT_READY[0]);
+          }
           if (grants.size >= MAX_ENTRIES) return reject("UNAVAILABLE");
           const revision = randomBytes(32).toString("hex");
           grants.set(session, { revision, stamp: check.data.accountStamp, version, selection: selected, expiresAt: Date.now() + GRANT_MS });

@@ -36,6 +36,9 @@ test("one explicit check puts a verified model in reach on a short phone", async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await row.tap();
   await expect(picker).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Public topic", exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "Choose model, selected GPT-OSS 20B", exact: true }).tap();
+  await picker.getByRole("button", { name: "Private brief (no model)", exact: true }).tap();
   await expect(brief).toHaveValue(privateBrief);
   expect(posts).toEqual([]);
   expect(denied).toEqual([]);
