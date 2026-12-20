@@ -353,6 +353,12 @@ test("another explicit ordinary Send obtains a new one-use grant without discard
     const publicTopic = "A fictional lighthouse seen from a ferry.";
     const replacement = "A fictional lighthouse seen from a rescue boat.";
     await expect(editor).toHaveValue("");
+    await expect(send).toBeDisabled();
+    await expect(send).toHaveText("");
+    await expect(send).toHaveCSS("border-radius", "50%");
+    const sendBox = await send.boundingBox();
+    expect(sendBox?.width).toBeGreaterThanOrEqual(44);
+    expect(sendBox?.height).toBe(sendBox?.width);
     await editor.fill(publicTopic);
     await editor.press("Enter");
     await expect(edited).toBeEditable();
@@ -377,6 +383,7 @@ test("another explicit ordinary Send obtains a new one-use grant without discard
     await expect.poll(() => sent.length).toBe(2);
     await expect(edited).toHaveValue("Keep this edit if the replacement fails");
     await expect(edited).toBeDisabled();
+    await expect(send).toBeDisabled();
     releaseSecond();
     await expect(edited).toBeEditable();
     await expect(edited).not.toHaveValue("Keep this edit if the replacement fails");
