@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { useLayoutEffect, useRef } from "react";
+import { useStudioAccountAccess } from "@/app/studio/studio-profile-menu";
 
 import type { ModelAccess } from "@/app/settings/model-access";
 import { providerCatalog, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
@@ -17,6 +19,9 @@ type Props = {
   state: ModelAccess["access"]["state"];
   theme: IdentityTheme;
   disabled?: boolean;
+  ordinaryAccess?: boolean;
+  accessMessage?: string;
+  onCheckAccess?: (() => void) | undefined;
 };
 
 // This is the baseline catalog, never a list of upstream discovery candidates.
@@ -29,17 +34,42 @@ function sameSelection(left: NamedProviderSelection | undefined, right: NamedPro
 
 export function BriefModelPicker({
   open, onSelect, selection, verifiedRoutes, state, theme, disabled = false,
+  ordinaryAccess = false, accessMessage, onCheckAccess,
 }: Props) {
+  const account = useStudioAccountAccess();
+  const root = useRef<HTMLElement>(null);
+  const focusAfterCheck = useRef(false);
   const checking = state === "checking";
   const hasVerifiedRoutes = state === "ready" && verifiedRoutes.length > 0;
-  const status = hasVerifiedRoutes ? "" : checking ? "Checking model access…" : "No models available";
+  const signedIn = ordinaryAccess ? account === "studio" : account !== "guest";
+  const canCheck = signedIn && Boolean(onCheckAccess) && !hasVerifiedRoutes && state !== "sign-in";
+  const status = hasVerifiedRoutes ? "" : checking ? "Checking model access…" :
+    signedIn && onCheckAccess && accessMessage ? accessMessage : "No models available";
+
+  useLayoutEffect(() => {
+    if (!open) {
+      focusAfterCheck.current = false;
+      return;
+    }
+    if (!hasVerifiedRoutes || !focusAfterCheck.current) return;
+    focusAfterCheck.current = false;
+    if (document.activeElement === document.body || document.activeElement === root.current) {
+      root.current?.querySelector<HTMLButtonElement>("ul button:not(:disabled)")?.focus({ preventScroll: true });
+    }
+  }, [hasVerifiedRoutes, open]);
   const statusId = "studio-brief-model-status";
   const neutral = identityAssets[theme === "dark" ? "neutral-dark" : "neutral-light"].path;
   return (
-    <section id="studio-brief-model-picker" className={styles.picker} hidden={!open}
+    <section ref={root} id="studio-brief-model-picker" className={styles.picker} hidden={!open}
       aria-labelledby="studio-brief-model-title" aria-describedby={status ? statusId : undefined}>
       <h2 id="studio-brief-model-title" className="sr-only">Choose a model</h2>
       {status && <p id={statusId} className={styles.status} role="status">{status}</p>}
+      {canCheck && <button type="button" className={styles.checkAccess} aria-disabled={checking || disabled || undefined}
+        onClick={event => {
+          if (checking || disabled || !onCheckAccess) return;
+          focusAfterCheck.current = document.activeElement === event.currentTarget;
+          onCheckAccess();
+        }}>Check saved model access</button>}
       <div className={styles.groupList}>
         {groups.map(group => {
           const provider = resolveProviderIdentity(group.id, theme);

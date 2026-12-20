@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mountQuickGeneration } from "./quick-generation-fixture";
+import { chooseQuickFixtureModel, mountQuickGeneration } from "./quick-generation-fixture";
 
 test("private subtitles never become Quick cues or cross the explicit mock send", async ({ page, context }) => {
   test.setTimeout(65_000);
@@ -24,12 +24,7 @@ test("private subtitles never become Quick cues or cross the explicit mock send"
   await expect(cueToggle).toHaveCount(0);
 
   await page.getByRole("textbox", { name: "Release prompt", exact: true }).fill("UNSHARED BRIEF CANARY.");
-  await button("Model setup").click();
-  await button("Check account access").click();
-  await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
-  await button("Close settings").click();
-  await button("Choose model").click();
-  await button("GPT-OSS 20B").click();
+  await chooseQuickFixtureModel(page);
   const topic = page.getByRole("textbox", { name: "Public topic", exact: true });
   await expect(topic).toBeVisible();
   await topic.fill(publicTopic);

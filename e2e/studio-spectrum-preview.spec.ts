@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mountQuickGeneration } from "./quick-generation-fixture";
+import { chooseQuickFixtureModel, mountQuickGeneration } from "./quick-generation-fixture";
 
 test("all five Spectrum titles can be applied directly and reach both preview widths", async ({ page, context }) => {
   test.setTimeout(65_000);
@@ -8,16 +8,12 @@ test("all five Spectrum titles can be applied directly and reach both preview wi
   await page.goto(origin + "/studio");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByRole("textbox", { name: "Release prompt", exact: true }).fill("A fictional film about a quiet night.");
-  await button("Model setup").click();
-  await button("Check account access").click();
-  await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
-  await button("Close settings").click();
-  await button("Choose model").click();
-  await button("GPT-OSS 20B").click();
+  await chooseQuickFixtureModel(page);
   await page.getByRole("textbox", { name: "Public topic", exact: true }).fill("A fictional film about a quiet night.");
   expect(posts).toHaveLength(0);
   await button("Send to Groq and generate").click();
-  await expect(button("Preview & review")).toBeEnabled();
+  const review = page.getByRole("region", { name: "Edit and approve this release" }).getByRole("button", { name: "Review & export", exact: true });
+  await expect(review).toBeEnabled();
   expect(posts).toHaveLength(1);
 
   const audition = page.getByRole("region", { name: "Title audition", exact: true });
@@ -41,7 +37,7 @@ test("all five Spectrum titles can be applied directly and reach both preview wi
     await expect(compareB).toHaveValue(pair[1]!);
     await expect(page.getByLabel("Selected title", { exact: true })).toHaveValue(text);
 
-    await button("Preview & review").click();
+    await review.click();
     for (const width of ["Desktop", "Phone"]) {
       await preview.getByRole("radio", { name: width, exact: true }).check();
       await expect(preview.getByRole("radio", { name: width, exact: true })).toBeChecked();
@@ -51,11 +47,10 @@ test("all five Spectrum titles can be applied directly and reach both preview wi
     }
     await preview.getByRole("checkbox", { name: "Show full text", exact: true }).check();
     await expect(preview.getByText(originalDescription, { exact: true })).toBeVisible();
-    await button("Review kit →").click();
     await expect(button("Download TXT")).toHaveCount(0);
     await button("Approve for export").click();
     await expect(page.getByRole("region", { name: "Release Passport", exact: true }).getByText(text, { exact: true })).toBeVisible();
-    await button("Release copy").click();
+    await page.getByRole("list", { name: "Release progress" }).getByRole("button", { name: "Titles & copy", exact: true }).click();
   }
   expect(posts).toHaveLength(1);
   expect(denied).toEqual([]);

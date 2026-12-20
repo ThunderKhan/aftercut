@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { mountQuickGeneration } from "./quick-generation-fixture";
+import { chooseQuickFixtureModel, mountQuickGeneration } from "./quick-generation-fixture";
 
 test("rejected reference files never show a success ring and accepted files do not send", async ({ page, context }) => {
   test.setTimeout(90_000);
@@ -39,20 +39,14 @@ test("approved title copy shows a transient confirmation, and failed description
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
   await page.goto(origin + "/studio");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Model setup").click();
-  await button("Check account access").click();
-  await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
-  await button("Close settings").click();
-  await button("Choose model").click();
-  await button("GPT-OSS 20B").click();
+  await chooseQuickFixtureModel(page);
   await page.getByRole("textbox", { name: "Public topic", exact: true }).fill("A musician finds an old tape.");
   await button("Send to Groq and generate").click();
   const title = page.getByLabel("Selected title", { exact: true });
   await expect(title).toBeVisible();
   const selectedTitle = await title.inputValue();
   const description = await page.getByLabel("Description", { exact: true }).inputValue();
-  await button("Preview & review").click();
-  await button("Review kit →").click();
+  await page.getByRole("region", { name: "Edit and approve this release" }).getByRole("button", { name: "Review & export", exact: true }).click();
   await button("Approve for export").click();
   const selection = page.getByRole("combobox", { name: "What to copy", exact: true });
   const toast = page.locator("[data-studio-copy-toast]");

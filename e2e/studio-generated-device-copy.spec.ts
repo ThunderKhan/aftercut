@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mountQuickGeneration } from "./quick-generation-fixture";
+import { chooseQuickFixtureModel, mountQuickGeneration } from "./quick-generation-fixture";
 
 const privateBrief = "PRIVATE-BRIEF: don't reveal the ending.";
 const privateFile = "PRIVATE-FILE: full reveal.";
@@ -52,12 +52,7 @@ test("approved generated copy can become an independent unapproved browser draft
   await page.getByRole("region", { name: "Reference files", exact: true }).getByLabel("Reference files", { exact: true })
     .setInputFiles({ name: "private.txt", mimeType: "text/plain", buffer: Buffer.from(privateFile) });
   await expect(page.getByText("private.txt", { exact: true })).toBeVisible();
-  await button("Model setup").click();
-  await button("Check account access").click();
-  await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
-  await button("Close settings").click();
-  await button("Choose model").click();
-  await button("GPT-OSS 20B").click();
+  await chooseQuickFixtureModel(page);
   await page.getByRole("textbox", { name: "Public topic", exact: true }).fill(publicTopic);
   const saveName = "Save a copy to this device";
   expect(posts).toEqual([]);
@@ -136,12 +131,7 @@ test("generation details omit missing receipt metrics", async ({ page, context }
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(origin + "/studio");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Model setup").click();
-  await button("Check account access").click();
-  await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
-  await button("Close settings").click();
-  await button("Choose model").click();
-  await button("GPT-OSS 20B").click();
+  await chooseQuickFixtureModel(page);
   await page.getByRole("textbox", { name: "Public topic", exact: true }).fill(publicTopic);
   await button("Send to Groq and generate").click();
   const summary = page.getByText("Generation details", { exact: true });

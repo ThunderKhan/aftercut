@@ -26,6 +26,21 @@
   line-height: 1.35;
 }
 
+.checkAccess {
+  min-block-size: 2.75rem;
+  padding: .375rem .5rem;
+  border: 1px solid var(--studio-field-border);
+  border-radius: .5rem;
+  color: var(--ink);
+  font-size: .8rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+.checkAccess:not([aria-disabled="true"]):hover { background: var(--studio-selection, var(--studio-paper)); }
+.checkAccess:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
+.checkAccess[aria-disabled="true"] { color: var(--muted); cursor: default; }
+
 .groupList, .models {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

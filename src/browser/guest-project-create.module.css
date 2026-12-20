@@ -360,27 +360,7 @@
 .inlineSend { grid-row: 1; }
 .toolbar[data-inline-send] .generationControls, .toolbar[data-inline-send] .generate { grid-row: 2; }
 .toolbar[data-inline-send] .generate { border-radius: .55rem; padding-inline: .7rem; }
-.modelSetup { grid-column: 1 / -1; justify-self: start; }
 .stageLead { color: var(--muted); font-size: .875rem; line-height: 1.45; }
-.quietLink {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-block-size: 2.75rem;
-  min-inline-size: 2.75rem;
-  max-inline-size: 100%;
-  padding-inline: .5rem;
-  color: var(--secondary);
-  border-radius: .5rem;
-  font-size: .875rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  text-align: center;
-  text-decoration: underline;
-  text-underline-offset: .18em;
-}
-.quietLink:hover:not(:disabled) { color: var(--ink); }
-.quietLink:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
 .modelNotice {
   --notice-left: max(.75rem, env(safe-area-inset-left, 0px));
   --notice-right: max(.75rem, env(safe-area-inset-right, 0px));
@@ -410,7 +390,6 @@
 }
 @media (forced-colors: active) {
   .modelNotice { color: CanvasText; background: Canvas; border-color: CanvasText; }
-  .quietLink:focus-visible { outline-color: Highlight; }
 }
 .inlineFeedback { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
 .generationControls {
@@ -583,26 +562,7 @@
     grid-column: 1 / -1;
   }
 }
-.review {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  inline-size: min(36rem, calc(100% - 1.5rem));
-  max-block-size: min(42rem, calc(100dvh - 1.5rem));
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: clamp(.9rem, 3vw, 1.5rem);
-  color: var(--ink);
-  background: var(--studio-paper);
-  border: 1px solid var(--studio-field-border);
-  border-radius: 1.05rem;
-}
-.review::backdrop { background: rgb(0 0 0 / .62); }
-.review[open] { display: grid; align-content: start; gap: .9rem; }
-.dialogHeader { display: flex; justify-content: space-between; gap: .55rem; align-items: center; }
-.dialogHeader h2 { font-size: clamp(1.05rem, 3vw, 1.38rem); font-weight: 630; letter-spacing: -.035em; }
 .manual { display: grid; gap: .75rem; justify-items: start; min-inline-size: 0; }
-.review a { color: var(--studio-link); text-decoration: underline; text-underline-offset: .17em; }
 .field { display: grid; gap: .35rem; inline-size: 100%; min-inline-size: 0; font-size: .86rem; }
 .field > span { font-weight: 590; }
 .field :is(input,select,textarea) {

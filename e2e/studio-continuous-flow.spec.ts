@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { mountQuickGeneration } from "./quick-generation-fixture";
+import { chooseQuickFixtureModel, mountQuickGeneration } from "./quick-generation-fixture";
 
 const privateBrief = "PRIVATE BRIEF: Do not reveal the third act.";
 const privateNote = "PRIVATE NOTE: The radio gives away the ending.";
@@ -19,22 +19,13 @@ function controls(page: Page) {
   return { step, button, brief, editor, publicInput, active: steps.locator('[aria-current="step"]') };
 }
 
-async function chooseVerifiedModel(page: Page) {
-  const { button } = controls(page);
-  await button("Model setup").click();
-  await page.getByRole("button", { name: /^(Check account access|Refresh access)$/u }).click();
-  await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
-  await button("Close settings").click();
-  await button("Choose model").click();
-  await button("GPT-OSS 20B").click();
-}
 
 for (const width of [390, 1440]) {
   test(`Studio continues from a verified send into copy and review at ${width}px`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 810 });
     await page.emulateMedia({ colorScheme: width === 390 ? "light" : "dark", reducedMotion: "reduce" });
-    const { origin, denied } = await mountQuickGeneration(context);
+    const { origin, checks, denied } = await mountQuickGeneration(context);
     const sent: unknown[] = [];
     let release!: () => void;
     const held = new Promise<void>(resolve => { release = resolve; });
@@ -47,6 +38,9 @@ for (const width of [390, 1440]) {
 
     try {
       await page.goto(origin + "/studio");
+      await expect(page.getByRole("button", { name: "Model setup", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toHaveCount(0);
+      expect(checks).toHaveLength(0);
       const { active, brief, button, editor, publicInput, step } = controls(page);
       const expandRail = button("Expand sidebar");
       if (width > 390) {
@@ -65,7 +59,8 @@ for (const width of [390, 1440]) {
           name: filename, mimeType: "text/plain", buffer: Buffer.from(privateNote),
         });
       await expect(page.getByText(filename, { exact: true })).toBeVisible();
-      await chooseVerifiedModel(page);
+      await chooseQuickFixtureModel(page);
+      expect(checks).toHaveLength(1);
       const send = button("Send to Groq and generate");
       await expect(send).toBeDisabled();
       await expect(active).toContainText("Brief");
@@ -216,12 +211,12 @@ test("a failed authorized replacement preserves the previous edits until another
     await page.goto(origin + "/studio");
     const { brief, button, editor, publicInput } = controls(page);
     await brief.fill(privateBrief);
-    await chooseVerifiedModel(page);
+    await chooseQuickFixtureModel(page);
     await publicInput.fill(publicTopic);
     await button("Send to Groq and generate").click();
     const title = editor.getByRole("textbox", { name: "Selected title", exact: true });
     await title.fill(ownTitle);
-    await chooseVerifiedModel(page);
+    await chooseQuickFixtureModel(page);
     await publicInput.fill("A new public summary for the same private brief.");
     await button("Send to Groq and generate").click();
 
@@ -238,7 +233,7 @@ test("a failed authorized replacement preserves the previous edits until another
     expect(attempt).toBe(2);
 
     // The mocked access check grants a fresh allowance; the UI never retries itself.
-    await chooseVerifiedModel(page);
+    await chooseQuickFixtureModel(page);
     await button("Send to Groq and generate").click();
     await expect.poll(() => releases.has(3)).toBe(true);
     await expect(title).toHaveValue(ownTitle);
@@ -249,4 +244,19 @@ test("a failed authorized replacement preserves the previous edits until another
   } finally {
     for (const release of releases.values()) release();
   }
+});
+
+
+test("a guest can browse models without any key setup or readiness action", async ({ page, context }) => {
+  const { origin, checks, posts, denied } = await mountQuickGeneration(context, undefined, { account: "guest" });
+  await page.goto(origin + "/studio");
+  await expect(page.getByRole("button", { name: "Model setup", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose model", exact: true }).click();
+  const picker = page.getByRole("region", { name: "Choose a model", exact: true });
+  await expect(picker.getByRole("status")).toHaveText("No models available");
+  await expect(picker.getByRole("button", { name: "Check saved model access", exact: true })).toHaveCount(0);
+  await expect(picker.getByRole("button", { name: "GPT-OSS 20B", exact: true })).toBeDisabled();
+  expect(checks).toEqual([]);
+  expect(posts).toEqual([]);
+  expect(denied).toEqual([]);
 });

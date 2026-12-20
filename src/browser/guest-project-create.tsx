@@ -4,8 +4,6 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ProviderKeyManager } from "@/app/settings/provider-settings";
-import { OrdinaryProviderKeys } from "@/app/settings/ordinary-provider-keys";
 import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
@@ -89,7 +87,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const {
     access: quickAccess, checkAccess: quickCheckAccess, choose: quickChoose,
     clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
-    pending: quickPending, problem: quickProblem, providerName: quickProviderName, resetSelection: quickResetSelection,
+    pending: quickPending, problem: quickProblem, providerName: quickProviderName,
     result: quickResult, resultInput: quickResultInput, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
     sendFromStudio: quickSendFromStudio, setProblem: quickSetProblem, setSingleUse: quickSetSingleUse,
     setTopic: quickSetTopic, stopWaiting: quickStopWaiting,
@@ -133,7 +131,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const textFiles = references.filter(item => item.kind === "text");
   const primaryImage = images.find(item => item.id === primaryId) ?? images[0];
   const [modelsOpen, setModelsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [modelNotice, setModelNotice] = useState<{ access: typeof quickAccess; text: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusStep = useRef(false);
@@ -142,8 +139,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const attach = useRef<HTMLButtonElement>(null);
   const acceptedRing = useAcceptedReferenceRing();
   const modelTrigger = useRef<HTMLButtonElement>(null);
-  const settings = useRef<HTMLDialogElement>(null);
-  const settingsOpener = useRef<HTMLButtonElement | null>(null);
   const busy = useRef(false);
   const selection = useRef(0);
   const reading = useRef(false);
@@ -227,7 +222,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
       frame = requestAnimationFrame(positionPicker);
     }
     function dismissOutside(event: Event) {
-      if (!(event.target instanceof Node) || settings.current?.open ||
+      if (!(event.target instanceof Node) ||
         trigger?.contains(event.target) || picker?.contains(event.target)) return;
       setModelsOpen(false);
     }
@@ -319,7 +314,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
 
   function moveToStage(next: ManualStage, focus = true) {
     if (!ready || next === stage || (next === "review" && (!hasOpenedCopy || quickPending || (showGeneration && !quickResult))) ||
-      settings.current?.open || busy.current || reading.current) return;
+      busy.current || reading.current) return;
     clearModelNotice();
     setModelsOpen(false);
     if (next !== "brief") quickClearCredential();
@@ -330,7 +325,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
 
   function toggleModelPicker() {
-    if (!ready || settings.current?.open || busy.current || reading.current || quickPending) return;
+    if (!ready || busy.current || reading.current || quickPending) return;
     clearModelNotice();
     setModelsOpen(open => !open);
   }
@@ -348,15 +343,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     closeModelPicker();
   }
 
-  function openProviderSettings(opener: HTMLButtonElement) {
-    const next = settings.current;
-    if (!ready || !next || next.open || quickPending || busy.current || reading.current) return;
+  function checkBriefModelAccess() {
+    if (!ready || !mayCheckAccess || !modelsOpen || quickAccess.state === "checking" ||
+      busy.current || reading.current || quickPending) return;
     clearModelNotice();
-    setModelsOpen(false);
-    quickClearCredential();
-    settingsOpener.current = opener;
-    setSettingsOpen(true);
-    next.showModal();
+    quickCheckAccess();
   }
 
   async function saveLocal() {
@@ -412,14 +403,14 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
 
   function generateOrNotify() {
-    if (!ready || settings.current?.open || busy.current || reading.current || quickPending) return;
+    if (!ready || busy.current || reading.current || quickPending) return;
     setModelsOpen(false);
     if (!quickSelected) {
       if (quickResult) { openGeneratedCopy(); return; }
       const message = hasVerifiedModels ? "Choose a model first." :
         quickAccess.state === "checking" ? "Checking model access…" :
         quickAccess.state === "sign-in" ? "Sign in to check model access." :
-        quickAccess.state === "unchecked" && mayCheckAccess ? "Open Model setup to get started." :
+        quickAccess.state === "unchecked" && mayCheckAccess ? "Open Choose model to see what’s available." :
         quickAccess.state === "ready" ? "No models are ready for this account." :
         quickAccess.state === "spent" ? "Generation isn’t available for this account right now." :
         "No models available here.";
@@ -498,7 +489,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                 <button type="button" className={styles.manualStep} tabIndex={stage === step ? -1 : undefined}
                   aria-description={step === "copy" && stage === "brief" && !showGeneration ? "Write your own release copy without a model"
                     : step === "review" && !hasOpenedCopy ? "Open Titles & copy first" : undefined}
-                  disabled={!ready || saving || preparing || settingsOpen ||
+                  disabled={!ready || saving || preparing ||
                     (step === "review" && (!hasOpenedCopy || quickPending || (showGeneration && !quickResult)))}
                   onClick={() => moveToStage(step)}>
                   <span className={styles.stepNumber} aria-hidden="true">{number}</span>
@@ -596,7 +587,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </div>
             <BriefModelPicker open={modelsOpen} onSelect={chooseBriefModel} {...(quickSelected ? { selection: quickSelected } : {})}
               verifiedRoutes={quickAccess.state === "ready" ? quickAccess.selections : []}
-              state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing} />
+              state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing}
+              ordinaryAccess={ordinaryByok} accessMessage={quickModels.message}
+              onCheckAccess={mayCheckAccess ? checkBriefModelAccess : undefined} />
             {quickSelected && !quickPending && <div className={styles.inlineSend}>
               <BriefInlineSend topic={quickTopic} onTopicChange={value => { quickSetTopic(value); quickSetProblem(""); }}
                 disabled={quickPending || saving} providerName={quickProviderName} modelId={quickSelected.model}
@@ -627,10 +620,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
             </button>
-            {mayCheckAccess && <button type="button" className={`${styles.quietLink} ${styles.modelSetup}`} aria-haspopup="dialog"
-              onClick={event => openProviderSettings(event.currentTarget)} disabled={!ready || preparing || saving || quickPending}>
-              Model setup
-            </button>}
             {stage === "brief" && quickPending && <div className={styles.inlineFeedback}>
               <p role="status" className={styles.muted}>Waiting for {quickProviderName}…</p>
               <button type="button" className={styles.quiet} onClick={quickStopWaiting}>Stop waiting</button>
@@ -722,29 +711,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </section>}
         </div>
 
-        <dialog ref={settings} className={styles.review} aria-labelledby="studio-provider-settings"
-          onClose={() => {
-            setSettingsOpen(false);
-            const opener = settingsOpener.current;
-            settingsOpener.current = null;
-            requestAnimationFrame(() => { if (!settings.current?.open && opener?.isConnected) opener.focus(); });
-          }}>
-          <div className={styles.dialogHeader}>
-            <h2 id="studio-provider-settings">Settings</h2>
-            <button type="button" className={styles.quiet} onClick={() => settings.current?.close()}>
-              Close settings
-            </button>
-          </div>
-          {settingsOpen && (ordinaryByok ? <>
-            <OrdinaryProviderKeys onKeysChanging={quickResetSelection} />
-            <div>
-              <button type="button" className="guest-quiet" onClick={quickCheckAccess} disabled={quickAccess.state === "checking"}>
-                Check saved model access
-              </button>
-              <p role="status">{quickModels.message}</p>
-            </div>
-          </> : <ProviderKeyManager models={quickModels} checkAccess={quickCheckAccess} onKeysChanging={quickResetSelection} inStudio />)}
-        </dialog>
       </StudioFrame>
     </div>
   );

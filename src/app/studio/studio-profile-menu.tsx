@@ -93,6 +93,11 @@ export function StudioAccountProvider({ children }: { children: ReactNode }) {
   return <AccountContext.Provider value={{ account, checking, refresh }}>{children}</AccountContext.Provider>;
 }
 
+/** Read the existing presentation session without another account request. */
+export function useStudioAccountAccess() {
+  return useContext(AccountContext).account.access;
+}
+
 export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNavigate, onSignOutConfirmed }: {
   currentSettings: boolean;
   currentProfile: boolean;

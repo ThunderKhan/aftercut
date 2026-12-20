@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mountQuickGeneration } from "./quick-generation-fixture";
+import { chooseQuickFixtureModel, mountQuickGeneration } from "./quick-generation-fixture";
 
 const background = (page: Page) => page.locator("[data-studio-exact-pewter]");
 const outline = (page: Page, phase: "idle" | "focus" | "pending") =>
@@ -156,12 +156,7 @@ for (const scenario of ["stop", "success", "error"] as const) {
           name: privateFile, mimeType: "text/plain", buffer: Buffer.from("PRIVATE-ATTACHMENT: this does not leave Studio."),
         });
       await expect(page.getByText(privateFile, { exact: true })).toBeVisible();
-      await button("Model setup").click();
-      await button("Check account access").click();
-      await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
-      await button("Close settings").click();
-      await button("Choose model").click();
-      await button("GPT-OSS 20B").click();
+      await chooseQuickFixtureModel(page);
       await textbox("Public topic").fill(approvedTopic);
       await expect(outline(page, "pending")).toHaveCount(0);
       expect(sent).toEqual([]);

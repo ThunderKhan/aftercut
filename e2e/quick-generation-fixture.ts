@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { type BrowserContext } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { build } from "vite";
 import { compile } from "tailwindcss";
 import type { ReleaseResult } from "@/services/release-contract";
@@ -13,7 +13,8 @@ const grant = { provider: "groq", model: "openai/gpt-oss-20b" };
 // origin. Every request that is not a fixture route is denied.
 type ReceiptMetrics = Pick<Extract<ReleaseResult, { ok: true }>["generation"], "latencyMs" | "usage">;
 
-export async function mountQuickGeneration(context: BrowserContext, receiptMetrics?: ReceiptMetrics) {
+export async function mountQuickGeneration(context: BrowserContext, receiptMetrics?: ReceiptMetrics,
+  { account = "owner" }: { account?: "owner" | "guest" } = {}) {
   const root = process.cwd();
   const fixture = JSON.parse(await readFile(root + "/tests/fixtures/release-result.v1.json", "utf-8")) as Extract<ReleaseResult, { ok: true }>;
   const fixtureRoot = root + "/.device-copy-test/";
@@ -76,12 +77,16 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
     "<style>@layer base{" + preflight + "}" + utilities + "</style>" + css + '<body><div id="fixture"></div><script type="module" src="/fixture.js"></script></body></html>';
 
   const posts: unknown[] = [];
+  const checks: string[] = [];
   const denied: string[] = [];
   await context.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
     if (url.origin === origin) {
+      if (url.pathname === "/auth/session-status" && method === "GET") return route.fulfill({
+        json: { signedIn: account === "owner" },
+      });
       if (method === "GET" && /^\/studio(?:\/project\/[a-f0-9-]+)?$/u.test(url.pathname)) return route.fulfill({ contentType: "text/html", body: html });
       if (url.pathname === "/api/generate/models" && method === "POST") return route.fulfill({ json: {
         schemaVersion: 1, state: "listed", candidates: [],
@@ -91,9 +96,10 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
         credentials: [{ provider: "groq", status: "configured", version: 1, fingerprint: "1".repeat(16), updatedAt: "2026-06-01T12:00:00Z" }],
         versions: { groq: 1 },
       } });
-      if (url.pathname === "/api/generate" && method === "GET") return route.fulfill({ json: {
-        schemaVersion: 2, state: "ready", selections: [grant], profileRevision,
-      } });
+      if (url.pathname === "/api/generate" && method === "GET") {
+        checks.push(url.pathname);
+        return route.fulfill({ json: { schemaVersion: 2, state: "ready", selections: [grant], profileRevision } });
+      }
       if (url.pathname === "/api/generate" && method === "POST") {
         posts.push(request.postDataJSON());
         return route.fulfill({ json: { ...fixture, generation: { ...fixture.generation, ...grant, ...receiptMetrics } } });
@@ -110,5 +116,15 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
     if (url.pathname.startsWith("/api/") || url.origin !== origin) denied.push(method + " " + url.pathname);
     return route.abort();
   });
-  return { fixture, origin, posts, denied, grant, accountStamp };
+  return { fixture, origin, posts, checks, denied, grant, accountStamp };
+}
+
+
+export async function chooseQuickFixtureModel(page: Page) {
+  await page.getByRole("button", { name: "Choose model", exact: true }).click();
+  const picker = page.getByRole("region", { name: "Choose a model", exact: true });
+  await picker.getByRole("button", { name: "Check saved model access", exact: true }).click();
+  const model = picker.getByRole("button", { name: "GPT-OSS 20B", exact: true });
+  await expect(model).toBeEnabled();
+  await model.click();
 }
