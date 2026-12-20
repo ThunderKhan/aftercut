@@ -32,11 +32,19 @@ export type OrdinaryModelGrant = Readonly<{
   revision: string;
   version: number;
   accountStamp: string;
+  freshUntil: number;
 }>;
 type Grants = Partial<Record<Provider, OrdinaryModelGrant>>;
 type Access = { state: "closed" | "unchecked" | "checking" | "sign-in" | "spent" } |
   { state: "ready"; selections: NamedProviderSelection[] };
-type Snapshot = { access: Access; stored: readonly Provider[]; grants: Grants; message: string };
+type Snapshot = { access: Access; stored: readonly Provider[]; grants: Grants; message: string; reuseUntil: number; retry?: true };
+
+const checkCooldownMs = 12_000;
+const idleRetryMs = 30_000;
+// Server grants last 60 seconds. Start the shorter window before the
+// network request so latency can never extend the client-side window.
+const grantFreshMs = 45_000;
+const checkTimeoutMs = 18_000;
 
 const copy = {
   closed: "Provider access isn’t available here.",
@@ -47,7 +55,7 @@ const copy = {
 };
 
 function beforeCheck(state: keyof typeof copy, message = copy[state]): Snapshot {
-  return { access: { state }, stored: [], grants: {}, message };
+  return { access: { state }, stored: [], grants: {}, message, reuseUntil: 0 };
 }
 
 function pickerGroups(snapshot: Snapshot): ProviderPickerGroup[] {
@@ -73,7 +81,9 @@ const authExpired = (status: number) => status === 401 || status === 403;
 export function useOrdinaryModelAccess(enabled: boolean) {
   const [previousEnabled, setPreviousEnabled] = useState(enabled);
   const [snapshot, setSnapshot] = useState(() => beforeCheck(enabled ? "unchecked" : "closed"));
+  const [expiredAt, setExpiredAt] = useState(0);
   const operation = useRef<AbortController | null>(null);
+  const lastCheckStarted = useRef(-Infinity);
   if (previousEnabled !== enabled) {
     setPreviousEnabled(enabled);
     setSnapshot(beforeCheck(enabled ? "unchecked" : "closed"));
@@ -105,14 +115,31 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     setSnapshot(beforeCheck(!enabled ? "closed" : spent ? "spent" : "unchecked"));
   }
 
-  async function checkAccess() {
-    if (!enabled || operation.current) return;
+  async function checkAccess(trigger: "open" | "retry", onStarted: () => void) {
+    if (!enabled || operation.current || snapshot.access.state === "sign-in") return;
+    const started = Date.now();
+    if (trigger === "open" &&
+        (snapshot.access.state === "spent" || snapshot.reuseUntil > started ||
+          (snapshot.access.state === "closed" && started - lastCheckStarted.current < idleRetryMs))) return;
+    if (started - lastCheckStarted.current < checkCooldownMs) {
+      setSnapshot(previous => ({ ...previous, retry: true, message: "Wait a few seconds before trying the access check again." }));
+      return;
+    }
+    lastCheckStarted.current = started;
     const controller = new AbortController();
     const { signal } = controller;
     operation.current = controller;
     const current = () => !signal.aborted && operation.current === controller;
+    const failed = () => beforeCheck("closed", "Couldn’t check model access. No release content was sent.");
+    const timer = window.setTimeout(() => {
+      if (!current()) return;
+      operation.current = null;
+      controller.abort();
+      setSnapshot(failed());
+    }, checkTimeoutMs);
     setSnapshot(beforeCheck("checking"));
     try {
+      onStarted();
       const response = await fetch("/api/studio/provider-keys", { ...network, signal });
       if (!current()) return;
       if (!response.ok) {
@@ -149,7 +176,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
           if (!current()) return;
           if (!checked.success || checked.data.version !== version || checked.data.selection.provider !== host ||
               checked.data.selection.model !== selection.model) continue;
-          grants[host] = { selection, revision: checked.data.revision, version, accountStamp };
+          grants[host] = { selection, revision: checked.data.revision, version, accountStamp, freshUntil: started + grantFreshMs };
           selections.push(selection);
         } catch {
           if (!current()) return;
@@ -158,16 +185,29 @@ export function useOrdinaryModelAccess(enabled: boolean) {
       }
       if (!current()) return;
       setSnapshot({ access: { state: "ready", selections }, grants, stored: checkable.map(item => item.provider),
+        reuseUntil: started + (selections.length || !checkable.length ? grantFreshMs : idleRetryMs),
         message: selections.length ? "Choose a verified model. Send shares only what you review." : checkable.length ?
           "No saved key could be verified for these models." : "Add a provider key in Settings, then check model access." });
     } catch {
-      if (current()) setSnapshot(beforeCheck("closed", "Couldn’t check model access. No release content was sent."));
+      if (current()) setSnapshot(failed());
     } finally {
+      window.clearTimeout(timer);
       if (operation.current === controller) operation.current = null;
     }
   }
 
   const visible = enabled ? snapshot : beforeCheck("closed");
+  const readyDeadline = visible.access.state === "ready" && visible.access.selections.length > 0 ? visible.reuseUntil : 0;
+  useEffect(() => {
+    if (!readyDeadline) return;
+    // Updating the picker’s status is local only. It does not clear the
+    // active public editor or implicitly refresh the expired access check.
+    const timer = window.setTimeout(() => setExpiredAt(readyDeadline), Math.max(0, readyDeadline - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [readyDeadline]);
+  const accessExpired = readyDeadline !== 0 && expiredAt === readyDeadline;
+  const canRetry = enabled && (accessExpired || visible.retry || visible.access.state === "closed" || visible.access.state === "spent" ||
+    (visible.access.state === "ready" && visible.access.selections.length === 0 && visible.stored.length > 0));
   return { access: visible.access, groups: visible.access.state === "ready" ? pickerGroups(visible) : [],
-    message: visible.message, grants: visible.grants, checkAccess, reset };
+    message: visible.message, grants: visible.grants, checkAccess, canRetry, accessExpired, reset };
 }

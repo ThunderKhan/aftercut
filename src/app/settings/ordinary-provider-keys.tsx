@@ -1,12 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 
 import { useStudioScheme } from "@/browser/studio-appearance";
+import { broadcastStudioProviderKeyChange } from "@/browser/studio-provider-key-changes";
 import { InferenceProviderMark } from "@/components/inference-identity/ProviderModelPicker";
 import { credentialAccountStamp, credentialExpectedVersion, credentialKey } from "@/services/credentials/contract";
+import { briefProviderBrandMarks } from "@/services/identity/asset-manifest";
 import styles from "./settings.module.css";
 
 const endpoint = "/api/studio/provider-keys";
@@ -122,6 +125,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
         if (parsed.success && parsed.data.credential.provider === selected &&
             parsed.data.credential.status === (key === undefined ? "not-stored" : "stored-not-verified")) {
           message = { text: key === undefined ? "Key removed." : "Key saved." };
+          if (!controller.signal.aborted) broadcastStudioProviderKeyChange();
         }
       } else if (response.status === 409) {
         message = { text: "Your account or saved key changed. Check the updated status before trying again.", error: true };
@@ -183,7 +187,9 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
               setFeedback(undefined);
               select(option);
             }}>
-            <InferenceProviderMark hostId={option} theme={scheme} />
+            {option === "groq" || option === "google"
+              ? <Image src={briefProviderBrandMarks[option].path} alt="" width={28} height={28} unoptimized />
+              : <InferenceProviderMark hostId={option} theme={scheme} />}
             <span>{labels[option]}</span>
           </button>
         </li>)}
@@ -191,8 +197,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
       <div className={styles.panel} id={id + "-provider"} aria-busy={busy}>
         <h3 tabIndex={-1} ref={heading}>{labels[selected]} API key</h3>
         <p className={styles.status}>{stored ? "Stored, not verified" : "Not stored"}</p>
-        {stored && <p className={styles.muted}>In Studio, open <strong>Choose model</strong> and select{" "}
-          <strong>Check saved model access</strong>.</p>}
+        {stored && <p className={styles.muted}>Open <strong>Choose model</strong> in Studio to check saved model access.</p>}
         <form className={styles.keyForm} method="post" onSubmit={save}>
           <div className={styles.field}>
             <label htmlFor={id + "-key"}>{stored ? "Replacement API key" : "API key"}</label>

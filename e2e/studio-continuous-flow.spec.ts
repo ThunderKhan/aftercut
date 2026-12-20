@@ -74,7 +74,8 @@ for (const width of [390, 1440]) {
       await publicInput.fill(publicTopic);
       await publicInput.press("Enter");
       expect(sent).toEqual([]);
-      await button("Edit private brief").press("Enter");
+      await button("Choose model, selected GPT-OSS 20B").press("Enter");
+      await button("Private brief (no model)").press("Enter");
       await expect(brief).toHaveValue(privateBrief);
       await expect(brief).toBeFocused();
       await button("Choose model").press("Enter");

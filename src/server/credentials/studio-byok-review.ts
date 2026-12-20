@@ -42,7 +42,7 @@ export interface OrdinaryByokReviewPorts {
   keyring: { version: string; material: KeyObject };
   // The separate execution port owns reader/eligibility/reservation checks,
   // checks the exact account+credential revision, and never exposes a key.
-  checkExactRoute(key: ScopedKey, signal: AbortSignal): Promise<boolean>;
+  checkExactRoute(key: ScopedKey & { stillBound(): boolean }, signal: AbortSignal): Promise<boolean>;
   dispatchOnce(attempt: ScopedKey & {
     requestId: string; grantId: string; input: ByokPublicInput; signal: AbortSignal;
   }): Promise<unknown>;
@@ -170,8 +170,10 @@ export function createOrdinaryByokReview(ports?: OrdinaryByokReviewPorts) {
         if (check?.success) {
           grants.delete(session);
           const checkSignal = AbortSignal.any([request.signal, AbortSignal.timeout(4_000)]);
-          const permitted = await ports.checkExactRoute(key, checkSignal);
-          if (!usable(actor, checkSignal) || !matchesForm(actor, check.data.accountStamp) || !permitted)
+          const stillBound = () => usable(actor, checkSignal) && matchesForm(actor, check.data.accountStamp);
+          if (!stillBound()) return reject("STALE_VERSION");
+          const permitted = await ports.checkExactRoute({ ...key, stillBound }, checkSignal);
+          if (!stillBound() || !permitted)
             return reject("NOT_READY");
           if (grants.size >= MAX_ENTRIES) return reject("UNAVAILABLE");
           const revision = randomBytes(32).toString("hex");

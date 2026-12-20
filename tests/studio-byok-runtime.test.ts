@@ -40,7 +40,7 @@ function req(path: string, body?: unknown) {
   });
 }
 
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 test("the mounted ordinary path uses split TLS roles and commits daily admission before its one injected send", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2030-01-02T12:00:00.000Z"));
@@ -80,6 +80,9 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
   let sealed: Record<string, unknown> | undefined;
   let admissionUsed = false;
   let committed = false;
+  let revokeDuringVaultRead = false;
+  let supersedeDuringVaultRead = false;
+  let supersedingStamp = "";
   mock.database.mockImplementation((url: string, options: { ssl: unknown }) => {
     const writer = new URL(url).username === "aftercut_studio_writer_login";
     expect(options.ssl).toEqual({ rejectUnauthorized: true, servername: hostname });
@@ -101,6 +104,12 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
         if (statement.includes("select key_version, nonce")) {
           expect(writer).toBe(false);
           expect(values).toEqual([accountId, selection.provider, 1]);
+          if (revokeDuringVaultRead) vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", "[]");
+          if (supersedeDuringVaultRead) {
+            const fresh = await GET(req("keys"));
+            expect(fresh.status).toBe(200);
+            supersedingStamp = ((await fresh.json()) as { accountStamp: string }).accountStamp;
+          }
           return sealed ? [sealed] : [];
         }
         if (statement.includes("dispatch_admissions_v1")) {
@@ -151,4 +160,42 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
   expect((await POST(req("generate", { ...model, revision: again.revision, consent: true, input: { topic: "A fictional film.", language: "en" } }))).status).toBe(502);
   expect(mock.vendor).toHaveBeenCalledTimes(1);
   expect(mock.database).toHaveBeenCalledTimes(2);
+
+  // A policy revocation during the executor read cannot send the stored key
+  // to even the first model-catalog page.
+  const permits = process.env.AFTERCUT_STUDIO_BYOK_PERMITS!;
+  vi.advanceTimersByTime(10_001);
+  revokeDuringVaultRead = true;
+  expect((await POST(req("ready", model))).status).toBe(409);
+  expect(mock.catalog).toHaveBeenCalledTimes(2);
+  revokeDuringVaultRead = false;
+
+  // Another legitimate metadata refresh may supersede this session's form
+  // while the vault read is pending. The obsolete check cannot reach egress.
+  vi.advanceTimersByTime(10_001);
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", permits);
+  supersedeDuringVaultRead = true;
+  expect((await POST(req("ready", model))).status).toBe(409);
+  expect(supersedingStamp).not.toBe(accountStamp);
+  expect(mock.catalog).toHaveBeenCalledTimes(2);
+  supersedeDuringVaultRead = false;
+
+  // The adapter's guarded transport is rechecked on every attempt. Synthetic
+  // pagination expires the exact policy while the actor and form stay current.
+  vi.advanceTimersByTime(10_001);
+  const rows = JSON.parse(permits);
+  rows[0].policy.expiresAt = new Date(Date.now() + 2_000).toISOString();
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify(rows));
+  const fakeTransport = vi.fn(async () => new Response(null, { status: 200 }));
+  vi.stubGlobal("fetch", fakeTransport);
+  mock.catalog.mockImplementationOnce(async (_input, signal, transport: typeof fetch) => {
+    expect((await transport("https://catalog.invalid/first", { signal })).status).toBe(200);
+    vi.advanceTimersByTime(2_000);
+    expect((await transport("https://catalog.invalid/next", { signal })).status).toBe(403);
+    return true;
+  });
+  expect((await POST(req("ready", { ...model, accountStamp: supersedingStamp }))).status).toBe(409);
+  expect(mock.catalog).toHaveBeenCalledTimes(3);
+  expect(fakeTransport).toHaveBeenCalledTimes(1);
+  expect(mock.vendor).toHaveBeenCalledTimes(1);
 });

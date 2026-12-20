@@ -95,7 +95,8 @@ export function StudioAccountProvider({ children }: { children: ReactNode }) {
 
 /** Read the existing presentation session without another account request. */
 export function useStudioAccountAccess() {
-  return useContext(AccountContext).account.access;
+  const { account, checking } = useContext(AccountContext);
+  return { access: account.access, checking };
 }
 
 export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNavigate, onSignOutConfirmed }: {

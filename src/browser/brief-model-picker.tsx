@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useStudioAccountAccess } from "@/app/studio/studio-profile-menu";
+import { subscribeStudioProviderKeyChanges } from "@/browser/studio-provider-key-changes";
 
 import type { ModelAccess } from "@/app/settings/model-access";
 import { providerCatalog, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
@@ -21,7 +22,12 @@ type Props = {
   disabled?: boolean;
   ordinaryAccess?: boolean;
   accessMessage?: string;
+  canRetryAccess?: boolean;
+  accessExpired?: boolean;
   onCheckAccess?: (() => void) | undefined;
+  onOpenAccess?: (() => void) | undefined;
+  onInvalidateAccess?: ((reason?: "session" | "keys") => void) | undefined;
+  onPrivateBrief: () => void;
 };
 
 // This is the baseline catalog, never a list of upstream discovery candidates.
@@ -34,13 +40,50 @@ function sameSelection(left: NamedProviderSelection | undefined, right: NamedPro
 
 export function BriefModelPicker({
   open, onSelect, selection, verifiedRoutes, state, theme, disabled = false,
-  ordinaryAccess = false, accessMessage, onCheckAccess,
+  ordinaryAccess = false, accessMessage, canRetryAccess = false, accessExpired = false, onCheckAccess, onOpenAccess,
+  onInvalidateAccess, onPrivateBrief,
 }: Props) {
-  const account = useStudioAccountAccess();
+  const { access: account, checking: checkingAccount } = useStudioAccountAccess();
   const root = useRef<HTMLElement>(null);
   const focusAfterCheck = useRef(false);
+  const openingObserved = useRef(false);
+  const hadStudioViewer = useRef(false);
+
+  // The picker is inside StudioFrame's existing verified-session context. No
+  // new session query or auto-check is needed before the person opens it.
+  useEffect(() => {
+    if (!open) {
+      openingObserved.current = false;
+      return;
+    }
+    if (openingObserved.current || (ordinaryAccess && checkingAccount)) return;
+    openingObserved.current = true;
+    if (ordinaryAccess && account === "studio") onOpenAccess?.();
+  }, [open, ordinaryAccess, account, checkingAccount, onOpenAccess]);
+
+  useEffect(() => {
+    if (!ordinaryAccess || checkingAccount) return;
+    const signedIn = account === "studio";
+    if (!signedIn && hadStudioViewer.current) onInvalidateAccess?.();
+    hadStudioViewer.current = signedIn;
+  }, [ordinaryAccess, account, checkingAccount, onInvalidateAccess]);
+
+  const invalidate = useRef(onInvalidateAccess);
+  useEffect(() => { invalidate.current = onInvalidateAccess; }, [onInvalidateAccess]);
+  useEffect(() => {
+    if (!ordinaryAccess) return;
+    function accountChanged() { invalidate.current?.("session"); }
+    const unsubscribe = subscribeStudioProviderKeyChanges(() => invalidate.current?.("keys"));
+    window.addEventListener("aftercut:studio-account-updated", accountChanged);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("aftercut:studio-account-updated", accountChanged);
+    };
+  }, [ordinaryAccess]);
+
   const checking = state === "checking";
   const isVerified = (provider: string, model: string) => state === "ready" &&
+    (!ordinaryAccess || (account === "studio" && !accessExpired)) &&
     verifiedRoutes.some(route => route.provider === provider && route.model === model);
   const listedGroups = groups.map(group => ({
     ...group,
@@ -54,9 +97,12 @@ export function BriefModelPicker({
   listedGroups.sort((left, right) => Number(right.models[0]?.verified ?? false) - Number(left.models[0]?.verified ?? false));
 
   const signedIn = ordinaryAccess ? account === "studio" : account !== "guest";
-  const canCheck = signedIn && Boolean(onCheckAccess) && !hasVerifiedRoutes && state !== "sign-in";
+  const mayCheck = signedIn && Boolean(onCheckAccess) && !hasVerifiedRoutes && state !== "sign-in";
+  const canCheck = mayCheck && (!ordinaryAccess || canRetryAccess);
   const status = hasVerifiedRoutes ? `${availableCount} verified model${availableCount === 1 ? "" : "s"}` :
     checking ? "Checking model access…" :
+    ordinaryAccess && checkingAccount ? "Checking sign-in…" :
+    accessExpired ? "Saved model access expired." :
     signedIn && onCheckAccess && accessMessage ? accessMessage : "No models available";
 
   useLayoutEffect(() => {
@@ -75,20 +121,35 @@ export function BriefModelPicker({
     }
   }, [hasVerifiedRoutes, open]);
   const statusId = "studio-brief-model-status";
+  const shareId = "studio-brief-model-sharing";
+  const showSharing = hasVerifiedRoutes || (signedIn && Boolean(onCheckAccess));
   const neutral = identityAssets[theme === "dark" ? "neutral-dark" : "neutral-light"].path;
   return (
     <section ref={root} id="studio-brief-model-picker" className={styles.picker} hidden={!open}
-      aria-labelledby="studio-brief-model-title" aria-describedby={statusId}>
+      aria-labelledby="studio-brief-model-title" aria-describedby={showSharing ? statusId + " " + shareId : statusId}>
       <h2 id="studio-brief-model-title" className="sr-only">Choose a model</h2>
       <p id={statusId} className={styles.status} role="status">{status}</p>
-      {!hasVerifiedRoutes && !canCheck && !checking &&
+      {!hasVerifiedRoutes && !canCheck && !checking && !(ordinaryAccess && checkingAccount) &&
         <p className={styles.status}>You can still write release copy manually.</p>}
+      {showSharing && <p id={shareId} className={styles.sharing}>
+        Send shares only your public topic and output language with the selected provider.
+        {" "}Your private brief and files stay here. Check pricing and data terms; failed attempts count.
+      </p>}
+      {selection && <button type="button" className={styles.privateOption} disabled={disabled} onClick={onPrivateBrief}>
+        Private brief (no model)
+      </button>}
       {canCheck && <button type="button" className={styles.checkAccess} aria-disabled={checking || disabled || undefined}
         onClick={event => {
           if (checking || disabled || !onCheckAccess) return;
           focusAfterCheck.current = document.activeElement === event.currentTarget;
+          // The retry button may disappear while checking. Keep keyboard
+          // focus inside the picker so Escape and Tab still work.
+          if (ordinaryAccess && focusAfterCheck.current && root.current) {
+            root.current.tabIndex = -1;
+            root.current.focus({ preventScroll: true });
+          }
           onCheckAccess();
-        }}>Check saved model access</button>}
+        }}>{ordinaryAccess ? "Retry model check" : "Check saved model access"}</button>}
       <div className={styles.groupList}>
         {listedGroups.map(group => {
           const provider = resolveProviderIdentity(group.id, theme);
@@ -113,7 +174,7 @@ export function BriefModelPicker({
                   return (
                     <li key={entry.id}>
                       <button type="button" className={styles.row} aria-labelledby={rowId + "-label"}
-                        aria-describedby={rowId + "-route" + (!selectable ? " " + rowId + "-state" : "")} aria-pressed={selected}
+                        aria-describedby={providerId + " " + rowId + "-route" + (!selectable ? " " + rowId + "-state" : " " + shareId)} aria-pressed={selected}
                         disabled={disabled || !selectable}
                         onClick={() => {
                           if (!disabled && selectable) onSelect(route);

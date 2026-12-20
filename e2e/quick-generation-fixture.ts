@@ -14,7 +14,7 @@ const grant = { provider: "groq", model: "openai/gpt-oss-20b" };
 type ReceiptMetrics = Pick<Extract<ReleaseResult, { ok: true }>["generation"], "latencyMs" | "usage">;
 
 export async function mountQuickGeneration(context: BrowserContext, receiptMetrics?: ReceiptMetrics,
-  { account = "owner" }: { account?: "owner" | "guest" } = {}) {
+  { account = "owner", ordinary = false }: { account?: "owner" | "guest"; ordinary?: boolean } = {}) {
   const root = process.cwd();
   const fixture = JSON.parse(await readFile(root + "/tests/fixtures/release-result.v1.json", "utf-8")) as Extract<ReleaseResult, { ok: true }>;
   const fixtureRoot = root + "/.device-copy-test/";
@@ -59,7 +59,7 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
           const draft = location.pathname.match(/^\\/studio\\/project\\/([a-f0-9-]+)$/i);
           createRoot(document.getElementById('fixture')).render(<StudioLayout>
             {location.pathname === "/settings" ? <AppearanceSettings /> :
-              draft ? <GuestProjectView id={draft[1]} initialStage="copy" /> : <GuestProjectCreate mayCheckAccess={true} />}
+              draft ? <GuestProjectView id={draft[1]} initialStage="copy" /> : <GuestProjectCreate mayCheckAccess={true} ordinaryByok={${ordinary}} />}
           </StudioLayout>);
         `;
         if (id.startsWith(fixtureRoot)) return mock.get("next/" + id.slice(fixtureRoot.length, -4));
@@ -81,15 +81,32 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
   const posts: unknown[] = [];
   const checks: string[] = [];
   const denied: string[] = [];
+  const readyPayloads: unknown[] = [];
   await context.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
     if (url.origin === origin) {
       if (url.pathname === "/auth/session-status" && method === "GET") return route.fulfill({
-        json: { signedIn: account === "owner" },
+        json: { signedIn: account === "owner", ...(ordinary && account === "owner" ? { access: "studio" } : {}) },
       });
       if (method === "GET" && (url.pathname === "/settings" || /^\/studio(?:\/project\/[a-f0-9-]+)?$/u.test(url.pathname))) return route.fulfill({ contentType: "text/html", body: html });
+      if (ordinary && url.pathname === "/api/studio/provider-keys" && method === "GET") {
+        checks.push(url.pathname);
+        return route.fulfill({ json: {
+          schemaVersion: 1, ok: true, accountStamp, availableProviders: ["groq"],
+          credentials: [{ provider: "groq", status: "stored-not-verified", version: 1 }],
+        } });
+      }
+      if (ordinary && url.pathname === "/api/studio/provider-ready" && method === "POST") {
+        checks.push(url.pathname);
+        readyPayloads.push(request.postDataJSON());
+        return route.fulfill({ json: { schemaVersion: 1, ok: true, revision: profileRevision, version: 1, selection: grant } });
+      }
+      if (ordinary && url.pathname === "/api/studio/provider-generate" && method === "POST") {
+        posts.push(request.postDataJSON());
+        return route.fulfill({ json: { ...fixture, generation: { ...fixture.generation, ...grant, ...receiptMetrics } } });
+      }
       if (url.pathname === "/api/generate/models" && method === "POST") return route.fulfill({ json: {
         schemaVersion: 1, state: "listed", candidates: [],
       } });
@@ -118,7 +135,7 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
     if (url.pathname.startsWith("/api/") || url.origin !== origin) denied.push(method + " " + url.pathname);
     return route.abort();
   });
-  return { fixture, origin, posts, checks, denied, grant, accountStamp };
+  return { fixture, origin, posts, checks, denied, grant, accountStamp, readyPayloads };
 }
 
 

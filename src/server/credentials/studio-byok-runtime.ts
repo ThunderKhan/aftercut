@@ -55,7 +55,7 @@ function configuration() {
 
 type Configuration = NonNullable<ReturnType<typeof configuration>>;
 let runtime: { identity: string; handler: ReturnType<typeof createOrdinaryByokReview> } | undefined;
-type SelectedKey = Parameters<OrdinaryByokReviewPorts["checkExactRoute"]>[0];
+type SelectedKey = Pick<Parameters<OrdinaryByokReviewPorts["checkExactRoute"]>[0], "actor" | "selection" | "version">;
 
 function permitFor({ actor, selection }: SelectedKey) {
   if (!isCurrentStudioVaultActor(actor) || process.env.AFTERCUT_STUDIO_BYOK_SEND !== "approved-one-per-day-v1") return null;
@@ -154,18 +154,25 @@ function configuredPorts(cfg: Configuration): OrdinaryByokReviewPorts {
     }),
     async checkExactRoute(request, signal) {
       const permit = permitFor(request);
-      if (!permit || signal.aborted) return false;
+      if (!permit || !request.stillBound() || signal.aborted) return false;
       const now = Date.now();
       for (const [id, deadline] of nextCheck) if (deadline <= now) nextCheck.delete(id);
       const checkId = request.actor.accountId + ":" + request.selection.provider;
       if (nextCheck.has(checkId) || nextCheck.size >= 64) return false;
       nextCheck.set(checkId, now + 10_000);
+      const approvedPolicy = JSON.stringify(permit);
+      const permitIsCurrent = () => !signal.aborted && request.stillBound() && JSON.stringify(permitFor(request)) === approvedPolicy;
       const key = await executor.begin(sql => readForExecutor(sql, request, cfg));
-      if (!key || signal.aborted || !isCurrentStudioVaultActor(request.actor) || !matches(key, permit.keyFingerprint)) return false;
+      if (!key || !matches(key, permit.keyFingerprint) || !permitIsCurrent()) return false;
+      // Readiness may page the authenticated model catalog. Never transmit the
+      // stored key after the exact permit expired or changed, on any page.
+      const guardedFetch: typeof fetch = (input, init) => permitIsCurrent() && !init?.signal?.aborted
+        ? fetch(input, init)
+        : Promise.resolve(new Response(null, { status: 403 }));
       const listed = await catalogListsQualifiedModel({
         ...request.selection, key, ...(permit.openRouter ? { endpoint: permit.openRouter.endpoint } : {}),
-      }, signal);
-      return listed && !signal.aborted && JSON.stringify(permitFor(request)) === JSON.stringify(permit);
+      }, signal, guardedFetch);
+      return listed && permitIsCurrent();
     },
     async dispatchOnce(attempt) {
       const policy = permitFor(attempt);

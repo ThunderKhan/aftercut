@@ -77,8 +77,27 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
 
   function checkAccess() {
     if (operation.current || (result && !allowReplacement)) return;
+    if (ordinaryByok) {
+      void ordinaryModels.checkAccess("retry", () => choose(null));
+      return;
+    }
     choose(null);
-    void (ordinaryByok ? ordinaryModels.checkAccess() : ownerModels.checkAccess());
+    void ownerModels.checkAccess();
+  }
+
+  function checkAccessOnOpen() {
+    if (!ordinaryByok || operation.current || (result && !allowReplacement)) return;
+    void ordinaryModels.checkAccess("open", () => choose(null));
+  }
+
+  function invalidateOrdinaryModelAccess(reason: "session" | "keys" = "session") {
+    if (!ordinaryByok || (reason === "keys" && operation.current)) return;
+    const active = operation.current;
+    operation.current = null;
+    active?.abort();
+    setPending(false);
+    resetSelection();
+    if (active) setProblem("The session changed. The provider may already have received the request; it won’t be repeated automatically.");
   }
 
   function resetSelection() {
@@ -104,8 +123,9 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     }
     let payload: unknown;
     if (ordinaryByok) {
-      if (!ordinaryGrant || ordinaryGrant.selection.provider !== selected.provider || ordinaryGrant.selection.model !== selected.model) {
-        setProblem("Check saved model access before sending.");
+      if (!ordinaryGrant || ordinaryGrant.freshUntil <= Date.now() ||
+          ordinaryGrant.selection.provider !== selected.provider || ordinaryGrant.selection.model !== selected.model) {
+        setProblem("Open Choose model to check access again before sending.");
         return;
       }
       payload = { schemaVersion: 1, accountStamp: ordinaryGrant.accountStamp, revision: ordinaryGrant.revision,
@@ -190,6 +210,8 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
   return {
     scheme, prefix, models, access, selected, providerName, saved, usingSaved, choice,
     topic, setTopic, type, setType, language, setLanguage, consent, setConsent, pending, problem, result, resultInput,
-    connectKeyInput, clearCredential, setSingleUse, setProblem, choose, checkAccess, resetSelection, submit, sendFromStudio, stopWaiting,
+    connectKeyInput, clearCredential, setSingleUse, setProblem, choose, checkAccess, checkAccessOnOpen,
+    canRetryAccess: ordinaryModels.canRetry, accessExpired: ordinaryModels.accessExpired,
+    invalidateOrdinaryModelAccess, resetSelection, submit, sendFromStudio, stopWaiting,
   };
 }

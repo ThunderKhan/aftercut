@@ -83,7 +83,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const router = useRouter();
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
   const {
-    access: quickAccess, checkAccess: quickCheckAccess, choose: quickChoose,
+    access: quickAccess, accessExpired: quickAccessExpired, checkAccess: quickCheckAccess, choose: quickChoose, canRetryAccess: quickCanRetry,
+    checkAccessOnOpen: quickCheckOnOpen, invalidateOrdinaryModelAccess: quickInvalidateAccess,
     clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
     pending: quickPending, problem: quickProblem, providerName: quickProviderName,
     result: quickResult, resultInput: quickResultInput, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
@@ -337,7 +338,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
 
   function chooseBriefModel(selection: NamedProviderSelection) {
-    if (!modelsOpen || quickPending || busy.current || reading.current || quickAccess.state !== "ready" ||
+    if (!modelsOpen || quickPending || busy.current || reading.current || quickAccess.state !== "ready" || quickAccessExpired ||
       !quickAccess.selections.some(entry => entry.provider === selection.provider && entry.model === selection.model)) return;
     clearModelNotice();
     quickChoose({ providerId: selection.provider, modelId: selection.model });
@@ -346,7 +347,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
 
   function usePrivateBrief() {
-    if (quickPending || busy.current || reading.current) return;
+    if (!modelsOpen || quickPending || busy.current || reading.current) return;
     quickChoose(null);
     setModelsOpen(false);
     briefInput.current?.focus({ preventScroll: true });
@@ -590,7 +591,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               {writingForModel ? "One line, up to " + byokTopicLength + " characters. Leave out links and keys." :
                 "Your brief and files stay on this device."}
             </p>
-            {writingForModel && <p className={styles.publicGuidance} id="studio-public-disclosure">
+            {writingForModel && <p className="sr-only" id="studio-public-disclosure">
               Public topic goes to {quickProviderName} for {publicLanguage === "hi" ? "Hindi" : "English"} output.
               {" "}Your brief and files stay here. Check pricing and data terms; failed attempts count.
             </p>}
@@ -619,8 +620,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             closeModelPicker();
           }}>
             <div className={styles.generationControls}>
-              {writingForModel && <button type="button" className={styles.privateSwitch} onClick={usePrivateBrief}
-                disabled={quickPending || saving || preparing}>Edit private brief</button>}
               <button ref={modelTrigger} type="button" className={styles.modelButton} aria-expanded={modelsOpen}
                 aria-controls={modelPickerId} aria-label={selectedModelLabel ? `Choose model, selected ${selectedModelLabel}` : undefined}
                 disabled={!ready || preparing || quickPending || saving} onClick={toggleModelPicker}>
@@ -633,7 +632,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               verifiedRoutes={quickAccess.state === "ready" ? quickAccess.selections : []}
               state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing}
               ordinaryAccess={ordinaryByok} accessMessage={quickModels.message}
-              onCheckAccess={mayCheckAccess ? checkBriefModelAccess : undefined} />
+              canRetryAccess={quickCanRetry} accessExpired={quickAccessExpired}
+              onPrivateBrief={usePrivateBrief} onCheckAccess={mayCheckAccess ? checkBriefModelAccess : undefined}
+              onOpenAccess={mayCheckAccess ? quickCheckOnOpen : undefined} onInvalidateAccess={quickInvalidateAccess} />
             <button type="button" className={styles.generate}
               disabled={!ready || preparing || quickPending || saving || Boolean(quickSelected && !publicInput.success)}
               aria-label={sendLabel} title={sendLabel}
