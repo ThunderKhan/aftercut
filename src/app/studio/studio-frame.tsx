@@ -116,7 +116,7 @@ function WorkspaceNavigation({ surface, onProjectExit, onSettingsExit, onSignOut
 
 export function StudioFrame({
   title, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit, onSettingsExit = onProjectExit,
-  beforeIntro, afterIntro, contentClassName, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut, navigation,
+  beforeIntro, afterIntro, canvasBackdrop, contentClassName, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut, navigation,
 }: {
   title: string;
   lead?: string;
@@ -130,6 +130,7 @@ export function StudioFrame({
   onSettingsExit?: ProjectExit;
   beforeIntro?: ReactNode;
   afterIntro?: ReactNode;
+  canvasBackdrop?: ReactNode;
   contentClassName?: string | undefined;
   recentDrafts?: ReactNode;
   onSignOutConfirmed?: () => void;
@@ -219,6 +220,7 @@ export function StudioFrame({
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         {contentClassName ? <div className={contentClassName}>{mainContent}</div> : mainContent}
       </main>
+      {canvasBackdrop}
     </>
   );
 

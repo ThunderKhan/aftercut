@@ -1,13 +1,17 @@
 /* The prototype owns only the bottom of the Studio work area. It cannot change
    document flow or intercept pointer input over the real Brief. */
-:global(.studio-main):has(> .preview) { position: relative; isolation: isolate; }
+/* An absolutely positioned grid item follows the *live* canvas column, not
+   the centered, max-width main inside it. No resize listener or remount. */
+:global(.studio-entry):has(> .preview) { position: relative; isolation: isolate; }
+:global(.studio-entry):has(> .preview) > :global(.studio-main) { position: relative; z-index: 1; }
 
 .preview {
   position: absolute;
-  z-index: -1;
+  grid-area: canvas;
+  z-index: 0;
   inset-inline: 0;
   inset-block-end: 0;
-  block-size: clamp(7rem, 30svh, 17rem);
+  block-size: clamp(9rem, 30svh, 18.5rem);
   container-type: inline-size;
   pointer-events: none;
 }
@@ -19,7 +23,7 @@
   overflow: hidden;
   contain: paint;
   inset: 0;
-  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 3.5%, black 96.5%, transparent);
   user-select: none;
 }
 
@@ -33,21 +37,21 @@
 }
 
 .person[data-depth="far"] {
-  --size: clamp(3.5rem, 9svh, 5.25rem);
-  inset-block-end: 45%;
-  opacity: .32;
+  --size: clamp(7rem, 20svh, 12rem);
+  inset-block-end: calc(39% - .55 * var(--size));
+  opacity: .42;
 }
 
 .person[data-depth="mid"] {
-  --size: clamp(4.25rem, 11.6svh, 7.25rem);
-  inset-block-end: 22%;
-  opacity: .55;
+  --size: clamp(9.5rem, 27svh, 16.75rem);
+  inset-block-end: calc(17% - .54 * var(--size));
+  opacity: .65;
 }
 
 .person[data-depth="near"] {
-  --size: clamp(5rem, 15svh, 9.75rem);
-  inset-block-end: 5%;
-  opacity: .82;
+  --size: clamp(12rem, 35svh, 22rem);
+  inset-block-end: calc(-.58 * var(--size));
+  opacity: .9;
 }
 
 .cutout {
@@ -55,6 +59,12 @@
   inline-size: 100%;
   block-size: 100%;
   background: url("/studio-art/film-crew.png") var(--sprite-x, 0%) var(--sprite-y, 0%) / 300% 200% no-repeat;
+}
+
+/* Let the distant ranks recede into the mass. The near rank is cropped by
+   the actual canvas bottom, so no feet or hard floating waistlines. */
+.person:is([data-depth="far"], [data-depth="mid"]) .cutout {
+  mask-image: linear-gradient(black 0 41%, transparent 54%);
 }
 
 .person[data-crew-role="sound"] { --sprite-x: 50%; }
@@ -67,7 +77,8 @@
 .motionButton {
   display: none;
   position: absolute;
-  z-index: 1;
+  grid-area: canvas;
+  z-index: 2;
   inset-block-end: .5rem;
   inset-inline-end: .5rem;
   place-items: center;
@@ -96,10 +107,10 @@
 }
 
 @media (max-width: 56rem) {
-  .preview { block-size: min(31svh, 11.25rem); }
-  .person[data-depth="near"] { --size: clamp(3rem, 13svw, 5.5rem); }
-  .person[data-depth="mid"] { --size: clamp(2.375rem, 10.5svw, 4.75rem); }
-  .person[data-depth="far"] { --size: clamp(1.875rem, 8svw, 3.5rem); }
+  .preview { block-size: min(28svh, 12.5rem); }
+  .person[data-depth="near"] { --size: clamp(7rem, 30svw, 11rem); }
+  .person[data-depth="mid"] { --size: clamp(5.5rem, 24svw, 9.5rem); }
+  .person[data-depth="far"] { --size: clamp(4rem, 18svw, 7.5rem); }
   .person[data-desktop] { display: none; }
 }
 

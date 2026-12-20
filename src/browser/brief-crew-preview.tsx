@@ -12,17 +12,26 @@ type Crossing = readonly [
 // Arrange the first frame like a real set already in motion. Independent phases
 // and durations keep individual people entering and leaving between crossings.
 const crossings: readonly Crossing[] = [
-  ["case", "far", .09, 36, false, true],
-  ["tripod", "far", .47, 32, true],
-  ["slate", "far", .67, 39, true, true],
-  ["camera", "far", .93, 35, false, true],
-  ["slate", "mid", .02, 25, true],
-  ["reel", "mid", .33, 23, false],
-  ["sound", "mid", .62, 27, false, true],
-  ["tripod", "mid", .88, 24, true, true],
+  ["case", "far", .06, 36, false, true],
+  ["sound", "far", .21, 38, true],
+  ["camera", "far", .35, 34, false, true],
+  ["tripod", "far", .49, 32, true],
+  ["slate", "far", .64, 39, true, true],
+  ["reel", "far", .78, 35, false, true],
+  ["camera", "far", .95, 41, true, true],
+  ["slate", "mid", .08, 25, true],
+  ["sound", "mid", .20, 29, false, true],
+  ["reel", "mid", .32, 23, false],
+  ["case", "mid", .47, 26, true, true],
+  ["camera", "mid", .59, 28, false, true],
+  ["tripod", "mid", .72, 24, true],
+  ["sound", "mid", .91, 27, false, true],
   ["camera", "near", .17, 17],
+  ["sound", "near", .29, 19, false, true],
+  ["slate", "near", .44, 16, true],
   ["case", "near", .58, 20, true],
-  ["reel", "near", .84, 18, false, true],
+  ["tripod", "near", .73, 21, false, true],
+  ["reel", "near", .86, 18, false],
 ];
 
 export function BriefCrewPreview({ state }: { state: BriefCrewState }) {
@@ -53,7 +62,7 @@ export function BriefCrewPreview({ state }: { state: BriefCrewState }) {
     <div className={styles.preview} hidden={dismissed} data-brief-crew-preview={state} data-crew-motion={moving ? "play" : "pause"}>
       <div ref={scene} className={styles.scene} aria-hidden="true" data-brief-crew-art="">
         {crossings.map(([role, depth, position, seconds, leftward, desktopOnly]) => (
-          <div className={styles.person} key={role + depth} data-crew-role={role} data-depth={depth}
+          <div className={styles.person} key={depth + position} data-crew-role={role} data-depth={depth}
             data-leftward={leftward || undefined} data-desktop={desktopOnly || undefined}
             style={{
               "--phase": position,

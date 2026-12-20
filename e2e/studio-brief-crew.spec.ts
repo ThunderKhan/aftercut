@@ -52,7 +52,7 @@ test("the full-width crowd crosses in both directions without moving or replacin
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await expect(art).toHaveAttribute("aria-hidden", "true");
   await expect(art).toHaveCSS("pointer-events", "none");
-  await expect(art.locator("[data-crew-role]")).toHaveCount(11);
+  await expect(art.locator("[data-crew-role]")).toHaveCount(20);
   await expect.poll(() => artRequests.length).toBe(1);
   const bed = (await art.boundingBox())!;
   const workspace = (await page.getByRole("main").boundingBox())!;
@@ -64,6 +64,12 @@ test("the full-width crowd crosses in both directions without moving or replacin
   const front = art.locator('[data-depth="near"][data-crew-role="camera"]');
   const reverse = art.locator('[data-depth="near"][data-crew-role="case"]');
   const far = art.locator('[data-depth="far"][data-crew-role="tripod"]');
+  await expect(art).toHaveCSS("overflow", "hidden");
+  const foreground = (await front.boundingBox())!;
+  const cropped = (bed.y + bed.height - foreground.y) / foreground.height;
+  expect(cropped).toBeGreaterThan(.39);
+  expect(cropped).toBeLessThan(.47);
+  expect(foreground.y + foreground.height).toBeGreaterThan(bed.y + bed.height);
   await expect(front).toHaveCSS("animation-iteration-count", "infinite");
   await expect(front).toHaveCSS("animation-duration", "17s");
   await expect(far).toHaveCSS("animation-duration", "32s");
@@ -99,6 +105,63 @@ test("the full-width crowd crosses in both directions without moving or replacin
   await stages.getByRole("button", { name: "Brief", exact: true }).press("Enter");
   await expect(art).toBeHidden();
   expect(forbidden).toEqual([]);
+});
+
+test("the crowd follows the live grid edge as the sidebar opens and closes without resetting its clock", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(preview);
+  const { art } = brief(page);
+  const rail = page.locator(".studio-entry > aside");
+  const front = art.locator('[data-depth="near"][data-crew-role="camera"]');
+  await expect(front).toHaveCSS("animation-play-state", "running");
+  const animation = await front.evaluateHandle(node => node.getAnimations()[0]);
+  const clock = () => front.evaluate((node, original) => ({
+    same: node.getAnimations()[0] === original,
+    time: Number(original?.currentTime),
+  }), animation);
+  const geometry = async () => {
+    const [r, crowd] = await Promise.all([rail.boundingBox(), art.boundingBox()]);
+    return { railEnd: r!.x + r!.width, crowdLeft: crowd!.x, crowdRight: crowd!.x + crowd!.width };
+  };
+  const initial = await geometry();
+  expect(initial.crowdLeft).toBeCloseTo(initial.railEnd);
+  expect(initial.crowdRight).toBeCloseTo(1920);
+  expect((await page.getByRole("main").boundingBox())!.width).toBeLessThan(1920 - initial.railEnd);
+
+  async function toggle(buttonName: string) {
+    return page.getByRole("button", { name: buttonName, exact: true }).evaluate(async button => {
+      const shell = button.closest(".studio-entry")!;
+      const railNode = shell.querySelector("aside")!;
+      const scene = shell.querySelector("[data-brief-crew-art]")!;
+      if (!(button instanceof HTMLButtonElement)) throw new Error("Missing sidebar toggle");
+      button.click();
+      const samples: number[] = [];
+      for (let i = 0; i < 10; i++) {
+        await new Promise(requestAnimationFrame);
+        samples.push(Math.abs(scene.getBoundingClientRect().left - railNode.getBoundingClientRect().right));
+      }
+      return Math.max(...samples);
+    });
+  }
+
+  const t0 = await clock();
+  expect(await toggle("Collapse sidebar")).toBeLessThanOrEqual(1);
+  await expect.poll(async () => (await geometry()).railEnd).toBeCloseTo(64);
+  const collapsed = await geometry();
+  expect(collapsed.crowdLeft).toBeCloseTo(collapsed.railEnd);
+  expect(collapsed.crowdRight).toBeCloseTo(initial.crowdRight);
+  expect(collapsed.crowdLeft).toBeLessThan(initial.crowdLeft - 130);
+  const t1 = await clock();
+  expect(t1.same && t1.time > t0.time).toBe(true);
+
+  expect(await toggle("Expand sidebar")).toBeLessThanOrEqual(1);
+  await expect.poll(async () => (await geometry()).railEnd).toBeCloseTo(initial.railEnd);
+  expect((await geometry()).crowdLeft).toBeCloseTo(initial.crowdLeft);
+  const t2 = await clock();
+  expect(t2.same && t2.time > t1.time).toBe(true);
+  await expect(page.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
+  await animation.dispose();
 });
 
 test("reduced motion shows a still scene and real reference work dismisses it once", async ({ page, baseURL }) => {
@@ -140,7 +203,7 @@ test.describe("touch crew preview", () => {
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await expect(art).toBeVisible();
-    await expect(art.locator("[data-crew-role]:visible")).toHaveCount(5);
+    await expect(art.locator("[data-crew-role]:visible")).toHaveCount(9);
     expect(await resolve()).toEqual(before);
     expect(before.width).toBeLessThanOrEqual(320);
     await prompt.tap();

@@ -478,6 +478,8 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
+        canvasBackdrop={stage === "brief" && crewPreview
+          ? <BriefCrewPreview state={prompt || references.length || preparing ? "dismissed" : crewState} /> : undefined}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
@@ -657,7 +659,6 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
           </ul>}
           {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
-        {crewPreview && <BriefCrewPreview state={prompt || references.length || preparing ? "dismissed" : crewState} />}
 
         </> : <BriefManualStage stage={stage} copy={manualCopy} saveOptions={manualSave}
           saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>
