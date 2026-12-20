@@ -33,6 +33,9 @@ test("Appearance pauses the same Studio backdrop and cannot override Reduced Mot
 
   await pause.press("Space");
   await expect(pause).not.toBeChecked();
+  // Review stays quiet even when motion is enabled. Return to an empty Brief to resume.
+  await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "still");
+  await steps.getByRole("button", { name: "Brief", exact: true }).press("Enter");
   await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
   expect(await canvas.evaluate((node, initial) => node === initial, original)).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });

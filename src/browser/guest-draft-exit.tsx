@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 
-export function useGuestDraftExit({ dirty, heading, description, guardDocument = false }: {
+export function useGuestDraftExit({ dirty, heading, description, onDiscard, guardDocument = false }: {
   dirty: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
   description: string;
+  onDiscard?: () => void;
   guardDocument?: boolean;
 }) {
   const router = useRouter();
@@ -71,6 +72,7 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
         <button type="button" className="guest-quiet guest-delete-trigger" onClick={() => {
           const exit = pendingExit.current;
           if (!exit) return;
+          onDiscard?.();
           allowExit();
           dialog.current?.close("discard");
           exit();

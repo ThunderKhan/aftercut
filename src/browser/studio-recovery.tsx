@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { z } from "zod";
 import { manualCopyFields } from "@/services/editorial-kit";
 import { guestTopicLimit } from "@/services/guest-project";
@@ -17,10 +17,12 @@ const snapshot = z.strictObject({
 });
 type Snapshot = z.infer<typeof snapshot>;
 
-export function StudioRecovery({ value, onRestore, blocked }: {
+export function StudioRecovery({ value, onRestore, blocked, ref }: {
+  ref: Ref<(includePrevious?: boolean) => void>;
   value: Snapshot; onRestore: (saved: Snapshot) => void; blocked: boolean;
 }) {
   const [mode, setMode] = useState<"off" | "offer" | "on" | "error">("off");
+  const generation = useRef(0);
   const [saved, setSaved] = useState("");
   const serialized = JSON.stringify(value);
   const occupied = Boolean(value.brief || value.topic || value.name || value.generated || Object.values(value.manual).some(Boolean));
@@ -33,7 +35,9 @@ export function StudioRecovery({ value, onRestore, blocked }: {
   }, []);
   useEffect(() => {
     if (mode !== "on") return;
+    const writer = generation.current;
     function save() {
+      if (writer !== generation.current) return;
       try {
         if (occupied) sessionStorage.setItem(key, serialized);
         else sessionStorage.removeItem(key);
@@ -43,11 +47,16 @@ export function StudioRecovery({ value, onRestore, blocked }: {
     const timer = window.setTimeout(save, 400);
     window.addEventListener("pagehide", save);
     return () => {
+      generation.current++;
       window.clearTimeout(timer);
       window.removeEventListener("pagehide", save);
     };
   }, [mode, occupied, serialized]);
+  useImperativeHandle(ref, () => (includePrevious = false) => {
+    if (includePrevious || mode === "on") clear();
+  });
   function clear() {
+    generation.current++;
     try { sessionStorage.removeItem(key); setSaved(""); setMode("off"); }
     catch { setMode("error"); }
   }

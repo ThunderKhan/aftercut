@@ -264,9 +264,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
       document.removeEventListener("focusin", dismissOutside);
     };
   }, [modelsOpen]);
+  const clearRecovery = useRef<((includePrevious?: boolean) => void) | null>(null);
   const draftExit = useGuestDraftExit({
     dirty: Boolean(prompt.trim() || quickTopic.trim() || hasManualEdits || format || languageChoice || references.length || preparing || quickResult),
-    heading, guardDocument: true,
+    heading, guardDocument: true, onDiscard: () => clearRecovery.current?.(),
     description: "Your release prompt, copy, and attached files will be lost if you leave.",
   });
 
@@ -551,7 +552,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </ol>
         }
         title={stage === "brief" ? "What are you releasing?" : stage === "copy" ? "Titles & copy" : "Review & export"}
-        onSignOutConfirmed={() => { cancelSendIntent(); draftExit.allowExit(); }}
+        onSignOutConfirmed={() => { cancelSendIntent(); clearRecovery.current?.(true); draftExit.allowExit(); }}
         onProjectExit={(event, href) => {
           if (busy.current || quickPending) event.preventDefault();
           else { cancelSendIntent(); draftExit.guardExit(event, href); }
@@ -808,7 +809,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </button>}
           <details>
             <summary>Draft recovery</summary>
-            <StudioRecovery blocked={saving || preparing || quickPending || references.length > 0}
+            <StudioRecovery ref={clearRecovery} blocked={saving || preparing || quickPending || references.length > 0}
               value={{ brief: prompt, name: manualTitle, topic: quickTopic, manual: manualCopy, generated: generatedCopy }}
               onRestore={data => {
                 cancelSendIntent();

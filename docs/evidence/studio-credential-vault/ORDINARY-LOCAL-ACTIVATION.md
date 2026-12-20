@@ -14,3 +14,9 @@ Use a **single Next.js process on localhost:3002** and the existing separately v
 ## Verification limits
 
 The disconnected PostgreSQL proof covers the separate roles, exact credential scope and single-use grant admission and repeated distinct grants for the same actor and UTC date. The Node implementation serializes writes/admission per account/provider with a shared transaction lock, rechecks the exact revision, and commits admission before provider HTTP. Browser and server proof should use only synthetic transports. Actual target TLS/login/pool isolation, contention behavior in the deployed configuration, live eligibility, and provider dispatch are **not verified**. Keep hosted access off until those checks, key rotation, and hosted auth are independently approved.
+
+## Optional recurring direct connections
+
+For a separately approved no-charge Groq or Google connection, the operator can choose a standing policy for the exact account, key fingerprint and model. Keep the evidence digest, provider selection, cost verification and limits. On that permit's policy object replace the dated expiry field with `"renewal": "verified-direct-byok-v1"` only after confirming continuing eligibility. The two fields are mutually exclusive. An expired dated approval stays expired. OpenRouter and managed credentials do not qualify.
+
+This is persistent operator authorization until revoked. Remove the entry and restart the server when eligibility, key, pricing or terms change. The runtime cannot independently verify a provider's future billing. Each explicit send still requires session and key checks, a fresh single-use admission and an adapter lease of at most 60 seconds bounded by UTC midnight. In Settings use **Check model access** to check saved keys without sending release content.

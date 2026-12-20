@@ -60,7 +60,6 @@ async function readVault(signal: AbortSignal): Promise<Vault> {
 export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () => void } = {}) {
   const id = useId();
   const scheme = useStudioScheme();
-  const connection = useOrdinaryModelAccess(true);
   const [vault, setVault] = useState<Vault>({ kind: "loading" });
   const [refresh, setRefresh] = useState(0);
   const [provider, select] = useState<Provider>();
@@ -76,6 +75,8 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
   const pendingFocus = useRef<{ origin: Element | null; input: boolean } | null>(null);
 
   const account = vault.kind === "ready" ? vault.data : null;
+  const connection = useOrdinaryModelAccess(true, account ?? undefined);
+  const checking = connection.access.state === "checking";
   const available = account ? [...new Set(account.availableProviders)] : [];
   const selected = provider && available.includes(provider) ? provider : available[0];
   const row = account?.credentials.find(key => key.provider === selected);
@@ -108,7 +109,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
   }, [busy]);
 
   async function change(key?: string) {
-    if (!account || !selected || writing.current || (key === undefined && (!row || !stored))) return;
+    if (checking || !account || !selected || writing.current || (key === undefined && (!row || !stored))) return;
     const controller = new AbortController();
     const focused = document.activeElement;
     connection.reset();
@@ -185,7 +186,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
       <p className={styles.muted}>
         Check saved models here or open <strong>Choose model</strong> in Studio. Checks send no release text.
       </p>
-      <button type="button" className="guest-quiet" disabled={busy || connection.coolingDown || connection.access.state === "checking" ||
+      <button type="button" className="guest-quiet" disabled={busy || confirm || connection.coolingDown || checking ||
         !account?.credentials.some(key => key.status === "stored-not-verified")}
         onClick={() => void connection.checkAccess("retry")}>Check model access</button>
       <p className={styles.muted} aria-live="polite">
@@ -220,11 +221,11 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
           <div className={styles.field}>
             <label htmlFor={id + "-key"}>{stored ? "Replacement API key" : "API key"}</label>
             <input key={selected} ref={input} id={id + "-key"} type="password" autoComplete="off"
-              autoCapitalize="none" spellCheck={false} maxLength={512} required disabled={busy || confirm} />
+              autoCapitalize="none" spellCheck={false} maxLength={512} required disabled={busy || checking || confirm} />
           </div>
           <div className={styles.actions}>
-            <button type="submit" className="studio-primary" disabled={busy || confirm}>{stored ? "Replace key" : "Save key"}</button>
-            {stored && !confirm && <button ref={remove} type="button" className="guest-quiet" disabled={busy}
+            <button type="submit" className="studio-primary" disabled={busy || checking || confirm}>{stored ? "Replace key" : "Save key"}</button>
+            {stored && !confirm && <button ref={remove} type="button" className="guest-quiet" disabled={busy || checking}
               onClick={() => { if (input.current) input.current.value = ""; setConfirm(true); }}>Remove key</button>}
           </div>
         </form>

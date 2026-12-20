@@ -193,4 +193,11 @@ test("tab backup is opt-in, restores text on demand and can be cleared", async (
   await expect(brief).toHaveValue("Fictional moon landing");
   await page.getByRole("button", { name: "Clear tab backup" }).click();
   expect(await entry()).toBeNull();
+  const enable = page.getByRole("button", { name: "Enable tab autosave" });
+  await enable.click();
+  await expect(page.getByText("Text saved in this tab", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Clear tab backup" }).press("Control+Shift+O");
+  await page.getByRole("button", { name: "Discard and leave" }).click();
+  await expect(brief).toHaveValue("");
+  expect(await entry()).toBeNull();
 });

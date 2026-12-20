@@ -120,7 +120,7 @@ async function verifyExactRoute(
 
 // Only deliberate checks contact ordinary Studio endpoints; key material and
 // the private brief never enter this hook. Save status alone never grants access.
-export function useOrdinaryModelAccess(enabled: boolean) {
+export function useOrdinaryModelAccess(enabled: boolean, inventory?: z.infer<typeof metadata>) {
   const [previousEnabled, setPreviousEnabled] = useState(enabled);
   const [snapshot, setSnapshot] = useState(() => beforeCheck(enabled ? "unchecked" : "closed"));
   const [expiredAt, setExpiredAt] = useState(0);
@@ -218,13 +218,18 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     setSnapshot(beforeCheck("checking"));
     try {
       onStarted?.();
-      const response = await fetch("/api/studio/provider-keys", { ...network, signal });
-      if (!current()) return;
-      if (!response.ok) {
-        setSnapshot(beforeCheck(authExpired(response.status) ? "sign-in" : "closed"));
-        return;
+      // Settings already holds a form stamp. Another inventory GET would invalidate it.
+      let source: unknown = inventory;
+      if (!inventory) {
+        const response = await fetch("/api/studio/provider-keys", { ...network, signal });
+        if (!current()) return;
+        if (!response.ok) {
+          setSnapshot(beforeCheck(authExpired(response.status) ? "sign-in" : "closed"));
+          return;
+        }
+        source = await response.json();
       }
-      const parsed = metadata.safeParse(await response.json());
+      const parsed = metadata.safeParse(source);
       if (!current()) return;
       if (!parsed.success) {
         setSnapshot(beforeCheck("closed"));
