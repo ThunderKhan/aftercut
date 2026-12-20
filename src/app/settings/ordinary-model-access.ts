@@ -176,11 +176,28 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     operation.current = controller;
     const current = () => !signal.aborted && operation.current === controller;
     const failed = () => beforeCheck("closed", "Couldn’t check model access. No release content was sent.");
+    const grants: Grants = {};
+    const issues: ReadinessIssues = {};
+    const selections: NamedProviderSelection[] = [];
+    let stored: Provider[] = [];
+    function settle() {
+      setSnapshot({ access: { state: "ready", selections }, grants, issues, stored,
+        reuseUntil: started + (selections.length || !stored.length ? grantFreshMs : idleRetryMs),
+        message: selections.length ? "Choose a verified model. Send shares only what you review." : stored.length ?
+          "No saved key could be verified for these models." : "Add a provider key in Settings, then check model access." });
+    }
     const timer = window.setTimeout(() => {
       if (!current()) return;
       operation.current = null;
       controller.abort();
-      setSnapshot(failed());
+      if (!selections.length) {
+        setSnapshot(failed());
+        return;
+      }
+      // A different saved provider timing out must not erase an exact grant
+      // already issued for this session. No row unlocks until checking stops.
+      for (const host of stored) if (!grants[host] && !issues[host]) issues[host] = "check-timeout";
+      settle();
     }, checkTimeoutMs);
     setSnapshot(beforeCheck("checking"));
     try {
@@ -200,9 +217,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
       const { accountStamp, availableProviders, credentials } = parsed.data;
       const checkable = credentials.filter(item => item.status === "stored-not-verified" &&
         availableProviders.includes(item.provider));
-      const grants: Grants = {};
-      const issues: ReadinessIssues = {};
-      const selections: NamedProviderSelection[] = [];
+      stored = checkable.map(item => item.provider);
       // At most three named pairs. Serialize to avoid overlapping the server's
       // account-wide readiness/write lock.
       for (const { provider: host, version } of checkable) {
@@ -227,10 +242,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
         }
       }
       if (!current()) return;
-      setSnapshot({ access: { state: "ready", selections }, grants, issues, stored: checkable.map(item => item.provider),
-        reuseUntil: started + (selections.length || !checkable.length ? grantFreshMs : idleRetryMs),
-        message: selections.length ? "Choose a verified model. Send shares only what you review." : checkable.length ?
-          "No saved key could be verified for these models." : "Add a provider key in Settings, then check model access." });
+      settle();
     } catch {
       if (current()) setSnapshot(failed());
     } finally {

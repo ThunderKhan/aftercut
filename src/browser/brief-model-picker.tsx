@@ -84,13 +84,15 @@ export function BriefModelPicker({
   // The picker is inside StudioFrame's existing verified-session context. No
   // new session query or auto-check is needed before the person opens it.
   useEffect(() => {
-    if (!open) {
+    if (!open || !ordinaryAccess) {
       openingObserved.current = false;
       return;
     }
-    if (openingObserved.current || (ordinaryAccess && checkingAccount)) return;
+    // A pending or transiently unavailable session is not a model check.
+    // Keep this deliberate open eligible until its signed-in viewer is known.
+    if (openingObserved.current || checkingAccount || account !== "studio" || !onOpenAccess) return;
     openingObserved.current = true;
-    if (ordinaryAccess && account === "studio") onOpenAccess?.();
+    onOpenAccess();
   }, [open, ordinaryAccess, account, checkingAccount, onOpenAccess]);
 
   useEffect(() => {
@@ -181,16 +183,17 @@ export function BriefModelPicker({
       }
     }
   }, [hasVerifiedRoutes, open]);
+  const showProgress = ordinaryAccess && (checking || checkingAccount || checkStatus === "spent");
   const statusId = "studio-brief-model-status";
   const neutral = identityAssets[theme === "dark" ? "neutral-dark" : "neutral-light"].path;
   return (
     <>
-    <p id={statusId} className="sr-only" role="status">
-      {open ? showProblemCard ? cardTitle + ". " + accessibleIssue + (wait && showNames ? " " + cardText : "") : status : ""}
-    </p>
     <section ref={root} id="studio-brief-model-picker" className={styles.picker} hidden={!open}
       aria-labelledby="studio-brief-model-title" aria-describedby={statusId}>
       <h2 id="studio-brief-model-title" className="sr-only">Choose a model</h2>
+      <p id={statusId} className={showProgress ? styles.modeStatus : "sr-only"} role="status">
+        {open ? showProblemCard ? cardTitle + ". " + accessibleIssue + (wait && showNames ? " " + cardText : "") : status : ""}
+      </p>
       {selection && <button type="button" className={styles.privateOption} disabled={disabled} onClick={onPrivateBrief}>
         Private brief (no model)
       </button>}
