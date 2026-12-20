@@ -140,7 +140,7 @@ test("a failed authorized replacement preserves the previous edits until another
             candidate.strategy === fixture.kit.selectedTitle ? { ...candidate, text: newTitle } : candidate),
         },
       } });
-    } catch {}
+    } catch { /* The test may close the intercepted request during cleanup. */ }
   });
 
   try {
