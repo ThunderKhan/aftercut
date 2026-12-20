@@ -38,14 +38,15 @@ export type OrdinaryModelGrant = Readonly<{
   version: number;
   accountStamp: string;
   freshUntil: number;
+  used?: true;
 }>;
 type Grants = Partial<Record<Provider, OrdinaryModelGrant>>;
 export type ReadinessIssues = Partial<Record<Provider, OrdinaryReadinessIssue>>;
-type Access = { state: "closed" | "unchecked" | "checking" | "sign-in" | "spent" } |
+type Access = { state: "closed" | "unchecked" | "checking" | "sign-in" } |
   { state: "ready"; selections: NamedProviderSelection[] };
 type Snapshot = { access: Access; stored: readonly Provider[]; grants: Grants; issues: ReadinessIssues; message: string; reuseUntil: number; retry?: true };
 export type OrdinaryModelCheckStatus =
-  | "idle" | "checking" | "verified" | "no-key" | "unverified" | "unavailable" | "sign-in" | "expired" | "spent";
+  | "idle" | "checking" | "verified" | "no-key" | "unverified" | "unavailable" | "sign-in" | "expired";
 
 const checkCooldownMs = 12_000;
 const idleRetryMs = 30_000;
@@ -59,7 +60,6 @@ const copy = {
   unchecked: "Check model access for your saved keys.",
   checking: "Checking model access…",
   "sign-in": "Sign in to Studio again before checking model access.",
-  spent: "That access check has been used. Check model access again before another send.",
 };
 
 function beforeCheck(state: keyof typeof copy, message = copy[state]): Snapshot {
@@ -153,17 +153,34 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     };
   }, [enabled]);
 
-  function reset(spent = false) {
+  function reset() {
     operation.current?.abort();
     operation.current = null;
-    setSnapshot(beforeCheck(!enabled ? "closed" : spent ? "spent" : "unchecked"));
+    setSnapshot(beforeCheck(enabled ? "unchecked" : "closed"));
+  }
+
+  function markGrantUsed(original: OrdinaryModelGrant, attempt: OrdinaryModelGrant) {
+    const host = original.selection.provider;
+    setSnapshot(current => current.grants[host] === original
+      ? { ...current, grants: { ...current.grants, [host]: { ...attempt, used: true } } }
+      : current);
+  }
+
+  function requirePickerRefresh(original: OrdinaryModelGrant) {
+    const now = Date.now();
+    setSnapshot(current => {
+      const latest = current.grants[original.selection.provider];
+      if (latest?.accountStamp !== original.accountStamp || latest.version !== original.version ||
+          latest.selection.model !== original.selection.model) return current;
+      return { ...current, reuseUntil: Math.min(current.reuseUntil, now) };
+    });
   }
 
   async function checkAccess(trigger: "open" | "retry", onStarted: () => void) {
     if (!enabled || operation.current || snapshot.access.state === "sign-in") return;
     const started = Date.now();
     if (trigger === "open" &&
-        (snapshot.access.state === "spent" || snapshot.reuseUntil > started ||
+        (snapshot.reuseUntil > started ||
           (snapshot.access.state === "closed" && started - lastCheckStarted.current < idleRetryMs))) return;
     if (started - lastCheckStarted.current < checkCooldownMs) {
       setSnapshot(previous => ({ ...previous, retry: true }));
@@ -270,7 +287,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     return () => window.clearTimeout(timer);
   }, [readyDeadline]);
   const accessExpired = readyDeadline !== 0 && expiredAt === readyDeadline;
-  const canRetry = enabled && (accessExpired || visible.retry || visible.access.state === "closed" || visible.access.state === "spent" ||
+  const canRetry = enabled && (accessExpired || visible.retry || visible.access.state === "closed" ||
     (visible.access.state === "ready" && visible.access.selections.length === 0 && visible.stored.length > 0));
   function refreshSelectedAccess(original: OrdinaryModelGrant, signal: AbortSignal): Promise<CheckedRoute> {
     if (!enabled || operation.current || signal.aborted || visible.grants[original.selection.provider] !== original) {
@@ -283,6 +300,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
   }
 
   return { access: visible.access, groups: visible.access.state === "ready" ? pickerGroups(visible) : [],
-    message: visible.message, grants: visible.grants, checkAccess, refreshSelectedAccess, canRetry, accessExpired,
+    message: visible.message, grants: visible.grants, checkAccess, refreshSelectedAccess, markGrantUsed, requirePickerRefresh,
+    canRetry, accessExpired,
     checkStatus: checkStatusOf(visible, accessExpired), readinessIssues: visible.issues, coolingDown: enabled && cooldownUntil !== 0, reset };
 }

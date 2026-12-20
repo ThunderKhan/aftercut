@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useModelAccess } from "@/app/settings/model-access";
-import { useOrdinaryModelAccess } from "@/app/settings/ordinary-model-access";
+import { useOrdinaryModelAccess, type OrdinaryModelGrant } from "@/app/settings/ordinary-model-access";
 import { useStudioScheme } from "@/browser/studio-appearance";
 import { ordinaryReadinessMessages } from "@/services/credentials/ordinary-readiness";
 import type { ProviderPickerSelection } from "@/components/inference-identity/ProviderModelPicker";
@@ -98,7 +98,13 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
   }
 
   function invalidateOrdinaryModelAccess(reason: "session" | "keys" = "session") {
-    if (!ordinaryByok || (reason === "keys" && operation.current && !refreshing.current)) return;
+    if (!ordinaryByok) return;
+    if (reason === "keys" && operation.current && !refreshing.current) {
+      // Already dispatched: don’t cancel its receipt, but the next chooser
+      // must not reuse verified labels from the old key inventory.
+      if (ordinaryGrant) ordinaryModels.requirePickerRefresh(ordinaryGrant);
+      return;
+    }
     const active = operation.current;
     const beforeSend = refreshing.current;
     refreshing.current = false;
@@ -107,6 +113,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     setPending(false);
     setRefreshingSelectedAccess(false);
     if (reason === "keys" && beforeSend) {
+      if (ordinaryGrant) ordinaryModels.requirePickerRefresh(ordinaryGrant);
       setProblem("The saved key changed. Open Choose model to check access again. Nothing was sent.");
       return;
     }
@@ -140,7 +147,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     let payload: unknown;
     if (ordinaryByok) {
       if (!ordinaryGrant || ordinaryGrant.selection.provider !== selected.provider || ordinaryGrant.selection.model !== selected.model ||
-          (ordinaryGrant.freshUntil <= Date.now() && !isIntentCurrent)) {
+          ((ordinaryGrant.used || ordinaryGrant.freshUntil <= Date.now()) && !isIntentCurrent)) {
         setProblem("Open Choose model to check access again before sending.");
         return;
       }
@@ -164,27 +171,30 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     operation.current = controller;
     setProblem("");
     let requestStarted = false;
+    let ordinaryAttempt: OrdinaryModelGrant | undefined;
     try {
       if (ordinaryByok && ordinaryGrant) {
         let grant = ordinaryGrant;
-        if (grant.freshUntil <= Date.now()) {
+        if (grant.used || grant.freshUntil <= Date.now()) {
           if (!current()) return;
           refreshing.current = true;
           setRefreshingSelectedAccess(true);
           const checked = await ordinaryModels.refreshSelectedAccess(grant, controller.signal);
           if (!current()) return;
           if (checked.kind !== "verified") {
+            if (checked.kind === "sign-in" || checked.issue === "stale") ordinaryModels.requirePickerRefresh(ordinaryGrant);
             setProblem(checked.kind === "sign-in" ? "Sign in again before sending. Nothing was sent." :
               checked.issue === "stale" ? "Open Choose model to check access again. Nothing was sent." :
               ordinaryReadinessMessages[checked.issue] + " Nothing was sent.");
             return;
           }
           grant = checked.grant;
-          if (grant.freshUntil <= Date.now()) {
-            setProblem("The access check expired. Nothing was sent.");
+          if (grant.revision === ordinaryGrant.revision || grant.freshUntil <= Date.now()) {
+            setProblem("The access check didn’t return a fresh approval. Nothing was sent.");
             return;
           }
         }
+        ordinaryAttempt = grant;
         payload = { schemaVersion: 1, accountStamp: grant.accountStamp, revision: grant.revision,
           version: grant.version, selection: selected, consent: approved, input: input.data };
       }
@@ -193,6 +203,9 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
       setRefreshingSelectedAccess(false);
       setPending(true);
       onAccepted?.();
+      // Keep the chosen model/public editor, but never send its revision twice.
+      // Even a failed connection can have reached the server.
+      if (ordinaryGrant && ordinaryAttempt) ordinaryModels.markGrantUsed(ordinaryGrant, ordinaryAttempt);
       requestStarted = true;
       const response = await fetch(ordinaryByok ? "/api/studio/provider-generate" : "/api/generate", {
         method: "POST",
@@ -212,16 +225,18 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
           parsedResult.data.generation.model === selected.model && parsedResult.data.generation.mode === "quick") {
         setResult(parsedResult.data);
         setResultInput(input.data);
-        if (ordinaryByok) ordinaryModels.reset(true); else ownerModels.reset(true);
+        if (!ordinaryByok) ownerModels.reset(true);
       } else {
-        resetSelection();
+        if (!ordinaryByok) resetSelection();
+        else if (ordinaryGrant && [401, 403, 409].includes(response.status)) ordinaryModels.requirePickerRefresh(ordinaryGrant);
         setProblem(parsedResult.success && !parsedResult.data.ok ? parsedResult.data.message :
-          "No valid provider result was received. Check the request allowance before trying again.");
+          ordinaryByok ? "No valid provider result was received. Check provider usage before sending again." :
+            "No valid provider result was received. Check the request allowance before trying again.");
       }
     } catch {
       if (!controller.signal.aborted) {
         if (requestStarted) {
-          resetSelection();
+          if (!ordinaryByok) resetSelection();
           setProblem("The connection ended before a result arrived. The provider may already have received the request.");
         } else if (current()) {
           setProblem("Couldn’t refresh model access. Nothing was sent.");
@@ -256,7 +271,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     refreshing.current = false;
     setRefreshingSelectedAccess(false);
     setPending(false);
-    resetSelection();
+    if (!ordinaryByok) resetSelection();
     setProblem("Stopped waiting here. The provider may already have received the request; it won’t be repeated automatically.");
   }
 

@@ -649,7 +649,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </p>
             {writingForModel && <p className="sr-only" id="studio-public-disclosure">
               Public topic goes to {quickProviderName} for {publicLanguage === "hi" ? "Hindi" : "English"} output.
-              {" "}Your brief and files stay here. Check pricing and data terms; failed attempts count.
+              {" "}Your brief and files stay here. Check pricing and data terms.
+              {" "}{ordinaryByok ? "Every send needs its own verified approval; check provider usage after a failed request." : "Failed attempts count."}
               {" "}Enter sends a valid topic. Shift+Enter adds a line break; remove line breaks before sending.
             </p>}
           </div>

@@ -165,7 +165,6 @@ export function BriefModelPicker({
     checking ? "Checking model access…" :
     ordinaryAccess && checkingAccount ? "Checking sign-in…" :
     accessExpired ? "Saved model access expired." :
-    ordinaryAccess && checkStatus === "spent" ? "Model access was used in this tab." :
     signedIn && onCheckAccess && accessMessage ? accessMessage : "No models available";
 
   useLayoutEffect(() => {
@@ -183,7 +182,7 @@ export function BriefModelPicker({
       }
     }
   }, [hasVerifiedRoutes, open]);
-  const showProgress = ordinaryAccess && (checking || checkingAccount || checkStatus === "spent");
+  const showProgress = ordinaryAccess && (checking || checkingAccount);
   const statusId = "studio-brief-model-status";
   const neutral = identityAssets[theme === "dark" ? "neutral-dark" : "neutral-light"].path;
   return (

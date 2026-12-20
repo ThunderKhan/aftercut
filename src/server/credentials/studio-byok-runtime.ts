@@ -64,7 +64,7 @@ type PermitResult = { policy: z.infer<typeof qualification> } |
 function assessPermit({ actor, selection }: SelectedKey): PermitResult {
   const env = process.env;
   const raw = env.AFTERCUT_STUDIO_BYOK_PERMITS;
-  if (!isCurrentStudioVaultActor(actor) || env.AFTERCUT_STUDIO_BYOK_SEND !== "approved-one-per-day-v1" || !raw)
+  if (!isCurrentStudioVaultActor(actor) || env.AFTERCUT_STUDIO_BYOK_SEND !== "approved-exact-grants-v2" || !raw)
     return { reason: "approval-required" };
   if (raw.length > 24_576) return { reason: "approval-invalid" };
   try {
@@ -229,10 +229,11 @@ function configuredPorts(cfg: Configuration): OrdinaryByokReviewPorts {
         const owned = await readForExecutor(sql, attempt, cfg);
         if (!owned || !matches(owned, policy.keyFingerprint) || attempt.input.topic.includes(owned) ||
             attempt.signal.aborted || !permitFor(attempt)) return null;
+        await sql`select pg_catalog.set_config('aftercut.studio_admission_protocol','exact-grant-v2',true)`;
         const admitted = await sql`insert into aftercut_studio_vault_private.dispatch_admissions_v1
           (account_id, provider, version, grant_id)
           values (${attempt.actor.accountId}::uuid, ${attempt.selection.provider}, ${attempt.version}, ${attempt.grantId})
-          on conflict do nothing returning grant_id`;
+          on conflict (grant_id) do nothing returning grant_id`;
         return admitted.length === 1 ? owned : null;
       });
       // begin() resolves after commit. A timeout, failed COMMIT, or provider

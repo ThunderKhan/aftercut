@@ -41,7 +41,7 @@ function req(path: string, body?: unknown) {
 }
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
-test("the mounted ordinary path uses split TLS roles and commits daily admission before its one injected send", async () => {
+test("ordinary sends use separate durable grants while keeping split TLS roles and in-flight guards", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2030-01-02T12:00:00.000Z"));
   const hostname = "db." + project.substring(8);
@@ -52,7 +52,7 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
     AFTERCUT_AUTH_EMAIL: "on", AFTERCUT_AUTH_ORIGIN: origin, AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT: project,
     NEXT_PUBLIC_SUPABASE_URL: project, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_" + "a".repeat(24),
     AFTERCUT_STUDIO_BYOK: "approved-ordinary-local-v1", AFTERCUT_STUDIO_BYOK_PROJECT: project,
-    AFTERCUT_STUDIO_BYOK_SEND: "approved-one-per-day-v1", AFTERCUT_STUDIO_VAULT_KEY_VERSION: "fixture",
+    AFTERCUT_STUDIO_BYOK_SEND: "approved-exact-grants-v2", AFTERCUT_STUDIO_VAULT_KEY_VERSION: "fixture",
     AFTERCUT_STUDIO_VAULT_KEY: Buffer.alloc(32, 17).toString("base64url"),
     AFTERCUT_STUDIO_VAULT_WRITER_URL: endpoint("aftercut_studio_writer_login", "writer"),
     AFTERCUT_STUDIO_VAULT_EXECUTOR_URL: endpoint("aftercut_studio_executor_login", "executor"),
@@ -78,8 +78,7 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
 
   let metadata: Record<string, unknown> | undefined;
   let sealed: Record<string, unknown> | undefined;
-  let admissionUsed = false;
-  let committed = false;
+  const committed = new Set<string>();
   let revokeDuringVaultRead = false;
   let supersedeDuringVaultRead = false;
   let supersedingStamp = "";
@@ -87,10 +86,17 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
     const writer = new URL(url).username === "aftercut_studio_writer_login";
     expect(options.ssl).toEqual({ rejectUnauthorized: true, servername: hostname });
     return { begin: async (work: (sql: (parts: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>) => Promise<unknown>) => {
-      let admitted = false;
+      let admitted: string | undefined;
+      let protocol = false;
       const value = await work(async (parts, ...values) => {
         const statement = parts.join("?");
         if (statement.includes("as valid")) return [{ valid: true }];
+        if (statement.includes("'aftercut.studio_admission_protocol'")) {
+          expect(writer).toBe(false);
+          expect(statement).toContain("'exact-grant-v2',true");
+          protocol = true;
+          return [];
+        }
         if (statement.includes("advisory_xact_lock") || statement.includes("set_config") || statement.includes("set local role")) return [];
         if (statement.includes("select account_id, provider")) { expect(writer).toBe(true); return metadata ? [metadata] : []; }
         if (statement.includes("insert into aftercut_studio_vault_private.credentials_v1")) {
@@ -114,13 +120,17 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
         }
         if (statement.includes("dispatch_admissions_v1")) {
           expect(writer).toBe(false);
-          if (admissionUsed) return [];
-          admissionUsed = admitted = true;
-          return [{ grant_id: values[3] }];
+          expect(protocol).toBe(true);
+          expect(statement).toContain("on conflict (grant_id) do nothing returning grant_id");
+          const grant = values[3];
+          if (typeof grant !== "string") throw new Error("Expected an opaque fixture grant");
+          if (committed.has(grant)) return [];
+          admitted = grant;
+          return [{ grant_id: grant }];
         }
         throw new Error("Unexpected fixture query");
       });
-      if (admitted) committed = true;
+      if (admitted) committed.add(admitted);
       return value;
     } };
   });
@@ -132,8 +142,14 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
     expect(input).toEqual({ topic: "A fictional film.", language: "en" });
     return { fixture: true };
   });
+  const vendorEntered = Promise.withResolvers<void>();
+  const releaseFirst = Promise.withResolvers<void>();
   mock.vendor.mockImplementation(async () => {
-    expect(committed).toBe(true);
+    expect(committed.size).toBe(mock.vendor.mock.calls.length);
+    if (mock.vendor.mock.calls.length === 1) {
+      vendorEntered.resolve();
+      await releaseFirst.promise;
+    }
     return { state: "valid", adapter: { ...selection, usage: { inputTokens: 10, outputTokens: 15 }, latencyMs: 10,
       context: { facts: [], observations: [], hypotheses: [], unknowns: [], constraints: [] },
       output: { titles: releaseFixture.kit.titles, description: "Fictional sample output for tests only.",
@@ -147,18 +163,45 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
   expect(mock.catalog).not.toHaveBeenCalled();
   expect(mock.vendor).not.toHaveBeenCalled();
   const model = { schemaVersion: 1, accountStamp, version: 1, selection };
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", "approved-one-per-day-v1");
+  const legacy = await POST(req("ready", model));
+  expect(legacy.status).toBe(409);
+  expect(await legacy.json()).toMatchObject({ code: "NOT_READY", reason: "approval-required" });
+  expect(mock.catalog).not.toHaveBeenCalled();
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", "approved-exact-grants-v2");
+
   const ready = await POST(req("ready", model));
   expect(ready.status).toBe(200);
   const permit = await ready.json() as { revision: string };
-  const sent = await POST(req("generate", { ...model, revision: permit.revision, consent: true, input: { topic: "A fictional film.", language: "en" } }));
+  const send = (revision: string) => req("generate", { ...model, revision, consent: true, input: { topic: "A fictional film.", language: "en" } });
+  const pending = POST(send(permit.revision));
+  try {
+    await Promise.race([vendorEntered.promise, pending.then(() => { throw new Error("First fixture did not reach dispatch"); })]);
+    // Two requests from this authenticated session can represent different
+    // tabs; the existing account/provider guard still spans provider egress.
+    expect((await POST(send(permit.revision))).status).toBe(409);
+    expect((await POST(req("ready", model))).status).toBe(409);
+    expect(mock.catalog).toHaveBeenCalledTimes(1);
+    expect(mock.vendor).toHaveBeenCalledTimes(1);
+  } finally {
+    releaseFirst.resolve();
+  }
+  const sent = await pending;
   expect(sent.status).toBe(200);
   expect(await sent.json()).toMatchObject({ ok: true, generation: selection });
+  expect((await POST(send(permit.revision))).status).toBe(409);
+
   vi.advanceTimersByTime(10_001);
   const readyAgain = await POST(req("ready", model));
   expect(readyAgain.status).toBe(200);
   const again = await readyAgain.json() as { revision: string };
-  expect((await POST(req("generate", { ...model, revision: again.revision, consent: true, input: { topic: "A fictional film.", language: "en" } }))).status).toBe(502);
-  expect(mock.vendor).toHaveBeenCalledTimes(1);
+  expect(again.revision).not.toBe(permit.revision);
+  const second = await POST(send(again.revision));
+  expect(second.status).toBe(200);
+  expect(await second.json()).toMatchObject({ ok: true, generation: selection });
+  expect((await POST(send(again.revision))).status).toBe(409);
+  expect(committed).toEqual(new Set([permit.revision, again.revision]));
+  expect(mock.vendor).toHaveBeenCalledTimes(2);
   expect(mock.database).toHaveBeenCalledTimes(2);
 
   // A policy revocation during the executor read cannot send the stored key
@@ -230,5 +273,5 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
   for (const privateValue of [fictional, accountId, "PRIVATE_UPSTREAM_RESULT"])
     expect(JSON.stringify(body)).not.toContain(privateValue);
   expect(fakeTransport).toHaveBeenCalledTimes(2);
-  expect(mock.vendor).toHaveBeenCalledTimes(1);
-});
+  expect(mock.vendor).toHaveBeenCalledTimes(2);
+}, 20_000);

@@ -70,7 +70,9 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     const model = picker.getByRole("button", { name: "GPT-OSS 20B", exact: true });
     await expect(model).toBeEnabled();
     await expect(model).toHaveAttribute("aria-pressed", "false");
-    await expect(picker.getByText(/pricing|Your private brief|verified model/i)).toHaveCount(0);
+    await expect(picker.getByText(/pricing|Your private brief/i)).toHaveCount(0);
+    await expect(picker.getByRole("status")).toHaveText("1 verified model");
+    await expect(picker.getByRole("status")).toHaveClass("sr-only");
     expect(readyPayloads).toEqual([{ schemaVersion: 1, accountStamp, version: 1, selection: grant }]);
     expect(posts).toEqual([]);
 
@@ -307,5 +309,90 @@ test("an explicit stale Send checks only the selected route, cancels changed tex
     expect(denied).toEqual([]);
   } finally {
     releaseCheck();
+  }
+});
+
+test("another explicit ordinary Send obtains a new one-use grant without discarding the previous kit", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { origin, fixture, checks, grant, accountStamp, denied } =
+    await mountQuickGeneration(context, undefined, { ordinary: true });
+  const firstRevision = "1".repeat(64);
+  const nextRevision = "2".repeat(64);
+  const ready: unknown[] = [];
+  const sent: unknown[] = [];
+  let releaseSecond!: () => void;
+  const holdSecond = new Promise<void>(resolve => { releaseSecond = resolve; });
+  await page.route(origin + "/api/studio/provider-ready", route => {
+    ready.push(route.request().postDataJSON());
+    // Second check malicious/stale fixture repeats the first grant. It must
+    // never become a generation request even though the response says ready.
+    return route.fulfill({ json: { schemaVersion: 1, ok: true, revision: ready.length <= 2 ? firstRevision : nextRevision,
+      version: 1, selection: grant } });
+  });
+  await page.route(origin + "/api/studio/provider-generate", async route => {
+    sent.push(route.request().postDataJSON());
+    const second = sent.length === 2;
+    if (second) await holdSecond;
+    return route.fulfill({ json: { ...fixture, requestId: second ? "456789ab-abcd-4c00-8000-123456789abc" : fixture.requestId,
+      generation: { ...fixture.generation, ...grant } } });
+  });
+
+  try {
+    await page.goto(origin + "/studio");
+    const privateText = "Private-only production instruction.";
+    await page.getByRole("textbox", { name: "Release prompt", exact: true }).fill(privateText);
+    await page.getByRole("button", { name: "Choose model", exact: true }).click();
+    await page.getByRole("region", { name: "Choose a model", exact: true })
+      .getByRole("button", { name: "GPT-OSS 20B", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "Public topic", exact: true });
+    const send = page.getByRole("button", { name: "Send to Groq and generate", exact: true });
+    const kit = page.getByRole("region", { name: "Edit and approve this release", exact: true });
+    const edited = kit.getByRole("textbox", { name: "Selected title", exact: true });
+    const publicTopic = "A fictional lighthouse seen from a ferry.";
+    const replacement = "A fictional lighthouse seen from a rescue boat.";
+    await expect(editor).toHaveValue("");
+    await editor.fill(publicTopic);
+    await editor.press("Enter");
+    await expect(edited).toBeEditable();
+    await edited.fill("Keep this edit if the replacement fails");
+    await expect(editor).toHaveValue(publicTopic);
+    expect(sent).toHaveLength(1);
+    expect(ready).toHaveLength(1);
+
+    await editor.fill(replacement);
+    await send.click();
+    await expect(page.getByRole("region", { name: "Generation problem" })).toContainText("Nothing was sent.");
+    await expect(edited).toHaveValue("Keep this edit if the replacement fails");
+    await expect(editor).toHaveValue(replacement);
+    expect(sent).toHaveLength(1);
+    expect(ready).toHaveLength(2);
+
+    // A rapid duplicate activation cannot race another refresh or generation.
+    await send.evaluate(node => {
+      (node as HTMLButtonElement).click();
+      (node as HTMLButtonElement).click();
+    });
+    await expect.poll(() => sent.length).toBe(2);
+    await expect(edited).toHaveValue("Keep this edit if the replacement fails");
+    await expect(edited).toBeDisabled();
+    releaseSecond();
+    await expect(edited).toBeEditable();
+    await expect(edited).not.toHaveValue("Keep this edit if the replacement fails");
+    await expect(editor).toHaveValue(replacement);
+
+    expect(checks).toEqual(["/api/studio/provider-keys"]);
+    expect(ready).toEqual(Array.from({ length: 3 }, () => ({ schemaVersion: 1, accountStamp, version: 1, selection: grant })));
+    expect(sent).toEqual([
+      { schemaVersion: 1, accountStamp, revision: firstRevision, version: 1, selection: grant,
+        consent: true, input: { topic: publicTopic, language: "en" } },
+      { schemaVersion: 1, accountStamp, revision: nextRevision, version: 1, selection: grant,
+        consent: true, input: { topic: replacement, language: "en" } },
+    ]);
+    expect(JSON.stringify([ready, sent])).not.toContain(privateText);
+    expect(denied).toEqual([]);
+  } finally {
+    releaseSecond();
   }
 });
