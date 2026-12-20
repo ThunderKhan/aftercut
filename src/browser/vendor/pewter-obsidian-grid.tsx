@@ -1656,15 +1656,27 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const gl = canvas.getContext("webgl2", {
-      alpha: false,
-      antialias: false,
-      depth: false,
-      stencil: false,
-      preserveDrawingBuffer: true,
-      powerPreference: "low-power",
-    });
-    if (!gl) return;
+    const mark = (stage: string) => { canvas.dataset.shaderStage = stage; };
+    mark("creating-context");
+    let context: WebGL2RenderingContext | null;
+    try {
+      context = canvas.getContext("webgl2", {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: true,
+        powerPreference: "low-power",
+      });
+    } catch {
+      mark("context-unavailable");
+      return;
+    }
+    const gl = context;
+    if (!gl || gl.isContextLost()) {
+      mark(gl ? "context-lost" : "context-unavailable");
+      return;
+    }
 
     const compile = (type: number, src: string) => {
       const sh = gl.createShader(type);
@@ -1678,36 +1690,49 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
       return sh;
     };
 
+    mark("compiling-vertex");
     const vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER);
+    if (!vs) {
+      mark("vertex-compile-failed");
+      return;
+    }
+    mark("compiling-fragment");
     const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-    if (!vs || !fs) {
-      if (vs) gl.deleteShader(vs);
-      if (fs) gl.deleteShader(fs);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    if (!fs) {
+      gl.deleteShader(vs);
+      mark("fragment-compile-failed");
       return;
     }
 
+    mark("linking-program");
     const prog = gl.createProgram();
-    if (!prog) {
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
-      return;
+    if (prog) {
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
     }
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      gl.deleteProgram(prog);
+    if (!prog || !gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      if (prog) gl.deleteProgram(prog);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      mark("program-link-failed");
       return;
     }
 
     const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
     const buf = gl.createBuffer();
+    const dummyTex = gl.createTexture();
+    if (!vao || !buf || !dummyTex) {
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.deleteVertexArray(vao);
+      gl.deleteBuffer(buf);
+      gl.deleteTexture(dummyTex);
+      mark("resource-allocation-failed");
+      return;
+    }
+    gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(
       gl.ARRAY_BUFFER,
@@ -1717,7 +1742,6 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-    const dummyTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, dummyTex);
     gl.texImage2D(
       gl.TEXTURE_2D,
@@ -1730,6 +1754,7 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
       gl.UNSIGNED_BYTE,
       new Uint8Array([0, 0, 0, 255])
     );
+    mark("awaiting-first-draw");
 
     const locCache = new Map<string, WebGLUniformLocation | null>();
     const getLoc = (name: string) => {
@@ -1830,7 +1855,15 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
       if (pushLoc !== null) gl.uniform1i(pushLoc, 0);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      if (!canvas.dataset.shaderReady) canvas.dataset.shaderReady = "true";
+      if (!canvas.dataset.shaderReady) {
+        if (gl.getError() !== gl.NO_ERROR) {
+          mark(gl.isContextLost() ? "context-lost" : "draw-failed");
+          return false;
+        }
+        canvas.dataset.shaderReady = "true";
+        mark("ready");
+      }
+      return true;
     };
 
     const renderLoop = (now: number) => {
@@ -1840,7 +1873,7 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
         const dt = Math.min(Math.max((now - lastTs) * 0.001, 0.001), 0.08);
         lastTs = now;
         simTime += dt;
-        drawCurrentFrame(dt);
+        if (!drawCurrentFrame(dt)) return;
       }
       rafId = requestAnimationFrame(renderLoop);
     };
@@ -1851,7 +1884,7 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
     };
     const wake = () => {
       if (!mayDraw()) { stop(); return; }
-      drawCurrentFrame(0.016);
+      if (!drawCurrentFrame(0.016)) { stop(); return; }
       if (pausedRef.current) stop();
       else if (!rafId) {
         lastTs = performance.now();
@@ -1860,6 +1893,7 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
     };
     const lost = () => {
       delete canvas.dataset.shaderReady;
+      mark("context-lost");
       stop();
     };
     canvas.addEventListener("webglcontextlost", lost);
@@ -1884,7 +1918,8 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
       gl.deleteBuffer(buf);
       gl.deleteVertexArray(vao);
       gl.deleteTexture(dummyTex);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      // Strict Mode and Fast Refresh can replay this effect on the same DOM
+      // canvas. Free our resources, but do not invalidate its reusable context.
     };
   }, []);
 
@@ -2077,7 +2112,7 @@ export const ShaderGradientWebGL: React.FC<ShaderGradientWebGLProps> = ({
       className={`relative overflow-hidden ${className}`}
       style={{ width: "100%", height: "100%", ...style }}
     >
-      <canvas ref={canvasRef} className="w-full h-full block" />
+      <canvas ref={canvasRef} className="w-full h-full block" data-shader-stage="mounted" />
     </div>
   );
 };

@@ -24,6 +24,18 @@ async function rules(grid: Locator) {
 
 test("Brief uses the exact grid for both system themes without a glow or input changes", async ({ page }) => {
   await page.setViewportSize({ width: 1123, height: 702 });
+  await page.addInitScript(() => {
+    const native = WebGL2RenderingContext.prototype.getExtension;
+    Object.defineProperty(WebGL2RenderingContext.prototype, "getExtension", {
+      value(this: WebGL2RenderingContext, name: string) {
+        if (name === "WEBGL_lose_context" && this.canvas instanceof HTMLCanvasElement &&
+            this.canvas.closest("[data-studio-exact-pewter]")) {
+          document.documentElement.dataset.backdropForceLoss = "true";
+        }
+        return Reflect.apply(native, this, [name]);
+      },
+    });
+  });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/studio");
   const grid = page.locator("[data-studio-brief-grid]");
@@ -40,6 +52,7 @@ test("Brief uses the exact grid for both system themes without a glow or input c
   await expect(input).toHaveValue("A film set in the hills.");
   await page.getByRole("button", { name: "Titles & copy", exact: true }).click();
   await expect(grid).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-backdrop-force-loss", "true");
   await page.getByRole("button", { name: "Brief", exact: true }).click();
   await expect.poll(() => rules(grid)).toEqual(light);
   await expect(input).toHaveValue("A film set in the hills.");

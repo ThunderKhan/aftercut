@@ -78,7 +78,7 @@ test("plain Brief always shows the exact idle border and focus sends nothing", a
   const release = "A short film about a performer on a ferry.\nA private second line.\nA private third line.";
   await prompt.fill(release);
   await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(beforeGrowth);
-  const edge = outline(page, "focus").locator('[data-slot="ai-glow-border-glow"]');
+  const edge = page.locator('[data-slot="ai-glow-border-glow"]');
   await expect.poll(async () => (await edge.boundingBox())!.height).toBeGreaterThan(beforeGrowth);
   await composer.getByRole("button", { name: "Generate release kit", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "No models available here." })).toBeVisible();
@@ -103,6 +103,7 @@ test("no WebGL, reduced motion, and forced colors keep a usable regular Brief wi
   await page.goto("/studio");
   await expect(page.locator("[data-studio-grid-marks]")).toHaveCSS("background-size", "40px 40px, 40px 40px, 100% 100%");
   await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "still");
+  await expect(background(page).locator("canvas")).toHaveAttribute("data-shader-stage", "context-unavailable");
   await expect(background(page).locator("canvas[data-shader-ready]")).toHaveCount(0);
   const prompt = page.getByRole("textbox", { name: "Release prompt", exact: true });
   // The server's read-only control can receive programmatic focus before React
