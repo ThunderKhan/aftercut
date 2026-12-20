@@ -136,6 +136,14 @@
 
 .newBrandSubtitle { display: none; }
 
+/* On short phones the fixed picker can open above the composer, across
+   the home link. Lift its grid item only while the picker is visible. */
+@media (width < 56rem) {
+  .shell > main.canvas:has(:global(#studio-brief-model-picker:not([hidden]))) {
+    z-index: 6;
+  }
+}
+
 .composerMobileNav {
   grid-area: bar;
   z-index: 5;
