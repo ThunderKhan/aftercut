@@ -47,7 +47,6 @@ export function StudioRecovery({ value, onRestore, blocked, ref }: {
     const timer = window.setTimeout(save, 400);
     window.addEventListener("pagehide", save);
     return () => {
-      generation.current++;
       window.clearTimeout(timer);
       window.removeEventListener("pagehide", save);
     };
