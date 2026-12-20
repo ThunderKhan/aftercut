@@ -1,20 +1,23 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const preview = "/studio?brief-crew=1";
+const atlas = "/studio-art/film-crew.png";
 
-async function blockOutbound(page: Page, baseURL: string) {
+async function traceNetwork(page: Page, baseURL: string) {
   const origin = new URL(baseURL).origin;
   const forbidden: string[] = [];
+  const artRequests: string[] = [];
   await page.route("**/*", route => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin === origin && !url.pathname.startsWith("/api/") && request.method() === "GET") {
+      if (url.pathname === atlas) artRequests.push(url.pathname);
       return route.continue();
     }
     forbidden.push(request.method() + " " + url.pathname);
     return route.abort();
   });
-  return forbidden;
+  return { forbidden, artRequests };
 }
 
 function brief(page: Page) {
@@ -28,34 +31,62 @@ function brief(page: Page) {
   };
 }
 
-test("the original crew is an opt-in below the Brief, not a change to the regular composer", async ({ page, baseURL }) => {
+const x = (item: Locator) => item.evaluate(node => new DOMMatrixReadOnly(getComputedStyle(node).transform).m41);
+
+test("the full-width crowd crosses in both directions without moving or replacing the real Brief", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
-  const forbidden = await blockOutbound(page, baseURL!);
+  const { forbidden, artRequests } = await traceNetwork(page, baseURL!);
   const { prompt, composer, files, track, art, stages } = brief(page);
 
   await page.goto("/studio");
-  await expect(prompt).toBeEnabled();
+  await expect(prompt).toBeEditable();
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await expect(art).toHaveCount(0);
+  expect(artRequests).toEqual([]);
   const initial = [await composer.boundingBox(), await files.boundingBox()];
   const initialHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.goto(preview);
+  await expect(prompt).toBeEditable();
   await expect(art).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => true));
-  await expect(track).toHaveAttribute("aria-hidden", "true");
-  await expect(track).toHaveCSS("pointer-events", "none");
-  await expect(art.locator("[data-crew-role]")).toHaveCount(3);
-  await expect(art).not.toHaveCSS("animation-name", "none");
-  await expect(art).toHaveCSS("animation-iteration-count", "1");
-  expect((await art.boundingBox())!.y).toBeGreaterThanOrEqual(initial[1]!.y + initial[1]!.height);
+  await expect(art).toHaveAttribute("aria-hidden", "true");
+  await expect(art).toHaveCSS("pointer-events", "none");
+  await expect(art.locator("[data-crew-role]")).toHaveCount(11);
+  await expect.poll(() => artRequests.length).toBe(1);
+  const bed = (await art.boundingBox())!;
+  const workspace = (await page.getByRole("main").boundingBox())!;
+  expect(bed.width).toBe(workspace.width);
+  expect(bed.y).toBeGreaterThanOrEqual(initial[1]!.y + initial[1]!.height);
   expect([await composer.boundingBox(), await files.boundingBox()]).toEqual(initial);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(initialHeight);
+
+  const front = art.locator('[data-depth="near"][data-crew-role="camera"]');
+  const reverse = art.locator('[data-depth="near"][data-crew-role="case"]');
+  const far = art.locator('[data-depth="far"][data-crew-role="tripod"]');
+  await expect(front).toHaveCSS("animation-iteration-count", "infinite");
+  await expect(front).toHaveCSS("animation-duration", "17s");
+  await expect(far).toHaveCSS("animation-duration", "32s");
+  await expect(reverse).toHaveCSS("animation-direction", "reverse");
+  const frame = await Promise.all([x(front), x(reverse), x(far)]);
+  await expect.poll(async () => (await x(front)) - frame[0]).toBeGreaterThan(15);
+  expect((await x(reverse)) - frame[1]).toBeLessThan(-10);
+  expect((await x(far)) - frame[2]).toBeLessThan(-5);
+  expect(await x(front)).toBeGreaterThan(frame[0] + Math.abs((await x(far)) - frame[2]));
+  expect([await composer.boundingBox(), await files.boundingBox()]).toEqual(initial);
+  await page.getByRole("button", { name: "Pause crew animation" }).click();
+  await expect(front).toHaveCSS("animation-play-state", "paused");
+  await page.getByRole("button", { name: "Play crew animation" }).press("Enter");
+  await expect(front).toHaveCSS("animation-play-state", "running");
 
   await prompt.focus();
   await expect(prompt).toBeFocused();
   await expect(track).toHaveAttribute("data-brief-crew-preview", "still");
-  await expect(art).toHaveCSS("animation-play-state", "paused");
+  await expect(front).toHaveCSS("animation-play-state", "paused");
+  const frozen = await x(front);
+  await page.waitForTimeout(180);
+  expect(await x(front)).toBe(frozen);
+
   await prompt.fill("An independent short set on a ferry.");
   await expect(track).toHaveAttribute("data-brief-crew-preview", "dismissed");
   await expect(art).toBeHidden();
@@ -70,16 +101,19 @@ test("the original crew is an opt-in below the Brief, not a change to the regula
   expect(forbidden).toEqual([]);
 });
 
-test("reduced motion is static, and a reference makes the one-time crew leave", async ({ page, baseURL }) => {
+test("reduced motion shows a still scene and real reference work dismisses it once", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  const forbidden = await blockOutbound(page, baseURL!);
+  const { forbidden } = await traceNetwork(page, baseURL!);
   await page.goto(preview);
   const { files, art, track } = brief(page);
   await expect(art).toBeVisible();
-  await expect(art).toHaveCSS("animation-name", "none");
-  const upload = files.getByLabel("Reference files", { exact: true });
-  await upload.setInputFiles({ name: "local-notes.txt", mimeType: "text/plain", buffer: Buffer.from("Browser-only notes.") });
+  await expect(art.locator("[data-crew-role]").first()).toHaveCSS("animation-name", "none");
+  await expect(page.getByRole("button", { name: "Pause crew animation" })).toBeHidden();
+  const picker = page.waitForEvent("filechooser");
+  await files.getByRole("button", { name: "Attach files", exact: true }).click();
+  await expect(track).toHaveAttribute("data-brief-crew-preview", "still");
+  await (await picker).setFiles({ name: "local-notes.txt", mimeType: "text/plain", buffer: Buffer.from("Browser-only notes.") });
   await expect(files.getByText("local-notes.txt", { exact: true })).toBeVisible();
   await expect(track).toHaveAttribute("data-brief-crew-preview", "dismissed");
   await expect(art).toBeHidden();
@@ -91,9 +125,9 @@ test("reduced motion is static, and a reference makes the one-time crew leave", 
 test.describe("touch crew preview", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 800 } });
 
-  test("touch only shows static art and never expands the 200% text layout", async ({ page, baseURL }) => {
-    const forbidden = await blockOutbound(page, baseURL!);
-    const { art } = brief(page);
+  test("touch presents a smaller crowd without expanding the 200% text layout", async ({ page, baseURL }) => {
+    const { forbidden } = await traceNetwork(page, baseURL!);
+    const { prompt, track, art } = brief(page);
     const resolve = () => page.evaluate(() => ({
       body: document.documentElement.scrollHeight, width: document.documentElement.scrollWidth,
     }));
@@ -106,9 +140,14 @@ test.describe("touch crew preview", () => {
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await expect(art).toBeVisible();
-    await expect(art).toHaveCSS("animation-name", "none");
+    await expect(art.locator("[data-crew-role]:visible")).toHaveCount(5);
     expect(await resolve()).toEqual(before);
     expect(before.width).toBeLessThanOrEqual(320);
+    await prompt.tap();
+    await expect(track).toHaveAttribute("data-brief-crew-preview", "still");
+    await prompt.fill("A first film.");
+    await expect(prompt).toHaveValue("A first film.");
+    await expect(art).toBeHidden();
     expect(forbidden).toEqual([]);
   });
 });

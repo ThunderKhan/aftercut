@@ -1,65 +1,108 @@
-/* The vignette lives inside the existing four-rem canvas padding. */
-.track {
-  position: relative;
-  inline-size: min(100%, 56rem);
-  block-size: 0;
-  margin-inline: auto;
-  color: var(--ink);
-  pointer-events: none;
-  user-select: none;
-  --crew-coat: #403831;
-  --crew-cream: #d7c5b4;
-  --crew-line: #524840;
-  --crew-light: #a28e7c;
-  --crew-floor: #8a7e71;
-}
+/* The prototype owns only the bottom of the Studio work area. It cannot change
+   document flow or intercept pointer input over the real Brief. */
+:global(.studio-main):has(> .preview) { position: relative; isolation: isolate; }
 
-@supports (color: light-dark(white, black)) {
-  .track {
-    --crew-coat: light-dark(#403831, #66605a);
-    --crew-cream: light-dark(#d7c5b4, #f0e6d6);
-    --crew-line: light-dark(#524840, #bfb2a3);
-    --crew-light: light-dark(#a28e7c, #a89d8e);
-    --crew-floor: light-dark(#8a7e71, #71685e);
-  }
-}
-
-.art {
+.preview {
   position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: clamp(7rem, 30svh, 17rem);
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.preview[hidden] { display: none; }
+
+.scene {
+  position: absolute;
+  overflow: hidden;
+  contain: paint;
+  inset: 0;
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  user-select: none;
+}
+
+.person {
+  --walk: calc(100cqw + 2 * var(--size));
+  position: absolute;
+  left: 0;
+  inline-size: var(--size);
+  aspect-ratio: 1;
+  transform: translateX(calc(var(--phase) * var(--walk) - var(--size)));
+}
+
+.person[data-depth="far"] {
+  --size: clamp(3.5rem, 9svh, 5.25rem);
+  inset-block-end: 45%;
+  opacity: .32;
+}
+
+.person[data-depth="mid"] {
+  --size: clamp(4.25rem, 11.6svh, 7.25rem);
+  inset-block-end: 22%;
+  opacity: .55;
+}
+
+.person[data-depth="near"] {
+  --size: clamp(5rem, 15svh, 9.75rem);
+  inset-block-end: 5%;
+  opacity: .82;
+}
+
+.cutout {
   display: block;
-  inset-block-start: .45rem;
-  inset-inline-end: 0;
-  inline-size: min(100%, 17rem);
-  block-size: 3.45rem;
-  visibility: visible;
+  inline-size: 100%;
+  block-size: 100%;
+  background: url("/studio-art/film-crew.png") var(--sprite-x, 0%) var(--sprite-y, 0%) / 300% 200% no-repeat;
 }
 
-.track[data-brief-crew-preview="dismissed"] .art { visibility: hidden; }
+.person[data-crew-role="sound"] { --sprite-x: 50%; }
+.person[data-crew-role="case"] { --sprite-x: 100%; }
+.person[data-crew-role="slate"] { --sprite-y: 100%; }
+.person[data-crew-role="tripod"] { --sprite-x: 50%; --sprite-y: 100%; }
+.person[data-crew-role="reel"] { --sprite-x: 100%; --sprite-y: 100%; }
+.person[data-leftward] .cutout { transform: scaleX(-1); }
 
-.figure { stroke-linecap: round; stroke-linejoin: round; }
-.coat { fill: var(--crew-coat); stroke: var(--crew-line); stroke-width: .85; }
-.cream { fill: var(--crew-cream); stroke: var(--crew-line); stroke-width: .85; }
-.light { fill: var(--crew-light); stroke: var(--crew-line); stroke-width: .8; }
-.mark { fill: var(--crew-light); }
-.tally { fill: var(--action, #ec4e02); }
-.floor, .detail, .screenMark { fill: none; stroke: var(--crew-line); stroke-width: 1.25; }
-.floor { stroke: var(--crew-floor); stroke-width: .9; opacity: .75; }
-.screenMark { stroke: var(--crew-cream); stroke-width: .85; }
-
-@media (min-width: 56rem) and (hover: hover) and (pointer: fine) and
-       (prefers-reduced-motion: no-preference) and (update: fast) {
-  .track:is([data-brief-crew-preview="idle"], [data-brief-crew-preview="still"]) .art {
-    animation: take-position 6s cubic-bezier(.2, .72, .32, 1) both;
-  }
-
-  .track[data-brief-crew-preview="still"] .art { animation-play-state: paused; }
+.motionButton {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-block-end: .5rem;
+  inset-inline-end: .5rem;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--studio-rule);
+  border-radius: .6rem;
+  background: var(--canvas);
+  color: var(--muted);
+  pointer-events: auto;
 }
 
-@keyframes take-position {
-  from { transform: translateX(.5rem); }
-  to { transform: translateX(0); }
+.motionButton:is(:hover, :focus-visible) { color: var(--ink); }
+
+@media (prefers-reduced-motion: no-preference) and (update: fast) {
+  .person { animation: cross var(--crossing) linear var(--elapsed) infinite; }
+  .person[data-leftward] { animation-direction: reverse; }
+  .preview[data-crew-motion="pause"] .person { animation-play-state: paused; }
+  .motionButton { display: grid; }
+}
+
+@keyframes cross {
+  from { transform: translateX(calc(-1 * var(--size))); }
+  to { transform: translateX(calc(100cqw + var(--size))); }
+}
+
+@media (max-width: 56rem) {
+  .preview { block-size: min(31svh, 11.25rem); }
+  .person[data-depth="near"] { --size: clamp(3rem, 13svw, 5.5rem); }
+  .person[data-depth="mid"] { --size: clamp(2.375rem, 10.5svw, 4.75rem); }
+  .person[data-depth="far"] { --size: clamp(1.875rem, 8svw, 3.5rem); }
+  .person[data-desktop] { display: none; }
 }
 
 @media (max-height: 39rem), (forced-colors: active) {
-  .art { display: none; }
+  .preview, .motionButton { display: none; }
 }

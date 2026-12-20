@@ -254,6 +254,10 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
     return true;
   }
 
+  function pauseCrew() {
+    if (crewPreview) setCrewState(current => current === "idle" ? "still" : current);
+  }
+
   async function chooseReferences(files: File[]) {
     if (!files.length || !ready || reading.current || busy.current) return;
     if (crewPreview) setCrewState("dismissed");
@@ -510,7 +514,7 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
             <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
             <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={prompt} autoComplete="off"
               maxLength={promptLimit} readOnly={!ready} aria-describedby="studio-prompt-guidance"
-              onFocus={crewPreview ? () => setCrewState(current => current === "idle" ? "still" : current) : undefined}
+              onFocus={crewPreview ? pauseCrew : undefined}
               onChange={event => {
                 setPrompt(event.currentTarget.value);
                 if (crewPreview) setCrewState("dismissed");
@@ -586,6 +590,7 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = ready && !reading.current && !busy.current ? "copy" : "none";
+            if (crewState === "idle") pauseCrew();
           }}
           onDrop={event => {
             if (!event.dataTransfer.types.includes("Files") && !event.dataTransfer.files.length) return;
@@ -601,7 +606,7 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
             onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = "";
               void chooseReferences(files); }} />
           <button ref={attach} type="button" className={styles.attachmentButton + " " + studioReferenceFeedbackTarget}
-            onClick={() => fileInput.current?.click()} disabled={!ready || preparing} aria-describedby="studio-reference-help">
+            onClick={() => { pauseCrew(); fileInput.current?.click(); }} disabled={!ready || preparing} aria-describedby="studio-reference-help">
             Attach files
             <AcceptedReferenceRing revision={acceptedRing.revision} />
           </button>
