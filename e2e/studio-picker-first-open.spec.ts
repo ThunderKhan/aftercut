@@ -403,3 +403,93 @@ test("another explicit ordinary Send obtains a new one-use grant without discard
     releaseSecond();
   }
 });
+
+test("reopening the ordinary picker preserves a typed public topic without rechecking providers", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 680 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  const { origin, accountStamp, grant, posts, denied } =
+    await mountQuickGeneration(context, undefined, { ordinary: true });
+  const extra = { provider: "google", model: "gemini-3.8-flash" };
+  const checked: unknown[] = [];
+  let inventory = 0;
+  let unblock!: () => void;
+  const held = new Promise<void>(resolve => { unblock = resolve; });
+  await page.route(origin + "/api/studio/provider-keys", route => {
+    inventory += 1;
+    return route.fulfill({ json: { schemaVersion: 1, ok: true, accountStamp, availableProviders: ["groq", "google"],
+      credentials: ["groq", "google"].map(provider => ({ provider, status: "stored-not-verified", version: 1 })) } });
+  });
+  await page.route(origin + "/api/studio/provider-ready", async route => {
+    const { selection } = route.request().postDataJSON();
+    checked.push(selection);
+    if (inventory === 2) {
+      await held;
+      return route.abort();
+    }
+    return route.fulfill({ json: { schemaVersion: 1, ok: true, revision: (inventory === 1 ? "a" : "b").repeat(64),
+      version: 1, selection } });
+  });
+
+  try {
+    await page.goto(origin + "/studio");
+    const privateEditor = page.getByRole("textbox", { name: "Release prompt", exact: true });
+    const privateText = "A private ending stays with this draft.";
+    const publicText = "A fictional documentary about a mountain postal route.";
+    await privateEditor.fill(privateText);
+    await page.getByRole("button", { name: "Choose model", exact: true }).press("Enter");
+    const picker = page.getByRole("region", { name: "Choose a model", exact: true });
+    const model = picker.getByRole("button", { name: "GPT-OSS 20B", exact: true });
+    await model.press("Enter");
+    const selected = page.getByRole("button", { name: "Choose model, selected GPT-OSS 20B", exact: true });
+    const editor = page.getByRole("textbox", { name: "Public topic", exact: true });
+    const send = page.getByRole("button", { name: "Send to Groq and generate", exact: true });
+    await expect(editor).toHaveValue("");
+    await editor.fill(publicText);
+    await page.clock.fastForward(46_000);
+
+    for (let reopen = 0; reopen < 2; reopen += 1) {
+      await selected.press("Enter");
+      await expect(picker).toBeVisible();
+      await expect(editor).toHaveValue(publicText);
+      await expect(model).toHaveAttribute("aria-pressed", "true");
+      await selected.press("Escape");
+    }
+    expect(inventory).toBe(1);
+    expect(checked).toEqual([grant, extra]);
+    expect(posts).toEqual([]);
+    await expect(send).toBeEnabled(); // A deliberate Send can refresh this exact pair.
+
+    await selected.press("Enter");
+    const retry = page.getByRole("button", { name: "Retry model check", exact: true });
+    await retry.press("Enter");
+    await expect.poll(() => checked.length).toBe(3);
+    await expect(editor).toHaveValue(publicText);
+    await expect(selected).toBeVisible();
+    await expect(send).toBeDisabled(); // No dispatch while grants are being verified.
+    await page.clock.fastForward(18_001);
+    await expect(page.getByText("Couldn’t check saved model access.", { exact: true })).toBeVisible();
+    unblock();
+    await expect(editor).toHaveValue(publicText);
+    await expect(model).toHaveAttribute("aria-pressed", "true");
+    await expect(send).toBeDisabled();
+    await selected.press("Escape");
+    await selected.press("Enter");
+    expect(inventory).toBe(2);
+    expect(checked).toEqual([grant, extra, grant]);
+    expect(posts).toEqual([]);
+
+    await retry.press("Enter");
+    await expect(model).toBeEnabled();
+    await expect(editor).toHaveValue(publicText);
+    await expect(send).toBeEnabled();
+    await picker.getByRole("button", { name: "Private brief (no model)", exact: true }).press("Enter");
+    await expect(privateEditor).toHaveValue(privateText);
+    expect(checked).toEqual([grant, extra, grant, grant, extra]);
+    expect(posts).toEqual([]);
+    expect(denied).toEqual([]);
+  } finally {
+    unblock();
+  }
+});

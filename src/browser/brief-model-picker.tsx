@@ -212,7 +212,7 @@ export function BriefModelPicker({
                   const parsed = providerSelection.safeParse({ provider: group.id, model: entry.id });
                   if (!parsed.success) return null;
                   const route = parsed.data;
-                  const selected = selectable && sameSelection(selection, route);
+                  const selected = (selectable || ordinaryAccess) && sameSelection(selection, route);
                   const mark = resolveInferenceIdentity(group.id, entry.id, theme).model.mark;
                   const modelMark = mark !== neutral && mark !== headingMark ? mark : null;
                   const rowId = providerId + "-" + index;

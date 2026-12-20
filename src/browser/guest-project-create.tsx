@@ -85,7 +85,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const {
     access: quickAccess, accessExpired: quickAccessExpired, checkAccess: quickCheckAccess, choose: quickChoose, canRetryAccess: quickCanRetry,
     checkStatus: quickCheckStatus, coolingDown: quickCoolingDown, readinessIssues: quickReadinessIssues,
-    checkAccessOnOpen: quickCheckOnOpen, invalidateOrdinaryModelAccess: quickInvalidateAccess,
+    checkAccessOnOpen: quickCheckOnOpen, editorSelection: quickDestination, invalidateOrdinaryModelAccess: quickInvalidateAccess,
+    pickerRefreshRequired: quickPickerRefreshRequired,
     clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
     pending: quickPending, problem: quickProblem, providerName: quickProviderName,
     refreshingSelectedAccess: quickRefreshingAccess,
@@ -96,7 +97,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   } = useQuickGeneration(mayCheckAccess, true, ordinaryByok);
   const [prompt, setPrompt] = useState("");
   // One editor, two independent buffers. Neither mode initializes or changes the other.
-  const writingForModel = Boolean(quickSelected);
+  const writingForModel = Boolean(quickDestination);
   const editorValue = writingForModel ? quickTopic : prompt;
   const [shaderFocus, setShaderFocus] = useState(false);
   const shaderFocusPlayed = useRef(false);
@@ -424,16 +425,16 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
 
   const hasVerifiedModels = quickAccess.state === "ready" && quickAccess.selections.length > 0;
-  const selectedModelLabel = getProviderCapability(quickSelected)?.displayName;
+  const selectedModelLabel = getProviderCapability(quickDestination)?.displayName;
   const activeNotice = !quickSelected && modelNotice?.access === quickAccess ? modelNotice.text : "";
   const publicLanguage = requestedOutputLanguage(quickTopic);
   const publicInput = byokPublicInput.safeParse({ topic: quickTopic, language: publicLanguage });
   const invalidPublicPrompt = writingForModel && Boolean(quickTopic.trim()) && !publicInput.success;
   const sendDisabled = !ready || preparing || quickPending || quickRefreshingAccess || saving ||
-    Boolean(quickSelected && !publicInput.success);
-  const sendLabel = quickSelected ? "Send to " + quickProviderName + " and generate" :
+    (writingForModel && (!quickSelected || quickPickerRefreshRequired || !publicInput.success));
+  const sendLabel = writingForModel ? "Send to " + quickProviderName + " and generate" :
     quickResult ? "Review generated kit" : "Generate release kit";
-  const compactResultShortcut = Boolean(quickResult && !quickSelected && stage !== "brief");
+  const compactResultShortcut = Boolean(quickResult && !writingForModel && stage !== "brief");
 
   function openGeneratedCopy() {
     setShowGeneration(true);
@@ -635,10 +636,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                 else { setPrompt(event.currentTarget.value); setError(""); }
               }}
               onKeyDown={event => {
-                if (!quickSelected || event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+                if (!writingForModel || event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
                     event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                 event.preventDefault();
-                if (event.repeat || sendDisabled || quickAccess.state !== "ready" || (!ordinaryByok && quickAccessExpired) ||
+                if (event.repeat || sendDisabled || !quickSelected || quickAccess.state !== "ready" || (!ordinaryByok && quickAccessExpired) ||
                     !quickAccess.selections.some(entry => entry.provider === quickSelected.provider && entry.model === quickSelected.model)) return;
                 generateOrNotify();
               }}
@@ -686,7 +687,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                   strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
               </button>
             </div>
-            <BriefModelPicker open={modelsOpen} onSelect={chooseBriefModel} {...(quickSelected ? { selection: quickSelected } : {})}
+            <BriefModelPicker open={modelsOpen} onSelect={chooseBriefModel} {...(quickDestination ? { selection: quickDestination } : {})}
               verifiedRoutes={quickAccess.state === "ready" ? quickAccess.selections : []}
               state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing}
               ordinaryAccess={ordinaryByok} accessMessage={quickModels.message}
@@ -705,7 +706,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               aria-label={sendLabel} title={sendLabel}
               aria-describedby={writingForModel ? "studio-public-disclosure" : undefined}
               onClick={generateOrNotify}>
-              {!quickSelected && quickResult && <span>{compactResultShortcut ? "Generated kit" : "Review generated kit"}</span>}
+              {!writingForModel && quickResult && <span>{compactResultShortcut ? "Generated kit" : "Review generated kit"}</span>}
               {!compactResultShortcut && <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>}
             </button>

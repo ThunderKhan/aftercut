@@ -44,12 +44,11 @@ type Grants = Partial<Record<Provider, OrdinaryModelGrant>>;
 export type ReadinessIssues = Partial<Record<Provider, OrdinaryReadinessIssue>>;
 type Access = { state: "closed" | "unchecked" | "checking" | "sign-in" } |
   { state: "ready"; selections: NamedProviderSelection[] };
-type Snapshot = { access: Access; stored: readonly Provider[]; grants: Grants; issues: ReadinessIssues; message: string; reuseUntil: number; retry?: true };
+type Snapshot = { access: Access; stored: readonly Provider[]; grants: Grants; issues: ReadinessIssues; message: string; reuseUntil: number; retry?: true; pickerRefreshRequired?: true };
 export type OrdinaryModelCheckStatus =
   | "idle" | "checking" | "verified" | "no-key" | "unverified" | "unavailable" | "sign-in" | "expired";
 
 const checkCooldownMs = 12_000;
-const idleRetryMs = 30_000;
 // Server grants last 60 seconds. Start the shorter window before the
 // network request so latency can never extend the client-side window.
 const grantFreshMs = 45_000;
@@ -172,16 +171,16 @@ export function useOrdinaryModelAccess(enabled: boolean) {
       const latest = current.grants[original.selection.provider];
       if (latest?.accountStamp !== original.accountStamp || latest.version !== original.version ||
           latest.selection.model !== original.selection.model) return current;
-      return { ...current, reuseUntil: Math.min(current.reuseUntil, now) };
+      return { ...current, reuseUntil: Math.min(current.reuseUntil, now), pickerRefreshRequired: true };
     });
   }
 
-  async function checkAccess(trigger: "open" | "retry", onStarted: () => void) {
+  async function checkAccess(trigger: "open" | "retry", onStarted?: () => void) {
     if (!enabled || operation.current || snapshot.access.state === "sign-in") return;
     const started = Date.now();
-    if (trigger === "open" &&
-        (snapshot.reuseUntil > started ||
-          (snapshot.access.state === "closed" && started - lastCheckStarted.current < idleRetryMs))) return;
+    // Opening is for the initial discovery only. Expiry or failure does not
+    // make ordinary browsing start a new inventory-wide provider check.
+    if (trigger === "open" && snapshot.access.state !== "unchecked") return;
     if (started - lastCheckStarted.current < checkCooldownMs) {
       setSnapshot(previous => ({ ...previous, retry: true }));
       return;
@@ -199,7 +198,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     let stored: Provider[] = [];
     function settle() {
       setSnapshot({ access: { state: "ready", selections }, grants, issues, stored,
-        reuseUntil: started + (selections.length || !stored.length ? grantFreshMs : idleRetryMs),
+        reuseUntil: selections.length ? started + grantFreshMs : 0,
         message: selections.length ? "Choose a verified model. Send shares only what you review." : stored.length ?
           "No saved key could be verified for these models." : "Add a provider key in Settings, then check model access." });
     }
@@ -218,7 +217,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     }, checkTimeoutMs);
     setSnapshot(beforeCheck("checking"));
     try {
-      onStarted();
+      onStarted?.();
       const response = await fetch("/api/studio/provider-keys", { ...network, signal });
       if (!current()) return;
       if (!response.ok) {
@@ -301,6 +300,6 @@ export function useOrdinaryModelAccess(enabled: boolean) {
 
   return { access: visible.access, groups: visible.access.state === "ready" ? pickerGroups(visible) : [],
     message: visible.message, grants: visible.grants, checkAccess, refreshSelectedAccess, markGrantUsed, requirePickerRefresh,
-    canRetry, accessExpired,
+    canRetry, accessExpired, pickerRefreshRequired: Boolean(visible.pickerRefreshRequired),
     checkStatus: checkStatusOf(visible, accessExpired), readinessIssues: visible.issues, coolingDown: enabled && cooldownUntil !== 0, reset };
 }

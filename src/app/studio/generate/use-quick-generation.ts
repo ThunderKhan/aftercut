@@ -8,7 +8,7 @@ import { useStudioScheme } from "@/browser/studio-appearance";
 import { ordinaryReadinessMessages } from "@/services/credentials/ordinary-readiness";
 import type { ProviderPickerSelection } from "@/components/inference-identity/ProviderModelPicker";
 import { byokPublicInput, byokRequest, type ByokPublicInput } from "@/services/generation/byok-quick";
-import type { NamedProviderSelection } from "@/services/generation/provider-catalog";
+import { providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
 import { resolveProviderIdentity } from "@/services/identity/registry";
 import { releaseResult, type ReleaseResult } from "@/services/release-contract";
 
@@ -42,7 +42,13 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
 
   const selected = choice && access.state === "ready" ? access.selections.find(row =>
     row.provider === choice.providerId && row.model === choice.modelId) : undefined;
-  const host = selected?.provider ?? result?.generation.provider;
+  // The destination of the public editor is an explicit choice, not proof of
+  // access: keep it visible while checking, but dispatch only with a live grant.
+  const namedChoice = ordinaryByok && choice &&
+    providerSelection.safeParse({ provider: choice.providerId, model: choice.modelId });
+  const editorSelection = namedChoice && namedChoice.success && namedChoice.data.provider !== "xai"
+    ? namedChoice.data : selected;
+  const host = editorSelection?.provider ?? result?.generation.provider;
   const providerName = host ? resolveProviderIdentity(host, "light").name : "";
   const account = vault?.kind === "ready" && vault.data.configured ? vault.data : null;
   const saved = selected && account?.accountStamp && account.availableProviders.includes(selected.provider) ?
@@ -85,7 +91,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
   function checkAccess() {
     if (operation.current || (result && !allowReplacement)) return;
     if (ordinaryByok) {
-      void ordinaryModels.checkAccess("retry", () => choose(null));
+      void ordinaryModels.checkAccess("retry", () => setProblem(""));
       return;
     }
     choose(null);
@@ -94,7 +100,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
 
   function checkAccessOnOpen() {
     if (!ordinaryByok || operation.current || (result && !allowReplacement)) return;
-    void ordinaryModels.checkAccess("open", () => choose(null));
+    void ordinaryModels.checkAccess("open");
   }
 
   function invalidateOrdinaryModelAccess(reason: "session" | "keys" = "session") {
@@ -115,6 +121,12 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     if (reason === "keys" && beforeSend) {
       if (ordinaryGrant) ordinaryModels.requirePickerRefresh(ordinaryGrant);
       setProblem("The saved key changed. Open Choose model to check access again. Nothing was sent.");
+      return;
+    }
+    if (reason === "keys") {
+      // A key change revokes the cached grants, not the public draft or its
+      // chosen destination. Discovery can run again on the next deliberate open.
+      ordinaryModels.reset();
       return;
     }
     resetSelection();
@@ -146,7 +158,8 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     }
     let payload: unknown;
     if (ordinaryByok) {
-      if (!ordinaryGrant || ordinaryGrant.selection.provider !== selected.provider || ordinaryGrant.selection.model !== selected.model ||
+      if (ordinaryModels.pickerRefreshRequired || !ordinaryGrant ||
+          ordinaryGrant.selection.provider !== selected.provider || ordinaryGrant.selection.model !== selected.model ||
           ((ordinaryGrant.used || ordinaryGrant.freshUntil <= Date.now()) && !isIntentCurrent)) {
         setProblem("Open Choose model to check access again before sending.");
         return;
@@ -277,10 +290,11 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
 
 
   return {
-    scheme, prefix, models, access, selected, providerName, saved, usingSaved, choice,
+    scheme, prefix, models, access, selected, editorSelection, providerName, saved, usingSaved, choice,
     topic, setTopic, type, setType, language, setLanguage, consent, setConsent, pending, problem, result, resultInput,
     connectKeyInput, clearCredential, setSingleUse, setProblem, choose, checkAccess, checkAccessOnOpen,
     canRetryAccess: ordinaryModels.canRetry, accessExpired: ordinaryModels.accessExpired,
+    pickerRefreshRequired: ordinaryByok && ordinaryModels.pickerRefreshRequired,
     checkStatus: ordinaryModels.checkStatus, coolingDown: ordinaryModels.coolingDown, readinessIssues: ordinaryModels.readinessIssues,
     invalidateOrdinaryModelAccess, resetSelection, submit, sendFromStudio, stopWaiting, refreshingSelectedAccess,
   };
