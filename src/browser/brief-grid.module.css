@@ -60,7 +60,19 @@
   block-size: 100%;
 }
 
-.pewter canvas:not([data-shader-ready]) { visibility: hidden; }
+.pewter canvas:not([data-shader-ready="true"]) { visibility: hidden; }
+
+/* Begin at first successful draw, not when the lazy canvas mounts. */
+@media (prefers-reduced-motion: no-preference) {
+  .pewter canvas[data-shader-ready="true"] {
+    animation: revealPewter 260ms ease-out;
+  }
+}
+
+@keyframes revealPewter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 .marks {
   background-image: var(--mark-images);
