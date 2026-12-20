@@ -94,7 +94,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const [prompt, setPrompt] = useState("");
   const [shaderFocus, setShaderFocus] = useState(false);
   const shaderFocusPlayed = useRef(false);
-  const [workspaceTouched, setWorkspaceTouched] = useState(false);
 
   function showBriefFocus() {
     if (shaderFocusPlayed.current) return;
@@ -476,8 +475,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
-        canvasBackdrop={stage === "brief" ? <BriefExactBackdrop quiet={workspaceTouched || Boolean(prompt.length ||
-          references.length || preparing || saving || quickPending || quickSelected || settingsOpen || modelsOpen)} /> : undefined}
+        canvasBackdrop={stage === "brief" ? <BriefExactBackdrop /> : undefined}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
@@ -507,7 +505,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           {activeNotice}
         </p>
 
-        <section className={styles.composer} onFocusCapture={() => setWorkspaceTouched(true)}
+        <section className={styles.composer}
           aria-labelledby="studio-brief-title">
           <BriefExactOutline focus={shaderFocus} pending={quickPending} onFocusEnd={setShaderFocus} />
           <h2 id="studio-brief-title" className="sr-only">Release brief</h2>
@@ -581,7 +579,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           </div>
         </section>
 
-        <section className={styles.attachmentPanel} onFocusCapture={() => setWorkspaceTouched(true)} aria-labelledby="studio-reference-title"
+        <section className={styles.attachmentPanel} aria-labelledby="studio-reference-title"
           data-has-reference={references.length ? "true" : undefined}
           onDragOver={event => {
             if (!event.dataTransfer.types.includes("Files")) return;

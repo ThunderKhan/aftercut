@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import grid from "./brief-grid.module.css";
 import composer from "./guest-project-create.module.css";
 
@@ -20,37 +20,13 @@ function subscribe(query: string, notify: () => void) {
 const watchMotion = (notify: () => void) => subscribe(motion, notify);
 const watchForced = (notify: () => void) => subscribe(forced, notify);
 
-export function BriefExactBackdrop({ quiet }: { quiet: boolean }) {
-  const lowMotion = useSyncExternalStore(watchMotion, getMotion, server);
+export function BriefExactBackdrop() {
+  const paused = useSyncExternalStore(watchMotion, getMotion, server);
   const forcedColors = useSyncExternalStore(watchForced, getForced, server);
-  const [settled, setSettled] = useState(false);
-  const backdrop = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const surface = backdrop.current;
-    if (!surface || forcedColors || lowMotion || quiet || settled) return;
-    // A slow first WebGL compile must not use all of the motion budget before
-    // the supplied shader has rendered anything. The grid is already usable.
-    const canvasReady = () => surface.querySelector('canvas[data-shader-ready="true"]');
-    let timer: number | undefined;
-    const start = () => {
-      if (!canvasReady() || timer !== undefined) return;
-      observer.disconnect();
-      timer = window.setTimeout(() => setSettled(true), 4800);
-    };
-    const observer = new MutationObserver(start);
-    observer.observe(surface, { attributes: true, attributeFilter: ["data-shader-ready"], childList: true, subtree: true });
-    start();
-    return () => {
-      observer.disconnect();
-      window.clearTimeout(timer);
-    };
-  }, [forcedColors, lowMotion, quiet, settled]);
-
-  const paused = lowMotion || quiet || settled;
   return (
     <div className={grid.grid} data-studio-brief-grid="" aria-hidden="true">
-      {!forcedColors && <div className={grid.pewter} ref={backdrop} data-studio-exact-pewter={paused ? "still" : "play"}>
+      {!forcedColors && <div className={grid.pewter} data-studio-exact-pewter={paused ? "still" : "play"}>
         <PewterObsidianGrid paused={paused} />
       </div>}
       <div className={grid.marks} data-studio-grid-marks="" />

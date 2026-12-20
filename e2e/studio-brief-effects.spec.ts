@@ -29,7 +29,7 @@ test("plain Brief always shows the exact idle border and focus sends nothing", a
     const draw = WebGL2RenderingContext.prototype.drawArrays;
     WebGL2RenderingContext.prototype.drawArrays = function (...args) {
       if (this.canvas instanceof HTMLCanvasElement &&
-          this.canvas.closest('[data-slot="ai-glow-border-glow"]')) {
+          this.canvas.closest('[data-slot="ai-glow-border-glow"], [data-studio-exact-pewter]')) {
         const previous = Number(this.canvas.dataset.proofDraws ?? "0");
         this.canvas.dataset.proofDraws = String(previous + 1);
       }
@@ -64,13 +64,19 @@ test("plain Brief always shows the exact idle border and focus sends nothing", a
   // Check persistence after the old transient animation would have disappeared.
   await page.waitForTimeout(6200);
   await checkVisibleBorder(idle, gl);
-  if (gl) expect(Number(await canvas.getAttribute("data-proof-draws")) - firstDraws).toBeLessThan(8);
+  if (gl) {
+    expect(Number(await canvas.getAttribute("data-proof-draws")) - firstDraws).toBeLessThan(8);
+    const backdropCanvas = background(page).locator("canvas");
+    const afterSixSeconds = Number(await backdropCanvas.getAttribute("data-proof-draws"));
+    await expect.poll(async () => Number(await backdropCanvas.getAttribute("data-proof-draws"))).toBeGreaterThan(afterSixSeconds);
+  }
+  await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "play");
   await page.evaluate(() => document.fonts.ready.then(() => true));
   const bounds = await composer.boundingBox();
   await prompt.focus();
   await checkVisibleBorder(outline(page, "focus"), gl);
   await expect(composer).toHaveCSS("outline-style", "solid");
-  await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "still");
+  await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "play");
   expect(await composer.boundingBox()).toEqual(bounds);
   await expect(outline(page, "pending")).toHaveCount(0);
   await expect(page.getByText(/Waiting for /)).toHaveCount(0);
@@ -168,7 +174,7 @@ for (const scenario of ["stop", "success", "error"] as const) {
         provider: "groq", model: "openai/gpt-oss-20b",
       } });
       expect(JSON.stringify(sent[0])).not.toMatch(/PRIVATE ONLY|PRIVATE-ATTACHMENT|private-scene/i);
-      await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "still");
+      await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", narrow ? "still" : "play");
 
       if (scenario === "stop") {
         await button("Stop waiting").click();
