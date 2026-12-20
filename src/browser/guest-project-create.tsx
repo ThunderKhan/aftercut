@@ -468,7 +468,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
         canvasBackdrop={stage === "brief"
-          ? <div className={gridStyles.grid} data-studio-brief-grid="" aria-hidden="true" /> : undefined}
+          ? <div className={gridStyles.grid} data-studio-brief-grid="" aria-hidden="true"
+              data-light-quiet={Boolean(prompt.length || references.length || preparing || saving || quickPending || quickSelected ||
+                settingsOpen || modelsOpen) || undefined}>
+              <div className={gridStyles.light} data-studio-grid-light="" />
+            </div> : undefined}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
@@ -498,7 +502,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           {activeNotice}
         </p>
 
-        <section className={styles.composer} aria-labelledby="studio-brief-title">
+        <section className={styles.composer} data-studio-brief-work="" aria-labelledby="studio-brief-title">
+          {quickPending && <svg className={styles.composerTrace} data-studio-composer-trace="" aria-hidden="true" focusable="false">
+            <rect className={styles.traceStandby} pathLength="100" />
+            <rect className={styles.traceTail} pathLength="100" />
+            <rect className={styles.traceTip} pathLength="100" />
+          </svg>}
           <h2 id="studio-brief-title" className="sr-only">Release brief</h2>
           <div className={styles.writing}>
             <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
@@ -569,7 +578,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           </div>
         </section>
 
-        <section className={styles.attachmentPanel} aria-labelledby="studio-reference-title"
+        <section className={styles.attachmentPanel} data-studio-brief-work="" aria-labelledby="studio-reference-title"
           data-has-reference={references.length ? "true" : undefined}
           onDragOver={event => {
             if (!event.dataTransfer.types.includes("Files")) return;
