@@ -72,8 +72,9 @@ test("manual stages send nothing and a failed save cannot leave an orphan draft 
   expect(await localDraftContents(page)).toEqual(before);
   await page.getByRole("list", { name: "Release progress", exact: true })
     .getByRole("button", { name: "Review & export", exact: true }).click();
-  await expect(page.getByText(title, { exact: true })).toBeVisible();
-  await expect(page.getByText(description, { exact: true })).toBeVisible();
+  const preview = page.getByRole("region", { name: "YouTube preview", exact: true });
+  await expect(preview.getByText(title, { exact: true })).toBeVisible();
+  await expect(preview.getByText(description, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Approve for export|Download as/ })).toHaveCount(0);
 
   const keepImage = page.getByRole("checkbox", { name: /Keep a resized still/ });

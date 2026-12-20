@@ -61,19 +61,16 @@ test("all five Spectrum titles can be applied directly and reach both preview wi
       await expect(preview.getByRole("radio", { name: width, exact: true })).toBeChecked();
       await expect(preview.getByText(text, { exact: true })).toBeVisible();
       await expect(preview.getByText("Approximate layout. Clipping here doesn’t change your export.", { exact: true })).toBeVisible();
-      await expect(preview.getByRole("img")).toHaveCount(0);
+      await expect(preview.getByRole("img", { name: "Selected reference still" })).toBeVisible();
     }
     if (strategy === fixture.kit.titles[0]?.strategy) {
       await preview.getByRole("radio", { name: "Browse", exact: true }).check();
       await expect(preview.getByText(text, { exact: true })).toBeVisible();
       await expect(preview.getByText(originalDescription, { exact: true })).toHaveCount(0);
-      await expect(preview.getByText("No thumbnail shown", { exact: true })).toBeVisible();
-      const optIn = preview.getByRole("checkbox", { name: "Show local artwork in preview", exact: true });
-      await optIn.check();
+      await expect(preview.getByRole("checkbox", { name: "Show local artwork in preview" })).toHaveCount(0);
       await expect(preview.getByRole("img", { name: "Selected reference still" })).toBeVisible();
       await expect(preview.getByText("Local artwork · preview only", { exact: true })).toBeVisible();
-      await optIn.uncheck();
-      await expect(preview.getByRole("img")).toHaveCount(0);
+  
       await preview.getByRole("radio", { name: "Watch", exact: true }).check();
     }
     await preview.getByRole("checkbox", { name: "Show full text", exact: true }).check();

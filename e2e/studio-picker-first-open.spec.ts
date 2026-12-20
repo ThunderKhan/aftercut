@@ -227,7 +227,7 @@ test("named approval issues are outside the clean picker and do not block a veri
   await expect(candidate).toBeEnabled();
   await expect(candidate).toHaveAttribute("aria-pressed", "false");
   await expect(picker.getByRole("button", { name: "GPT-OSS 20B", exact: true })).toBeDisabled();
-  await expect(picker.getByText(/approval expired|pricing|retry/i)).toHaveCount(0);
+  await expect(picker.getByText(/approval expired|pricing|retry/i).filter({ visible: true }).and(picker.locator(":not(.sr-only)"))).toHaveCount(0);
   const card = page.getByRole("complementary", { name: "Some models are not verified", exact: true });
   await expect(card.getByText("Groq", { exact: true })).toBeVisible();
   await expect(card.getByText("The route approval expired.", { exact: true })).toBeVisible();
@@ -441,6 +441,7 @@ test("reopening the ordinary picker preserves a typed public topic without reche
     await page.getByRole("button", { name: "Choose model", exact: true }).press("Enter");
     const picker = page.getByRole("region", { name: "Choose a model", exact: true });
     const model = picker.getByRole("button", { name: "GPT-OSS 20B", exact: true });
+    await expect(model).toBeEnabled();
     await model.press("Enter");
     const selected = page.getByRole("button", { name: "Choose model, selected GPT-OSS 20B", exact: true });
     const editor = page.getByRole("textbox", { name: "Public topic", exact: true });

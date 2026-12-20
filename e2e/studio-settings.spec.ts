@@ -173,7 +173,7 @@ test("Account keeps the email masked, edits both names, and protects unsaved cha
   await expect(first).toHaveValue("River");
   expect(writes).toBe(0);
   await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByRole("status")).toHaveText("Profile name saved.");
+  await expect(page.getByRole("status").filter({ hasText: "Profile name saved." })).toHaveText("Profile name saved.");
   expect(writes).toBe(1);
 });
 

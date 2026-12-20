@@ -119,9 +119,11 @@ test("Studio mode options remain readable at 200% text zoom", async ({ page }) =
   await expect(mode).toBeVisible();
   await expect(mode.getByRole("radio", { name: "Quick", exact: true })).toBeChecked();
   await expect(mode.getByRole("radio", { name: "Deep", exact: true })).toBeDisabled();
-  const status = mode.getByText("Not available yet", { exact: true });
-  await status.scrollIntoViewIfNeeded();
-  await expect(status).toBeInViewport({ ratio: 1 });
+  const deep = mode.getByRole("radio", { name: "Deep", exact: true });
+  await expect(deep).toHaveAccessibleDescription("Not available yet");
+  const label = mode.getByText("Deep", { exact: true });
+  await label.scrollIntoViewIfNeeded();
+  await expect(label).toBeInViewport({ ratio: 1 });
   const bounds = (await picker.boundingBox())!;
   expect(bounds.x).toBeGreaterThanOrEqual(9);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(311);

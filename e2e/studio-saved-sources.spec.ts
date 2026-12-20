@@ -21,6 +21,9 @@ async function blockUnexpectedNetwork(page: Page, origin: string) {
   const unexpected: string[] = [];
   await page.route(url => /^https?:$/u.test(url.protocol) && (url.origin !== origin || /^\/(?:api|auth)(?:\/|$)/u.test(url.pathname)), async route => {
     const url = new URL(route.request().url());
+    // Studio reads session state on navigation. Permit only the exact, bodyless same-origin probe.
+    if (url.href === origin + "/auth/session-status" && route.request().method() === "GET" &&
+        route.request().postData() === null) return route.fulfill({ json: { signedIn: false } });
     unexpected.push(route.request().method() + " " + url.origin + url.pathname);
     await route.abort();
   });

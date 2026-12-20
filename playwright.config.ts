@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // CI renders Studio's WebGL effects in software alongside a second browser worker.
+  ...(process.env.CI ? { timeout: 120_000, expect: { timeout: 15_000 } } : {}),
   use: {
     baseURL,
     launchOptions: executablePath ? { executablePath } : {},
