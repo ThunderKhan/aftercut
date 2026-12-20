@@ -11,23 +11,27 @@ type TextRecord = Extract<EvidenceRecord, { kind: "supplied" | "local-text" }>;
 type PaletteRecord = Extract<EvidenceRecord, { kind: "local-palette" }>;
 
 const id = z.uuid();
-const exactText = z.string().min(1).refine((value) => value.trim().length > 0 && value.isWellFormed());
-const idSet = z.array(id).min(1).refine((ids) => new Set(ids).size === ids.length);
+const localTextBudget = 64 * 1024;
+const sourceLimit = 64;
+const utf8 = new TextEncoder();
+const exactText = z.string().refine((value) => value.length <= 1_600 && value.trim().length > 0 && value.isWellFormed());
+const idSet = z.array(id).min(1).max(sourceLimit).refine((ids) => new Set(ids).size === ids.length);
 const selection = z.strictObject({ schemaVersion: z.literal(1), sourceIds: idSet });
 const proposal = z.strictObject({
   schemaVersion: z.literal(1),
-  excerpts: z.array(z.strictObject({ sourceRef: id, quote: exactText })),
+  excerpts: z.array(z.strictObject({ sourceRef: id, quote: exactText })).max(sourceLimit),
   interpretations: z.array(z.strictObject({
     category: z.enum(["theme", "tone", "audience"]),
     text: exactText,
     basisSourceRefs: idSet,
-  })),
-  unknowns: z.array(exactText),
+  })).max(32),
+  unknowns: z.array(exactText).max(16),
 });
 
 type EvidenceFailure =
   | "SCOPE_MISMATCH" | "INVALID_SELECTION" | "UNKNOWN_SOURCE" | "SOURCE_KIND_NOT_ALLOWED"
-  | "TEXT_SOURCE_REQUIRED" | "INVALID_PROPOSAL" | "UNSELECTED_TEXT_SOURCE" | "QUOTE_NOT_PRESENT";
+  | "TEXT_SOURCE_REQUIRED" | "INVALID_TEXT_SOURCE" | "TEXT_BUDGET_EXCEEDED"
+  | "INVALID_PROPOSAL" | "UNSELECTED_TEXT_SOURCE" | "QUOTE_NOT_PRESENT";
 const fail = (code: EvidenceFailure) => ({ ok: false as const, code });
 
 function measure(source: PaletteRecord) {
@@ -50,8 +54,9 @@ function measure(source: PaletteRecord) {
  *
  * A literal match proves that words appeared in the supplied source, not that
  * the words are true. This is not consent, a transport size guard, an approval,
- * a request encoder or a generation result. A future route must impose its own
- * qualified transport limits and authorization before passing in any proposal.
+ * a request encoder or a generation result. These limits bound a local review,
+ * not a model allowance. A future route must impose its own qualified transport
+ * limits and authorization before passing in any proposal.
  */
 export function reconcileDeepTextEvidence(
   inventory: Inventory,
@@ -65,6 +70,7 @@ export function reconcileDeepTextEvidence(
 
   const textSources = new Map<string, TextRecord>();
   const measurements: Array<ReturnType<typeof measure>> = [];
+  let remainingBytes = localTextBudget;
   for (const sourceId of selected.data.sourceIds) {
     const source = resolveLocalEvidence(inventory, currentScope, sourceId);
     if (!source.ok) return fail(source.code === "scope-mismatch" ? "SCOPE_MISMATCH" : "UNKNOWN_SOURCE");
@@ -72,6 +78,12 @@ export function reconcileDeepTextEvidence(
     switch (record.kind) {
       case "supplied":
       case "local-text":
+        // Measure only explicitly selected text. Never silently clip a source
+        // or substitute its palette, asset, URL or neighboring cue for text.
+        if (record.text.length > remainingBytes) return fail("TEXT_BUDGET_EXCEEDED");
+        if (!record.text.isWellFormed()) return fail("INVALID_TEXT_SOURCE");
+        remainingBytes -= utf8.encode(record.text).byteLength;
+        if (remainingBytes < 0) return fail("TEXT_BUDGET_EXCEEDED");
         textSources.set(record.id, record);
         break;
       case "local-palette":

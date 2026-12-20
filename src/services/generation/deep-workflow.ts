@@ -277,7 +277,9 @@ export function validateDeepDraft(raw: unknown, authorization: unknown, candidat
   if (state.phase !== "validation-ready") return denied("wrong-stage");
   if (input.data.runId !== state.id || !sameDraft(state.draft, input.data.draft)) return denied("stale");
   const record = input.data.release;
-  if (!record.ok || record.generation.mode !== "deep" || record.generation.provider !== state.scope.selection.provider ||
+  const generationAttempt = state.attempts.find(attempt => attempt.stage === "generation");
+  if (!record.ok || record.requestId !== generationAttempt?.requestId ||
+      record.generation.mode !== "deep" || record.generation.provider !== state.scope.selection.provider ||
       record.generation.model !== state.scope.selection.model || record.generation.id !== state.draft.generationId ||
       record.kit.id !== state.draft.kitId || record.kit.projectId !== state.scope.projectId ||
       record.kit.inputRevision !== state.scope.inputRevision || record.kit.approval !== "draft" ||

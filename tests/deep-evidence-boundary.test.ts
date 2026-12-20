@@ -46,6 +46,47 @@ function inventory() {
   return built.inventory;
 }
 
+it("bounds the selected UTF-8 evidence without clipping it or reading other sources", () => {
+  const large = "界".repeat(12_000);
+  const scoped = guestProject.parse({ ...project, releaseContext: { schemaVersion: 1, sources: [
+    { id: id(31), kind: "brief", value: large },
+    { id: id(32), kind: "script", value: large },
+  ] } });
+  const built = buildLocalEvidenceInventory(scoped);
+  if (!built.ok) throw new Error("Expected a valid fixture inventory");
+  const { inventory: evidence } = built;
+  const literal = { schemaVersion: 1, excerpts: [{ sourceRef: id(31), quote: large.slice(-4) }],
+    interpretations: [], unknowns: [] };
+  const choose = (...sourceIds: string[]) => ({ schemaVersion: 1, sourceIds });
+  expect(reconcileDeepTextEvidence(evidence, evidence.scope, choose(id(31)), literal)).toMatchObject({ ok: true,
+    evidence: { excerpts: [{ sourceRef: id(31), quote: large.slice(-4) }] } });
+  expect(reconcileDeepTextEvidence(evidence, evidence.scope, choose(id(31), id(32)), literal))
+    .toEqual({ ok: false, code: "TEXT_BUDGET_EXCEEDED" });
+  expect(evidence.sources.get(id(32))).toMatchObject({ text: large });
+});
+
+it("rejects oversized collections and excerpts, unpaired text, and an implicit vision downgrade", () => {
+  const current = inventory();
+  const reconcile = (chosen: unknown, candidate: unknown = proposal) =>
+    reconcileDeepTextEvidence(current, current.scope, chosen, candidate);
+  const malformed = { ...project, releaseContext: { schemaVersion: 1 as const, sources: [
+    { id: id(31), kind: "brief" as const, value: "Broken \uD800 sequence" },
+  ] } };
+  const broken = buildLocalEvidenceInventory(malformed);
+  if (!broken.ok) throw new Error("Expected a fixture inventory with malformed creator text");
+  expect(reconcileDeepTextEvidence(broken.inventory, broken.inventory.scope, { schemaVersion: 1, sourceIds: [id(31)] }, proposal))
+    .toEqual({ ok: false, code: "INVALID_TEXT_SOURCE" });
+  expect(reconcile({ ...selection, sourceIds: Array.from({ length: 65 }, (_, index) => id(100 + index)) }))
+    .toEqual({ ok: false, code: "INVALID_SELECTION" });
+  expect(reconcile({ ...selection, mode: "vision" })).toEqual({ ok: false, code: "INVALID_SELECTION" });
+  expect(reconcile(selection, { ...proposal, excerpts: [{ sourceRef: cue, quote: "X".repeat(1_601) }] }))
+    .toEqual({ ok: false, code: "INVALID_PROPOSAL" });
+  for (const [key, max] of [["excerpts", 64], ["interpretations", 32], ["unknowns", 16]] as const) {
+    expect(reconcile(selection, { ...proposal, [key]: Array.from({ length: max + 1 }, () => proposal[key][0]) }))
+      .toEqual({ ok: false, code: "INVALID_PROPOSAL" });
+  }
+});
+
 it("reports literal declared offsets and timings, separate measurements and unverified inference without dispatch", () => {
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
     throw new Error("The evidence seam must not access the network");

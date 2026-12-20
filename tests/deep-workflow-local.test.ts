@@ -105,6 +105,46 @@ it("binds an explicit edited Genome approval to Deep and validates the unchanged
   expect(final).not.toHaveProperty("release");
 });
 
+it("requires explicit continuous consent, rejects Quick or unrelated receipts, and still ends at a draft", () => {
+  const continuous = { ...consent, mode: "continue-without-approval" };
+  expect(openDeepWorkflow(authority, { ...continuous, stages: ["analysis", "generation"] }, runId, now))
+    .toEqual({ ok: false, code: "invalid" });
+  const state = next(openDeepWorkflow(authority, continuous, runId, now), "analysis-ready");
+  const analysing = next(reserveDeepStage(state, authority, analysis, now), "analysis-reserved");
+  const host = { ...authority, currentGenome: first, currentDraft: draft };
+  const ready = next(reconcileDeepStage(analysing, host, {
+    ...analysis, scope, result: "analysis-validated", genome: first, sourceIds,
+  }, now), "generation-ready");
+  expect(ready.genome.decision).toBe("continue-without-approval");
+  expect(reviewDeepGenome(ready, host, { action: "approve", runId, from: first }, now))
+    .toEqual({ ok: false, code: "wrong-stage" });
+  const generating = next(reserveDeepStage(ready, host, generation, now), "generation-reserved");
+  const continuousRelease = {
+    ...authored, context: { ...authored.context, version: first.version, approval: "draft" },
+    kit: { ...authored.kit, contextVersion: first.version },
+  };
+  const receipt = { ...generation, scope, result: "generated", draft, release: continuousRelease };
+  expect(reconcileDeepStage(generating, host, { ...receipt, release: { ...continuousRelease,
+    generation: { ...continuousRelease.generation, mode: "quick" } } }, now))
+    .toEqual({ ok: false, code: "invalid-result" });
+  expect(reconcileDeepStage(generating, host, { ...receipt, release: { ...continuousRelease,
+    context: { ...continuousRelease.context, approval: "approved" } } }, now))
+    .toEqual({ ok: false, code: "invalid-result" });
+  const reviewReady = next(reconcileDeepStage(generating, host, receipt, now), "review-ready");
+  const reviewing = next(reserveDeepStage(reviewReady, host, review, now), "review-reserved");
+  const advisoryId = uuid(7);
+  const check = next(reconcileDeepStage(reviewing, host, {
+    ...review, scope, result: "advisory-recorded", draft, advisoryId,
+  }, now), "validation-ready");
+  expect(validateDeepDraft(check, host, { runId, draft, release: { ...continuousRelease, requestId: uuid(42) } }, now))
+    .toEqual({ ok: false, code: "invalid-result" });
+  const outcome = next(validateDeepDraft(check, host, { runId, draft, release: continuousRelease }, now), "draft-ready");
+  expect(outcome.attempts.map(({ stage }) => stage)).toEqual(["analysis", "generation", "review"]);
+  expect(outcome).toMatchObject({ draft, advisoryId, genome: { ...first, decision: "continue-without-approval" } });
+  expect(continuousRelease.kit.approval).toBe("draft");
+  expect(outcome).not.toHaveProperty("release");
+});
+
 it("refuses missing or stale host authority, source mismatches, expired state, and impossible lifecycle", () => {
   expect(openDeepWorkflow(undefined, consent, runId, now)).toEqual({ ok: false, code: "no-permission" });
   expect(openDeepWorkflow({ ...authority, costPolicy: "unverified" }, consent, runId, now))
