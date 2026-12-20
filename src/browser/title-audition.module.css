@@ -258,6 +258,27 @@
   .allTitles:not([open]) { min-height: 0; }
 }
 
+/* In the Studio tray, the comparison reads as choices on the page rather
+   than cards inside a card. Keep the selected label and focus treatment. */
+.review[data-studio-inline-copy] .embedded {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  margin-block-end: .875rem;
+  padding: 0;
+}
+.embedded .card { border-color: transparent; background: transparent; }
+.embedded .card[data-selected] {
+  border-color: var(--studio-rule);
+  background: var(--studio-raised, var(--canvas));
+}
+.embedded .choose { border-color: transparent; color: var(--studio-link); }
+.embedded .choose:hover:not([aria-disabled="true"]) { text-decoration: underline; }
+.review[data-studio-inline-copy] .embedded .allTitles:not([open]) summary {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
 @media (forced-colors: active) {
   .card[data-selected] { border-color: Highlight; }
   .titlePickMark { color: Highlight; }

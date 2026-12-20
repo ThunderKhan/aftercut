@@ -461,7 +461,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
 
   const manualSave = (
     <div className={styles.manual}>
-      <p className={styles.muted}>Save in this browser without sending your brief or files to a provider.</p>
       <label className={styles.field}>
         <span>Draft name (optional)</span>
         <input value={manualTitle} maxLength={guestTopicLimit} autoComplete="off" disabled={saving}
@@ -559,7 +558,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                   {saving ? "Saving draft…" : "Save draft on this device"}
                 </button>}
                 onFieldChange={(field, value) => setManualCopy(current => ({ ...current, [field]: value }))}
-                onReview={() => moveToStage("review")} />
+                onReview={() => moveToStage("review")} onEdit={() => moveToStage("copy")} />
             </>}
           </div>
           <div ref={briefTray} className={styles.briefPane} data-studio-tray="brief">
@@ -731,7 +730,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             <h2>Titles &amp; copy</h2>
             <p className={styles.flowLabel}>Selected title</p>
             <p dir="auto">{(showGeneration ? generatedTitle : manualCopy.title).trim() || "No title selected yet."}</p>
-            {!showGeneration && <button type="button" className={styles.quiet} onClick={() => moveToStage("copy")}>Edit copy</button>}
           </section>}
         </div>
 

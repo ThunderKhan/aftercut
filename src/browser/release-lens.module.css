@@ -83,3 +83,13 @@
 .controls { margin-top:.35rem; }
 .note,.controls { font-size:.8125rem; }
 .tags { margin-top:.75rem; color:var(--studio-link); }
+
+/* The Studio tray is already the paper. Frame the release, not a second app. */
+.lens[data-studio-preview] { background: transparent; padding: 0; border-radius: 0; }
+.lens[data-studio-preview] .toolbar h4 { font-size: .875rem; letter-spacing: 0; }
+.lens[data-studio-preview] .stage {
+  margin-block: .35rem .5rem;
+  padding-block: .95rem 1rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+.lens[data-studio-preview] .stage[data-width="desktop"] .title { font-size: clamp(1.15rem, 1.65vw, 1.5rem); }

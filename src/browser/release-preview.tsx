@@ -4,18 +4,19 @@ import { useId, useState, type ReactNode } from "react";
 
 import styles from "./release-lens.module.css";
 
-export function ReleasePreview({ title, description, hashtags = "", artwork, controls }: {
+export function ReleasePreview({ title, description, hashtags = "", artwork, controls, embedded = false }: {
   title: string;
   description: string;
   hashtags?: string;
   artwork?: ReactNode;
   controls?: ReactNode;
+  embedded?: boolean;
 }) {
   const id = useId();
   const [width, setWidth] = useState<"desktop" | "phone">("desktop");
   const [full, setFull] = useState(false);
   return (
-    <section className={styles.lens} aria-labelledby={id + "-heading"}>
+    <section className={styles.lens} aria-labelledby={id + "-heading"} data-studio-preview={embedded ? "" : undefined}>
       <div className={styles.toolbar}>
         <h4 id={id + "-heading"}>YouTube preview</h4>
         <fieldset className={styles.widths}>

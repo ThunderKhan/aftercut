@@ -7,10 +7,12 @@ import { saveApprovedCopyAsBrowserDraft } from "@/browser/guest-project-create-s
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleaseSteps, type KitStage } from "@/browser/release-steps";
 import { ReleasePreview } from "@/browser/release-preview";
+import copySurface from "@/browser/release-copy-surface.module.css";
 import { StudioCopyToast, useStudioCopyToast } from "@/browser/studio-micro-feedback";
 import { TitleAudition } from "@/browser/title-audition";
 import audition from "@/browser/title-audition.module.css";
 import workbench from "@/browser/release-workbench.module.css";
+import presentation from "@/browser/studio-review-surface.module.css";
 import { ReleasePassport, PublicFields } from "@/browser/release-passport";
 import {
   approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits, initialEditorialDraft,
@@ -191,6 +193,42 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
       readiness.lengths[field].codePoints + " / " + readiness.lengths[field].limit;
   }
 
+  const exactFields = kitForExport ?? (projection?.success ? projection.data : null);
+  const leadCheck = readiness.findings.find(finding => finding.severity === "blocking")?.message ?? kit.warnings[0];
+  const reviewNotes = [...new Set([...kit.warnings, ...readiness.findings.slice(0, 5).map(finding => finding.message)])]
+    .filter(note => note !== leadCheck);
+  const exportActions = (
+    <div className={inline ? presentation.exportControls : approval.copyActions}>
+      <label className={styles.field}>
+        <span>What to copy</span>
+        <select value={copyField} disabled={!kitForExport} onChange={event => {
+          const option = copyOptions.find(([field]) => field === event.currentTarget.value);
+          if (!option) return;
+          clearActionFeedback();
+          setCopyField(option[0]);
+        }}>
+          {copyOptions.map(([field, label]) => <option key={field} value={field}>{label}</option>)}
+        </select>
+      </label>
+      <div className={inline ? presentation.exportButtons : styles.actions}>
+        <button type="button" disabled={!kitForExport} onClick={() => void copy()}>
+          Copy {publicCopyFieldNames[copyField]}
+        </button>
+        <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
+          clearActionFeedback();
+          try {
+            const receipt = downloadApprovedRelease(draft, draft.revision, format);
+            setStatus(receipt
+              ? describeReleaseDownload(receipt, "current-tab")
+              : "Approve the current revision before downloading");
+          } catch {
+            setStatus("This browser could not start the download. You can still copy the approved kit.");
+          }
+        }} />
+      </div>
+    </div>
+  );
+
   return (
     <section className={styles.review + " " + audition.review} aria-label="Edit and approve this release"
       data-studio-inline-copy={inline && stage === "copy" ? "" : undefined}>
@@ -201,7 +239,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
           {stage === "copy" ? inline ? "Choose a title and refine your copy" : "Find the right words." : stage === "preview" ? "Preview" :
             kitForExport ? "Ready to export" : "Review your kit"}
         </h2>
-        <span>{kitForExport ? "Approved" : hadApproval ? "Approval cleared" : "Draft"} · This tab only</span>
+        {(!inline || stage === "copy") && <span>{kitForExport ? "Approved" : hadApproval ? "Approval cleared" : "Draft"} · This tab only</span>}
       </div>
       <div hidden={stage !== "copy"}>
         <TitleAudition options={kit.titles.map(({ strategy, text, rationale }) => ({
@@ -213,37 +251,37 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
         />
       </div>
       <div className={workbench.desk + " " + audition.desk} data-stage={stage}>
-        {stage === "copy" && <div className={styles.writing + " " + audition.copyPanel}>
-          <header className={audition.copyHeader}>
-            {!inline && <p>YouTube release kit</p>}
+        {stage === "copy" && <div className={inline ? copySurface.surface : styles.writing + " " + audition.copyPanel}>
+          {!inline && <header className={audition.copyHeader}>
+            <p>YouTube release kit</p>
             <h3>Release copy</h3>
-          </header>
-          <div className={audition.copyBody}>
-            <div className={audition.copyMain}>
-              <div className={styles.field}>
+          </header>}
+          <div className={inline ? copySurface.surface : audition.copyBody}>
+            <div className={inline ? copySurface.document : audition.copyMain}>
+              <div className={inline ? copySurface.field + " " + copySurface.title : styles.field}>
                 <div className={styles.measure}><label htmlFor={fieldId("title")}>Selected title</label><span>{count("title")}</span></div>
                 <input {...guidanceFor("title")} value={draft.titles[draft.selectedTitle]}
                   maxLength={editorialStorageLimits.title} onChange={event =>
                     edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />
                 <FieldIssues id={fieldId("title") + "-issues"} messages={problems.title} />
               </div>
-              <div className={styles.field}>
+              <div className={inline ? copySurface.field + " " + copySurface.description : styles.field}>
                 <div className={styles.measure}><label htmlFor={fieldId("description")}>Description</label><span>{count("description")}</span></div>
-                <textarea {...guidanceFor("description")} rows={6} value={draft.description} maxLength={editorialStorageLimits.description}
+                <textarea {...guidanceFor("description")} rows={inline ? 3 : 6} value={draft.description} maxLength={editorialStorageLimits.description}
                   onChange={event => edit({ description: event.currentTarget.value })} />
                 <FieldIssues id={fieldId("description") + "-issues"} messages={problems.description} />
               </div>
             </div>
-            <div className={styles.options + " " + audition.copyMeta}
+            <div className={inline ? copySurface.metadata : styles.options + " " + audition.copyMeta}
               role={inline ? "group" : undefined} aria-labelledby={inline ? prefix + "-metadata" : undefined}>
-              {inline && <h4 id={prefix + "-metadata"} className={audition.metadataHeading}>Metadata</h4>}
-              <div className={styles.field}>
+              {inline && <h3 id={prefix + "-metadata"} className={copySurface.metadataHeading}>Metadata</h3>}
+              <div className={inline ? copySurface.field : styles.field}>
                 <div className={styles.measure}><label htmlFor={fieldId("hashtags")}>Hashtags</label><span>{count("hashtags")}</span></div>
                 <textarea {...guidanceFor("hashtags")} rows={3} value={draft.hashtags} maxLength={editorialStorageLimits.hashtags}
                   onChange={event => edit({ hashtags: event.currentTarget.value })} />
                 <FieldIssues id={fieldId("hashtags") + "-issues"} messages={problems.hashtags} />
               </div>
-              <div className={styles.field}>
+              <div className={inline ? copySurface.field : styles.field}>
                 {inline ? <div className={styles.measure}>
                   <label htmlFor={fieldId("tags")}>YouTube tags</label>
                   <span><span id={fieldId("tags") + "-hint"}>One per line</span> · {count("tags")}</span>
@@ -256,15 +294,44 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
               </div>
             </div>
           </div>
-          <div className={audition.copyFooter}>
-            <p>{inline ? "Next, review and approve this version before exporting." : "Approve the current revision to unlock copy and export."}</p>
+          <div className={inline ? copySurface.actions : audition.copyFooter}>
+            {!inline && <p>Approve the current revision to unlock copy and export.</p>}
             <button type="button" className="studio-primary" onClick={() => navigate("preview")}>
               {inline ? "Review & export" : "Preview & review"} <span aria-hidden="true">→</span>
             </button>
           </div>
           {formIssue && <p tabIndex={-1} id={prefix + "-approval-help"}>Review the four public fields and try again.</p>}
         </div>}
-        {stage === "review" && !kitForExport && <div className={approval.decision}>
+        {inline && (
+          <section className={presentation.surface} hidden={stage !== "review"}
+            aria-label={kitForExport ? "Release Passport" : "Review your release"}>
+            <ReleasePreview embedded title={selectedTitle} description={draft.description} hashtags={draft.hashtags} />
+            {exactFields && <details className={presentation.reference}>
+              <summary>Exact export fields</summary>
+              <PublicFields kit={exactFields} />
+            </details>}
+            {!kitForExport && leadCheck && <p className={presentation.check} dir="auto">{leadCheck}</p>}
+            {!kitForExport && reviewNotes.length > 0 && <details className={presentation.reference}>
+              <summary>{leadCheck ? "Other checks before export" : "Checks before export"} ({reviewNotes.length})</summary>
+              <ul role="list">{reviewNotes.map(note => <li key={note} dir="auto">{note}</li>)}</ul>
+            </details>}
+            <div className={presentation.decision}>
+              <p role={kitForExport ? "status" : undefined}>
+                {kitForExport ? "Approved in this tab" : hadApproval
+                  ? "Your edits cleared approval. Check the copy before exporting again."
+                  : "Check claims, credits and spoilers before approving."}
+              </p>
+              <div className={presentation.actions}>
+                <button type="button" className="guest-quiet" onClick={() => navigate("copy")}>Edit copy</button>
+                {!kitForExport && <button type="button" className="studio-primary" onClick={approve}>
+                  {projection?.success ? "Approve for export" : "Fix marked fields"}
+                </button>}
+              </div>
+              {kitForExport && exportActions}
+            </div>
+          </section>
+        )}
+        {!inline && stage === "review" && !kitForExport && <div className={approval.decision}>
           {projection?.success && <PublicFields kit={projection.data} />}
           {kit.warnings.map((warning, index) => <p key={index} dir="auto">{warning}</p>)}
           {readiness.findings.slice(0, 5).map((finding, index) => <p key={index}>{finding.message}</p>)}
@@ -277,37 +344,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
           </div>
         </div>}
         {stage === "review" && kitForExport && <div>
-          <ReleasePassport transient kit={kitForExport} state="approved" actions={
-            <div className={approval.copyActions}>
-              <label className={styles.field}>
-                <span>What to copy</span>
-                <select value={copyField} disabled={!kitForExport} onChange={event => {
-                  const option = copyOptions.find(([field]) => field === event.currentTarget.value);
-                  if (!option) return;
-                  clearActionFeedback();
-                  setCopyField(option[0]);
-                }}>
-                  {copyOptions.map(([field, label]) => <option key={field} value={field}>{label}</option>)}
-                </select>
-              </label>
-              <div className={styles.actions}>
-                <button type="button" disabled={!kitForExport} onClick={() => void copy()}>
-                  Copy {publicCopyFieldNames[copyField]}
-                </button>
-                <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
-                  clearActionFeedback();
-                  try {
-                    const receipt = downloadApprovedRelease(draft, draft.revision, format);
-                    setStatus(receipt
-                      ? describeReleaseDownload(receipt, "current-tab")
-                      : "Approve the current revision before downloading");
-                  } catch {
-                    setStatus("This browser could not start the download. You can still copy the approved kit.");
-                  }
-                }} />
-              </div>
-            </div>
-          } />
+          {!inline && <ReleasePassport transient kit={kitForExport} state="approved" actions={exportActions} />}
           <section className={approval.deviceCopy} aria-label="Save a browser draft">
             <p>Keep the four approved fields in a draft on this device. Approve the copy again before exporting from it.</p>
             <div className={styles.actions}>
@@ -332,13 +369,13 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
             <span>Copy approved {publicCopyFieldNames[manualCopy.field]} manually</span><textarea value={manualCopy.text} readOnly rows={5} />
           </label>}
         </div>}
-        <div className={workbench.preview + " " + audition.preview} hidden={stage === "copy"}>
-          <ReleasePreview title={draft.titles[draft.selectedTitle]} description={draft.description} hashtags={draft.hashtags} />
+        {!inline && <div className={workbench.preview + " " + audition.preview} hidden={stage === "copy"}>
+          <ReleasePreview title={selectedTitle} description={draft.description} hashtags={draft.hashtags} />
           {stage === "preview" && <div className={workbench.actions}>
             <button type="button" className="guest-quiet" onClick={() => navigate("copy")}>Edit copy</button>
             <button type="button" className="studio-primary" onClick={() => navigate("review")}>Review kit →</button>
           </div>}
-        </div>
+        </div>}
       </div>
     </section>
   );

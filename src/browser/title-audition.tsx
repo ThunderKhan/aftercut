@@ -29,10 +29,10 @@ export function TitleAudition({ options, selected, onSelect, embedded = false }:
   const selection = options.find(option => option.strategy === selected);
 
   return (
-    <section className={styles.audition} aria-labelledby={heading}>
+    <section className={styles.audition + (embedded ? " " + styles.embedded : "")} aria-labelledby={heading}>
       <div className={styles.auditionHeader}>
         <h3 id={heading}>Title audition</h3>
-        <p>{embedded ? "Pick a title to edit below, or see the other options." : "Compare two suggestions before choosing the title for your release."}</p>
+        <p>{embedded ? "Pick a title to edit below." : "Compare two suggestions before choosing the title for your release."}</p>
       </div>
       <details className={styles.allTitles}>
         <summary>All {options.length} titles</summary>

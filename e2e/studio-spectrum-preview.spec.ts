@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { chooseQuickFixtureModel, mountQuickGeneration } from "./quick-generation-fixture";
 
 test("all five Spectrum titles can be applied directly and reach both preview widths", async ({ page, context }) => {
-  test.setTimeout(65_000);
+  test.setTimeout(120_000);
   const { fixture, origin, posts, denied } = await mountQuickGeneration(context);
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto(origin + "/studio");
@@ -48,8 +48,17 @@ test("all five Spectrum titles can be applied directly and reach both preview wi
     await preview.getByRole("checkbox", { name: "Show full text", exact: true }).check();
     await expect(preview.getByText(originalDescription, { exact: true })).toBeVisible();
     await expect(button("Download TXT")).toHaveCount(0);
-    await button("Approve for export").click();
-    await expect(page.getByRole("region", { name: "Release Passport", exact: true }).getByText(text, { exact: true })).toBeVisible();
+    const approve = button("Approve for export");
+    expect((await preview.boundingBox())!.y).toBeLessThan((await approve.boundingBox())!.y);
+    const exact = page.locator("details").filter({ has: page.getByText("Exact export fields", { exact: true }) });
+    await expect(exact).toHaveJSProperty("open", false);
+    await exact.locator("summary").press("Enter");
+    await expect(exact.getByText("YouTube tags", { exact: true })).toBeVisible();
+    await exact.locator("summary").press("Enter");
+    await approve.click();
+    const approvedPreview = page.getByRole("region", { name: "Release Passport", exact: true })
+      .getByRole("region", { name: "YouTube preview", exact: true });
+    await expect(approvedPreview.getByText(text, { exact: true })).toBeVisible();
     await page.getByRole("list", { name: "Release progress" }).getByRole("button", { name: "Titles & copy", exact: true }).click();
   }
   expect(posts).toHaveLength(1);

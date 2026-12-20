@@ -27,7 +27,7 @@ test("Appearance pauses the same Studio backdrop and cannot override Reduced Mot
   await steps.getByRole("button", { name: "Titles & copy", exact: true }).press("Enter");
   await steps.getByRole("button", { name: "Review & export", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Review & export", level: 1 })).toBeFocused();
-  await expect(page.getByRole("region", { name: "Copy summary" }).getByRole("button", { name: "Edit copy", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Review and save this draft" }).getByRole("button", { name: "Edit copy", exact: true })).toBeVisible();
   expect(await canvas.evaluate((node, initial) => node === initial, original)).toBe(true);
   await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "still");
 

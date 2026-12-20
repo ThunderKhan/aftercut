@@ -111,6 +111,7 @@ for (const width of [390, 1440]) {
     await field("Description").fill(content.description);
     await field("Hashtags").fill("#NightWatch #ShortFilm");
     await field("YouTube tags").fill("short film\nlighthouse");
+    await expect(field("YouTube tags")).toHaveValue("short film\nlighthouse");
     expect(await countRecords(page)).toEqual(initial);
 
     await expect(button("Back to brief")).toHaveCount(0);
@@ -153,6 +154,7 @@ for (const width of [390, 1440]) {
     const exported = await readFile(await download.path(), "utf-8");
     expect(exported).toContain(content.title);
     expect(exported).toContain(content.description);
+    expect(exported).toContain("YouTube tags:\nshort film\nlighthouse\n");
     expect(exported).not.toContain(content.brief);
     expect(exported).not.toContain(content.draftName);
     expect(requests).toEqual([]);
