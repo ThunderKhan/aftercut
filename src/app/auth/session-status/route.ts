@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
 
-import { getPreviewAuth, getRestrictedGoogleAuth } from "@/server/auth/config";
+import { getPreviewAuth, getStudioGoogleAuth } from "@/server/auth/config";
 import { authJson, authNoStore } from "@/server/auth/http";
 import { hasMfaSessionCookie } from "@/server/auth/mfa-local";
-import { isApprovedRestrictedGoogleUser } from "@/server/auth/restricted-google";
+import { isVerifiedStudioGoogleUser } from "@/server/auth/restricted-google";
 import { createPreviewSession, createRestrictedSession, hasRestrictedSessionCookie } from "@/server/auth/session";
 import { sameOwnerOrigin } from "@/server/auth/verified-owner";
 
@@ -15,20 +15,21 @@ function status(signedIn: boolean, access?: "studio") {
 
 // Presentation hint for the profile menu only. Never grants access to any account resource.
 export async function GET(request: NextRequest) {
-  const restricted = getRestrictedGoogleAuth();
-  const config = restricted ?? getPreviewAuth();
+  const studioGoogle = getStudioGoogleAuth();
+  const config = studioGoogle ?? getPreviewAuth();
   if (!config || !sameOwnerOrigin(request, config) ||
-      !(restricted ? hasRestrictedSessionCookie(request) : hasMfaSessionCookie(request))) return status(false);
+      !(studioGoogle ? hasRestrictedSessionCookie(request) : hasMfaSessionCookie(request))) return status(false);
 
   try {
-    const session = restricted
-      ? createRestrictedSession(request, restricted)
+    const session = studioGoogle
+      ? createRestrictedSession(request, studioGoogle)
       : createPreviewSession(request, config);
     const { data: { user }, error } = await session.client.auth.getUser();
-    if (error || !user || (restricted
-      ? !isApprovedRestrictedGoogleUser(user, restricted)
+    // The same cookie can outlive a mode change, but cannot retain old access.
+    if (error || !user || (studioGoogle
+      ? !isVerifiedStudioGoogleUser(user, studioGoogle)
       : !user.confirmed_at || user.is_anonymous !== false)) return status(false);
-    const response = session.apply(status(true, restricted ? "studio" : undefined), true);
+    const response = session.apply(status(true, studioGoogle ? "studio" : undefined), true);
     response.headers.set("Cache-Control", authNoStore);
     return response;
   } catch {

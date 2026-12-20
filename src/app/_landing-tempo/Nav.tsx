@@ -7,7 +7,7 @@ import { LandingAccessLink } from "../_access/access-navigation";
 import { X } from "./icons";
 import "./landing-navigation.css";
 
-export function Nav() {
+export function Nav({ publicSignup }: { publicSignup: boolean }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
@@ -28,7 +28,7 @@ export function Nav() {
   }, [open]);
 
   return (
-    <header className="landing-nav" ref={header}
+    <header className="landing-nav" ref={header} data-public-signup={publicSignup || undefined}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
       onKeyDown={event => {
         if (open && event.key === "Escape") {
@@ -60,6 +60,7 @@ export function Nav() {
         </nav>
         <div className="top-actions">
           <LandingAccessLink className="landing-nav-login" href="/login">Log in</LandingAccessLink>
+          {publicSignup && <LandingAccessLink className="landing-nav-signup" href="/signup">Sign up</LandingAccessLink>}
           <Link className="btn" href="/studio" prefetch={false}>Open Studio</Link>
         </div>
       </div>

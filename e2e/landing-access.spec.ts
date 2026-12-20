@@ -50,6 +50,7 @@ test("desktop landing login dissolves and Back does not replay", async ({ page }
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   await waitForMotion(page);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign up", exact: true })).toHaveCount(0);
   await page.locator(".landing-nav-login").press("Enter");
   await expectDissolved(page, "/login");
   await expect(page.getByRole("heading", { name: "Sign in to Aftercut" })).toBeVisible();

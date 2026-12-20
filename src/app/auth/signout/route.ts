@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { removeEmailChallenge } from "@/server/auth/challenge";
-import { getPreviewAuth, getRestrictedGoogleAuth } from "@/server/auth/config";
+import { getPreviewAuth, getStudioGoogleAuth } from "@/server/auth/config";
 import { clearSignup, consumeSignup } from "@/server/auth/google-signup";
 import { authUnavailable, loginRedirect, sameOriginPost } from "@/server/auth/http";
 import { clearPreviewSessionCookies, clearRestrictedSessionCookies, createPreviewSession, createRestrictedSession } from "@/server/auth/session";
@@ -19,10 +19,10 @@ async function revokeLocalSession(
 }
 
 export async function POST(request: NextRequest) {
-  const restricted = getRestrictedGoogleAuth();
-  if (restricted) {
-    if (!sameOriginPost(request, restricted)) return authUnavailable();
-    const result = await revokeLocalSession(() => createRestrictedSession(request, restricted));
+  const studioGoogle = getStudioGoogleAuth();
+  if (studioGoogle) {
+    if (!sameOriginPost(request, studioGoogle)) return authUnavailable();
+    const result = await revokeLocalSession(() => createRestrictedSession(request, studioGoogle));
     return clearRestrictedSessionCookies(request, loginRedirect(result));
   }
 

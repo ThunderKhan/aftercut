@@ -3,9 +3,10 @@ import "server-only";
 import { type CookieOptions, createServerClient } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
 
-import type { PreviewAuth, RestrictedGoogleAuth } from "./config";
+import type { PreviewAuth, StudioGoogleAuth } from "./config";
 
 const cookieName = "aftercut-preview-auth";
+// Keep the existing Studio-only namespace across public/restricted modes.
 const restrictedCookieName = "aftercut-restricted-google";
 type CookieNamespace = typeof cookieName | typeof restrictedCookieName;
 // Match the pinned SSR session, legacy verifier, flow index and individual
@@ -41,11 +42,11 @@ export function createPreviewSession(request: NextRequest, config: PreviewAuth) 
   return createRequestSession(request, config, cookieName);
 }
 
-export function createRestrictedSession(request: NextRequest, config: RestrictedGoogleAuth) {
+export function createRestrictedSession(request: NextRequest, config: StudioGoogleAuth) {
   return createRequestSession(request, config, restrictedCookieName);
 }
 
-export function isolatedRestrictedSession(config: RestrictedGoogleAuth) {
+export function isolatedRestrictedSession(config: StudioGoogleAuth) {
   return sessionAdapter(config, new Map(), restrictedCookieName);
 }
 

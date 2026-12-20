@@ -262,10 +262,15 @@ test("opening the sign-up link in a new tab keeps the original page", async ({ p
 
 // Run only against the explicitly configured, disposable dev fixture on port
 // 3002. The browser intercepts the POST before it can reach any OAuth service.
-if (process.env.AFTERCUT_E2E_RESTRICTED_GOOGLE === "1") {
+const googleFixtures = [
+  ["restricted", "AFTERCUT_E2E_RESTRICTED_GOOGLE", "Use an approved Google account to sign in or create an account."],
+  ["public", "AFTERCUT_E2E_PUBLIC_GOOGLE", "Use your Google account to sign in or create an account."],
+] as const;
+for (const [mode, flag, description] of googleFixtures) {
+  if (process.env[flag] !== "1") continue;
   for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 }]) {
-    test(`restricted Google access on both pages at ${viewport.width}px`, async ({ page }) => {
-      test.setTimeout(240_000); // A cold dev fixture compiles all three visited routes.
+    test(`${mode} Google access on both pages at ${viewport.width}px`, async ({ page }, testInfo) => {
+      test.setTimeout(240_000); // A cold dev fixture compiles each visited route.
       const origin = "http://localhost:3002";
       const blockedOrigins: string[] = [];
       const posts: { path: string; body: string; origin: string | undefined }[] = [];
@@ -287,13 +292,27 @@ if (process.env.AFTERCUT_E2E_RESTRICTED_GOOGLE === "1") {
           await route.continue();
         }
       });
+      if (mode === "public") {
+        await page.goto(origin, { waitUntil: "domcontentloaded" });
+        if (viewport.width === 320 && testInfo.project.use.javaScriptEnabled !== false) {
+          await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+        }
+        const banner = page.getByRole("banner");
+        const signup = banner.getByRole("link", { name: "Sign up", exact: true });
+        await expect(signup).toBeInViewport();
+        await expect(banner.getByRole("link", { name: "Open Studio", exact: true })).toBeInViewport();
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBeLessThanOrEqual(viewport.width);
+        await signup.press("Enter");
+        await expect(page).toHaveURL(origin + "/signup");
+      }
       const entries = [["/login", "Continue as a guest"], ["/signup", "Start a guest draft"]] as const;
       for (const [path, guest] of entries) {
         await page.goto(origin + path);
         await expect(page.getByRole("link", { name: guest, exact: true })).toHaveAttribute("href", "/studio");
         const button = page.getByRole("button", { name: "Continue with Google", exact: true });
         await expect(button).toBeVisible();
-        await expect(button).toHaveAccessibleDescription("Use an approved Google account to sign in or create an account.");
+        await expect(button).toHaveAccessibleDescription(description);
         const form = button.locator("xpath=ancestor::form");
         await expect(form).toHaveAttribute("method", "post");
         await expect(form).toHaveAttribute("action", "/auth/google");

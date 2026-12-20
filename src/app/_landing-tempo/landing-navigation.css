@@ -38,7 +38,7 @@
   text-decoration: none;
 }
 .tempo-landing .landing-nav nav a:is(:hover, :focus-visible),
-.tempo-landing .landing-nav-login:is(:hover, :focus-visible),
+.tempo-landing :is(.landing-nav-login, .landing-nav-signup):is(:hover, :focus-visible),
 .tempo-landing .landing-footer nav a:is(:hover, :focus-visible) {
   color: var(--landing-action-ink);
   text-decoration: underline;
@@ -72,6 +72,21 @@
   }
   .tempo-landing .landing-nav nav[data-open=true] { display: grid; gap: 4px; }
   .tempo-landing .landing-nav nav a.mobile-login { display: flex; }
+}
+
+/* Keep both entry actions visible when the public-preview header is narrow. */
+@container landing-header (max-width: 25rem) {
+  .tempo-landing .landing-nav[data-public-signup] .nav-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 8px;
+  }
+  .tempo-landing .landing-nav[data-public-signup] .nav-toggle { grid-column: 2; }
+  .tempo-landing .landing-nav[data-public-signup] .top-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+    gap: 16px;
+  }
 }
 
 /* A narrow text measure (including larger browser text) cannot fit all

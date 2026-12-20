@@ -36,13 +36,14 @@ function fieldError(input: HTMLInputElement) {
   }
 }
 
-export function RestrictedGoogleForm() {
+export function StudioGoogleForm({ publicSignup }: { publicSignup: boolean }) {
   const hint = useId();
   return (
     <div className={styles.actions}>
       <GoogleForm action="/auth/google" label="Continue with Google" description={hint} />
       <p id={hint} className={styles.notice}>
-        Use an approved Google account to sign in or create an account.
+        {publicSignup ? "Use your Google account to sign in or create an account."
+          : "Use an approved Google account to sign in or create an account."}
       </p>
     </div>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getPublicGoogleAuth } from "@/server/auth/config";
 import { MotionProvider } from "./_landing-tempo/MotionProvider";
 import { Nav } from "./_landing-tempo/Nav";
 import { Footer } from "./_landing-tempo/Footer";
@@ -18,7 +19,7 @@ export default function Home() {
   return (
     <MotionProvider>
       <a className="skip" href="#content">Skip to content</a>
-      <Nav />
+      <Nav publicSignup={Boolean(getPublicGoogleAuth())} />
       <div id="content" tabIndex={-1}>
         <main aria-label="Aftercut Studio">
           <Hero />

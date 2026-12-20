@@ -3,7 +3,7 @@ import "server-only";
 import type { Session, User } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { normalizeEmail, type RestrictedGoogleAuth } from "./config";
+import { normalizeEmail, type StudioGoogleAuth } from "./config";
 import { singleGoogleIdentity } from "./google-oauth";
 import type { createPreviewSession } from "./session";
 
@@ -24,24 +24,42 @@ const claimsSchema = z.object({
   amr: z.array(z.object({ method: z.string(), timestamp: z.int() })),
 });
 
+// Match the public pre-create SQL's provider-email comparison, not the
+// narrower manual email form. Its C collation folds ASCII only and doesn't trim.
+function normalizePublicGoogleEmail(value: string) {
+  if (value.length > 508 || !/^[^@]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/u.test(value)) return undefined;
+  const characters = [...value];
+  if (characters.length > 254 || characters.some(character => character <= "\x20" || character === "\x7f")) return undefined;
+  return value.replace(/[A-Z]/gu, upper => upper.toLowerCase());
+}
+
 // Only call with Supabase's authoritative User. The Google provider identity
 // and confirmed account email must agree. User-editable metadata grants no
 // access, and a different or linked identity never qualifies.
-export function isApprovedRestrictedGoogleUser(user: User, config: RestrictedGoogleAuth): boolean {
-  const { subject, email } = config.restricted;
-  const details = singleGoogleIdentity(user, subject)?.identity_data;
+export function isVerifiedStudioGoogleUser(user: User, config: StudioGoogleAuth): boolean {
+  const identity = singleGoogleIdentity(user);
+  const details = identity?.identity_data;
+  const normalize = "restricted" in config ? normalizeEmail : normalizePublicGoogleEmail;
+  const email = typeof user.email === "string" ? normalize(user.email) : undefined;
 
-  return Boolean(
-    user.is_anonymous === false && typeof user.confirmed_at === "string" && user.confirmed_at.length > 0 &&
-    typeof user.email_confirmed_at === "string" && user.email_confirmed_at.length > 0 &&
-    uuid.safeParse(user.id).success && typeof user.email === "string" && normalizeEmail(user.email) === email &&
-    details?.email_verified === true && typeof details.email === "string" && normalizeEmail(details.email) === email,
-  );
+  if (!identity || !email || user.is_anonymous !== false ||
+      typeof user.confirmed_at !== "string" || !user.confirmed_at ||
+      typeof user.email_confirmed_at !== "string" || !user.email_confirmed_at ||
+      !uuid.safeParse(user.id).success || details?.email_verified !== true ||
+      typeof details.email !== "string" || normalize(details.email) !== email) return false;
+
+  if ("restricted" in config) {
+    return identity.id === config.restricted.subject && email === config.restricted.email;
+  }
+
+  // Google defines a case-sensitive subject up to 255 ASCII characters.
+  // Match the pre-create gate's printable, non-space ASCII policy.
+  return config.publicGoogle === true && /^[!-~]{1,255}$/u.test(identity.id);
 }
 
 // OAuth freshness is a callback requirement, not a bound on a valid session's
 // lifetime. AAL1 is enough to sign in here, not to access privileged routes.
-function matchesRestrictedGoogleClaims(input: unknown, config: RestrictedGoogleAuth, userId: string, now: number) {
+function matchesStudioGoogleClaims(input: unknown, config: StudioGoogleAuth, userId: string, now: number) {
   const parsed = claimsSchema.safeParse(input);
   if (!parsed.success) return false;
   const { iss, sub, iat, exp, amr } = parsed.data;
@@ -54,7 +72,7 @@ function matchesRestrictedGoogleClaims(input: unknown, config: RestrictedGoogleA
 }
 
 type Promotion = {
-  config: RestrictedGoogleAuth;
+  config: StudioGoogleAuth;
   exchanged: { user: User | null; session: Session | null };
   session: ReturnType<typeof createPreviewSession>;
   now?: number;
@@ -62,7 +80,7 @@ type Promotion = {
 
 // 'session' is a fresh, empty adapter. Never apply the exchange adapter's
 // session cookies: its response may contain Google provider credentials.
-export async function promoteRestrictedGoogleSession({ config, exchanged, session, now }: Promotion): Promise<boolean> {
+export async function promoteStudioGoogleSession({ config, exchanged, session, now }: Promotion): Promise<boolean> {
   const candidate = exchanged.session;
   const userId = exchanged.user?.id;
   if (!candidate || !userId || candidate.user?.id !== userId ||
@@ -71,10 +89,10 @@ export async function promoteRestrictedGoogleSession({ config, exchanged, sessio
   const { access_token, refresh_token } = candidate;
   const verified = await session.client.auth.getUser(access_token);
   const user = verified.data.user;
-  if (verified.error || !user || user.id !== userId || !isApprovedRestrictedGoogleUser(user, config)) return false;
+  if (verified.error || !user || user.id !== userId || !isVerifiedStudioGoogleUser(user, config)) return false;
 
   const signed = await session.client.auth.getClaims(access_token);
-  if (signed.error || !matchesRestrictedGoogleClaims(signed.data?.claims, config, userId, now ?? Date.now())) return false;
+  if (signed.error || !matchesStudioGoogleClaims(signed.data?.claims, config, userId, now ?? Date.now())) return false;
 
   // For a valid, unexpired token the SDK gets the authoritative User again
   // and constructs a Supabase-only session with exactly the supplied tokens.
@@ -82,8 +100,8 @@ export async function promoteRestrictedGoogleSession({ config, exchanged, sessio
   const promotedSession = promoted.data.session;
   const promotedUser = promoted.data.user;
   return Boolean(
-    !promoted.error && promotedUser?.id === userId && isApprovedRestrictedGoogleUser(promotedUser, config) &&
-    promotedSession?.user?.id === userId && isApprovedRestrictedGoogleUser(promotedSession.user, config) &&
+    !promoted.error && promotedUser?.id === userId && isVerifiedStudioGoogleUser(promotedUser, config) &&
+    promotedSession?.user?.id === userId && isVerifiedStudioGoogleUser(promotedSession.user, config) &&
     promotedSession.access_token === access_token && promotedSession.refresh_token === refresh_token &&
     promotedSession.provider_token == null && promotedSession.provider_refresh_token == null,
   );

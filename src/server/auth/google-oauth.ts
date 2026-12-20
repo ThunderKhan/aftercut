@@ -21,13 +21,14 @@ export function isGooglePkceDestination(url: URL, auth: PreviewAuth, callbackPat
 // Call only on the authoritative Supabase User. This matches the provider
 // link, not account eligibility: callers still apply their own confirmation,
 // email and ownership rules.
-export function singleGoogleIdentity(user: User, subject: string) {
+export function singleGoogleIdentity(user: User, expectedSubject?: string) {
   const identities = user.identities;
   const providers = user.app_metadata?.providers;
   if (user.app_metadata?.provider !== "google" ||
       !Array.isArray(providers) || providers.length !== 1 || providers[0] !== "google" ||
       !Array.isArray(identities) || identities.length !== 1) return null;
   const identity = identities[0];
-  return identity?.provider === "google" && identity.user_id === user.id && identity.id === subject &&
-    identity.identity_data?.sub === subject ? identity : null;
+  return identity?.provider === "google" && identity.user_id === user.id &&
+    typeof identity.id === "string" && identity.id.length > 0 && identity.identity_data?.sub === identity.id &&
+    (expectedSubject === undefined || identity.id === expectedSubject) ? identity : null;
 }
