@@ -27,7 +27,7 @@ async function countSaved(page: Page) {
 // The deployed route is intentionally incapable of this ready state without
 // an authorized owner. Exercise the real components and IndexedDB on an isolated
 // synthetic origin with network denied, not by switching on the production gate.
-test("approved generated copy can become an independent unapproved browser draft", async ({ page, context }) => {
+test("approved generated copy can become an independent approved browser draft", async ({ page, context }) => {
   test.setTimeout(90_000);
   const { fixture, origin, posts, denied, grant, accountStamp } = await mountQuickGeneration(context, {
     latencyMs: 137, usage: { inputTokens: 0, outputTokens: 44 },
@@ -93,7 +93,10 @@ test("approved generated copy can become an independent unapproved browser draft
   expect(artwork).toHaveLength(0);
   expect(projects[0]).not.toHaveProperty("releaseContext");
   expect(projects[0]).not.toHaveProperty("textSources");
-  expect(kits[0]).toMatchObject({ draft: { title: selectedTitle, description: editedDescription, approvedRevision: null } });
+  expect(kits[0]).toMatchObject({ draft: { title: selectedTitle, description: editedDescription, revision: expect.any(String) } });
+  expect(kits[0].draft.approvedRevision).toBe(kits[0].draft.revision);
+  expect(kits[0].inputRevision).toBe(projects[0].revision);
+  expect(kits[0].ownerId).toBe(projects[0].owner.id);
   const persisted = JSON.stringify({ projects, kits });
   for (const forbidden of [privateBrief, privateFile, publicTopic, grant.model, accountStamp, fixture.generation.id, fixture.kit.titles[1]!.text]) {
     expect(persisted).not.toContain(forbidden);
@@ -106,6 +109,10 @@ test("approved generated copy can become an independent unapproved browser draft
   await expect(draft.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(selectedTitle, { timeout: 20_000 });
   await expect(draft.getByText("Generation details", { exact: true })).toHaveCount(0);
   await expect(draft.getByRole("textbox", { name: "Description", exact: true })).toHaveValue(editedDescription);
+  await draft.getByRole("button", { name: "Review & export", exact: true }).click();
+  await expect(draft.getByRole("button", { name: "Download TXT", exact: true })).toBeEnabled();
+  await draft.getByRole("button", { name: "Release copy", exact: true }).click();
+  await draft.getByRole("textbox", { name: "Title", exact: true }).fill("A revised title");
   await draft.getByRole("button", { name: "Review & export", exact: true }).click();
   await expect(draft.getByRole("button", { name: "Download TXT", exact: true })).toHaveCount(0);
   await expect(draft.getByRole("button", { name: "Approve for export", exact: true })).toBeVisible();

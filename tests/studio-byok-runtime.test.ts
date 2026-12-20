@@ -274,4 +274,27 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
     expect(JSON.stringify(body)).not.toContain(privateValue);
   expect(fakeTransport).toHaveBeenCalledTimes(2);
   expect(mock.vendor).toHaveBeenCalledTimes(2);
+
+  // Renewal requires a distinct, deliberately undated operator policy. A
+  // dated entry with the marker is invalid even when it would still work.
+  vi.advanceTimersByTime(10_001);
+  rows[0].policy.renewal = "verified-direct-byok-v1";
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify(rows));
+  const ambiguous = await POST(req("ready", checkedModel));
+  expect(await ambiguous.json()).toMatchObject({ code: "NOT_READY", reason: "approval-invalid" });
+  expect(mock.catalog).toHaveBeenCalledTimes(4);
+
+  delete rows[0].policy.expiresAt;
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify(rows));
+  const verified = await POST(req("ready", checkedModel));
+  expect(verified.status).toBe(200);
+  const direct = await verified.json() as { revision: string };
+  const directRequest = () => req("generate", { ...checkedModel, revision: direct.revision,
+    consent: true, input: { topic: "A fictional film.", language: "en" } });
+  expect((await POST(directRequest())).status).toBe(200);
+  const lease = mock.prepare.mock.calls.at(-1)?.[2];
+  expect(lease).toEqual({ ...JSON.parse(permits)[0].policy,
+    expiresAt: new Date(Date.now() + 60_000).toISOString() });
+  expect((await POST(directRequest())).status).toBe(409);
+  expect(mock.vendor).toHaveBeenCalledTimes(3);
 }, 20_000);

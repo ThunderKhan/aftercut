@@ -170,7 +170,7 @@ for (const scenario of ["stop", "success", "error"] as const) {
         provider: "groq", model: "openai/gpt-oss-20b",
       } });
       expect(JSON.stringify(sent[0])).not.toMatch(/PRIVATE ONLY|PRIVATE-ATTACHMENT|private-scene/i);
-      await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", narrow ? "still" : "play");
+      await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "still");
 
       if (scenario === "stop") {
         await button("Stop waiting").click();

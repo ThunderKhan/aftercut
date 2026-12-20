@@ -41,8 +41,8 @@ export const studioModelAccessCardId = "studio-model-access-card";
 
 const issueProviders = [["groq", "Groq"], ["google", "Gemini"], ["openrouter", "OpenRouter"]] as const;
 const issueCopy = {
-  "approval-required": { text: "This route needs operator approval." },
-  "approval-expired": { text: "The route approval expired." },
+  "approval-required": { text: "Access needs approval from the Studio owner.", settings: true },
+  "approval-expired": { text: "Connection expired. Ask the Studio owner to renew access.", settings: true },
   "approval-invalid": { text: "The route approval does not match this setup." },
   "key-mismatch": { text: "The saved key does not match the approved key.", settings: true },
   "key-unavailable": { text: "Could not read the saved key.", settings: true },
@@ -265,12 +265,11 @@ export function BriefModelPicker({
               aria-labelledby="studio-brief-deep-label" aria-describedby="studio-brief-deep-status" />
             <span className={styles.modeFace}>
               <span id="studio-brief-deep-label">Deep</span>
-              <span className="sr-only" id="studio-brief-deep-status">Not available yet</span>
+              <span className={styles.soon} id="studio-brief-deep-status">Not available yet</span>
             </span>
           </label>
         </div>
       </fieldset>
-    </section>
     <aside id={studioModelAccessCardId} className={styles.accessCard} hidden={!showCard}
       aria-labelledby={studioModelAccessCardId + "-title"}>
       <h3 id={studioModelAccessCardId + "-title"} className={legacyCheck ? "sr-only" : undefined}>{cardTitle}</h3>
@@ -291,9 +290,10 @@ export function BriefModelPicker({
             onCheckAccess();
           }}>{legacyCheck ? "Check access" : "Retry"}</button>}
         {showSettings && <Link href="/settings" prefetch={false} className={styles.accessAction}
-          onNavigate={onSettingsNavigate}>Settings</Link>}
+          onNavigate={onSettingsNavigate}>Manage keys</Link>}
       </div>}
     </aside>
+    </section>
     </>
   );
 }

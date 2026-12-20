@@ -8,8 +8,10 @@ import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefExactBackdrop, BriefExactOutline } from "@/browser/brief-exact-shaders";
+import { StudioRecovery } from "@/browser/studio-recovery";
+import { appendBriefPublicCue, briefImageColorCue, briefReferenceExcerpt } from "@/services/generation/brief-public-cues";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
-import { BriefModelPicker, studioModelAccessCardId } from "@/browser/brief-model-picker";
+import { BriefModelPicker } from "@/browser/brief-model-picker";
 import {
   briefReferenceAccept, prepareBriefReferenceFiles,
   type BriefReference, type BriefReferenceIssue,
@@ -120,6 +122,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
   const [hasOpenedCopy, setHasOpenedCopy] = useState(false);
   const [showGeneration, setShowGeneration] = useState(false);
+  const [generatedCopy, setGeneratedCopy] = useState<ManualCopyFields | null>(null);
   const [generatedTitle, setGeneratedTitle] = useState("");
   const [manualCopy, setManualCopy] = useState<ManualCopyFields>({ title: "", description: "", hashtags: "", tags: "" });
   const [manualTitle, setManualTitle] = useState("");
@@ -183,7 +186,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     if (!modelsOpen) return;
     const trigger = modelTrigger.current;
     const picker = document.getElementById(modelPickerId);
-    const card = document.getElementById(studioModelAccessCardId);
     const preferredWidthRem = 14.5;
     const composer = trigger?.closest("section");
     if (!trigger || !picker || !composer) return;
@@ -196,9 +198,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     function positionPicker() {
       if (!trigger || !picker || !composer) return;
       const anchor = trigger.getBoundingClientRect();
-      const visibleCard = card && !card.hidden ? card : null;
-      if (card && !visibleCard) card.style.visibility = "hidden";
-      const groupAnchor = visibleCard ? composer.getBoundingClientRect() : anchor;
       const left = viewport?.offsetLeft ?? 0;
       const top = viewport?.offsetTop ?? 0;
       const width = viewport?.width ?? document.documentElement.clientWidth;
@@ -213,52 +212,31 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
 
       const minTop = top + inset;
       const maxBottom = Math.max(minTop, top + height - inset);
-      const belowStart = Math.min(maxBottom, Math.max(minTop, groupAnchor.bottom + gap));
-      const aboveEnd = Math.max(minTop, Math.min(maxBottom, groupAnchor.top - gap));
+      const belowStart = Math.min(maxBottom, Math.max(minTop, anchor.bottom + gap));
+      const aboveEnd = Math.max(minTop, Math.min(maxBottom, anchor.top - gap));
       const availableBelow = maxBottom - belowStart;
       const availableAbove = aboveEnd - minTop;
-      const sideWidth = 13 * rootFontSize;
-      const canPlaceLeft = panelLeft - minLeft >= sideWidth + gap;
-      const canPlaceRight = left + width - inset - panelLeft - panelWidth >= sideWidth + gap;
-      const stack = Boolean(visibleCard && !canPlaceLeft && !canPlaceRight);
-      let cardHeight = 0;
-      if (visibleCard) {
-        visibleCard.style.inlineSize = (stack ? panelWidth : sideWidth) + "px";
-        cardHeight = visibleCard.scrollHeight + visibleCard.offsetHeight - visibleCard.clientHeight;
-      }
-      const preferredHeight = picker.scrollHeight + picker.offsetHeight - picker.clientHeight + (stack ? cardHeight + gap : 0);
-      // On a phone, reserve space for the card and keep the two pieces on the same side of the trigger.
+      const preferredHeight = picker.scrollHeight + picker.offsetHeight - picker.clientHeight;
       const usefulBelow = Math.max(16 * rootFontSize, preferredHeight - 3 * rootFontSize);
       const above = availableBelow < Math.min(preferredHeight, usefulBelow) && availableAbove > availableBelow;
       const room = above ? availableAbove : availableBelow;
-      const stackedHeight = stack ? Math.min(cardHeight, room * .48) : 0;
-      const reserved = stack ? Math.min(room, stackedHeight + gap) : 0;
-      picker.style.maxBlockSize = Math.max(0, room - reserved) + "px";
+      picker.style.maxBlockSize = Math.max(0, room) + "px";
       const pickerHeight = picker.getBoundingClientRect().height;
-      const pickerTop = above ? aboveEnd - pickerHeight - reserved : belowStart;
+      const pickerTop = above ? aboveEnd - pickerHeight : belowStart;
       picker.style.top = pickerTop + "px";
-      if (visibleCard) {
-        visibleCard.style.maxBlockSize = (stack ? stackedHeight : maxBottom - minTop) + "px";
-        const sideTop = Math.max(minTop, Math.min(pickerTop, maxBottom - visibleCard.getBoundingClientRect().height));
-        visibleCard.style.top = (stack ? pickerTop + pickerHeight + gap : sideTop) + "px";
-        visibleCard.style.left = (stack ? panelLeft : canPlaceLeft ? panelLeft - gap - sideWidth : panelLeft + panelWidth + gap) + "px";
-        if (visibleCard.scrollHeight > visibleCard.clientHeight) visibleCard.tabIndex = 0;
-        else visibleCard.removeAttribute("tabindex");
-        visibleCard.style.visibility = "visible";
-      }
       // Let keyboard users scroll even if this view has no selectable routes.
       if (picker.scrollHeight > picker.clientHeight) picker.tabIndex = 0;
       else if (document.activeElement === picker) picker.tabIndex = -1;
       else picker.removeAttribute("tabindex");
     }
     function schedulePosition(event?: Event) {
-      if (event?.target instanceof Node && (picker?.contains(event.target) || card?.contains(event.target))) return;
+      if (event?.target instanceof Node && picker?.contains(event.target)) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(positionPicker);
     }
     function dismissOutside(event: Event) {
       if (!(event.target instanceof Node) ||
-        trigger?.contains(event.target) || picker?.contains(event.target) || card?.contains(event.target)) return;
+        trigger?.contains(event.target) || picker?.contains(event.target)) return;
       setModelsOpen(false);
     }
 
@@ -267,7 +245,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     observer.observe(composer);
     observer.observe(trigger);
     observer.observe(picker);
-    if (card) observer.observe(card);
     briefPane?.addEventListener("animationend", schedulePosition);
     window.addEventListener("resize", schedulePosition);
     window.addEventListener("scroll", schedulePosition, true);
@@ -428,6 +405,17 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const activeNotice = !quickSelected && modelNotice?.access === quickAccess ? modelNotice.text : "";
   const publicLanguage = requestedOutputLanguage(quickTopic);
   const publicInput = byokPublicInput.safeParse({ topic: quickTopic, language: publicLanguage });
+  const cues = writingForModel ? [
+    { id: "brief", name: "Brief", text: briefReferenceExcerpt(prompt) },
+    ...references.map(item => {
+      const source = item.prepared;
+      if ("artwork" in source) return { id: item.id, name: item.name,
+        text: briefImageColorCue(source.artwork.palette.map(color => color.hex)) };
+      const first = source.spans[0];
+      return { id: item.id, name: item.name, text: first ?
+        briefReferenceExcerpt(source.text.slice(first.start, first.end)) : null };
+    }),
+  ].filter(item => item.text) : [];
   const invalidPublicPrompt = writingForModel && Boolean(quickTopic.trim()) && !publicInput.success;
   const sendDisabled = !ready || preparing || quickPending || quickRefreshingAccess || saving ||
     (writingForModel && (!quickSelected || quickPickerRefreshRequired || !publicInput.success));
@@ -468,6 +456,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
         quickAccess.state === "spent" ? "Generation isn’t available for this account right now." :
         "No models available here.";
       showModelNotice(message);
+      if (hasVerifiedModels || (mayCheckAccess && quickAccess.state === "unchecked")) {
+        modelTrigger.current?.focus();
+        setModelsOpen(true);
+      }
       return;
     }
     if (!publicInput.success) return;
@@ -540,7 +532,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
-        canvasBackdrop={<BriefExactBackdrop />}
+        canvasBackdrop={<BriefExactBackdrop intensity={stage !== "brief" ? "work" : prompt || quickTopic || references.length ? "writing" : "idle"} />}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
@@ -586,7 +578,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               <AccountQuickReview key={quickResult.requestId + ":" + quickResult.kit.id} kit={quickResult.kit} inline={{
                 stage: stage === "review" ? "review" : "copy",
                 onStageChange: moveToStage,
-                onTitleSummary: setGeneratedTitle,
+                onTitleSummary: setGeneratedTitle, onCopyChange: setGeneratedCopy,
                 artwork: showGeneration ? reviewArtwork : undefined,
               }} />
               {hasManualEdits && !quickProblem && <button className="guest-quiet" type="button" onClick={openManualCopy}>
@@ -640,16 +632,16 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                     !quickAccess.selections.some(entry => entry.provider === quickSelected.provider && entry.model === quickSelected.model)) return;
                 generateOrNotify();
               }}
-              placeholder="Describe your release…" />
+              placeholder={writingForModel ? "Write the public topic to send…" : "Describe your release…"} />
             <p className={invalidPublicPrompt ? styles.publicGuidance : "sr-only"} id="studio-prompt-guidance">
               {writingForModel ? "One line, up to " + byokTopicLength + " characters. Leave out links and keys." :
                 "Your brief and files stay on this device."}
             </p>
-            {writingForModel && <p className="sr-only" id="studio-public-disclosure">
+            {writingForModel && <p className={styles.disclosure} id="studio-public-disclosure">
               Public topic goes to {quickProviderName} for {publicLanguage === "hi" ? "Hindi" : "English"} output.
-              {" "}Your brief and files stay here. Check pricing and data terms.
-              {" "}{ordinaryByok ? "Every send needs its own verified approval; check provider usage after a failed request." : "Failed attempts count."}
-              {" "}Enter sends a valid topic. Shift+Enter adds a line break; remove line breaks before sending.
+              {" "}Only this topic and language are shared. Files stay local. Provider terms and costs apply.
+              {" "}{ordinaryByok ? "Check usage after failed requests." : "Failed attempts count."}
+              {" "}Enter sends. Keep the topic on one line.
             </p>}
           </div>
           {!ordinaryByok && writingForModel && !quickPending && <div className={styles.publicCredential}>
@@ -670,7 +662,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           <div className={styles.toolbar} data-compact-result={compactResultShortcut ? "" : undefined} onKeyDown={event => {
             if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement)) return;
             if (event.target !== modelTrigger.current &&
-                !event.target.closest("#" + modelPickerId + ", #" + studioModelAccessCardId)) return;
+                !event.target.closest("#" + modelPickerId)) return;
             event.preventDefault();
             event.stopPropagation();
             closeModelPicker();
@@ -719,6 +711,25 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </div>
         </section>
 
+        {writingForModel && cues.length > 0 && <details className={styles.contextTools}>
+          <summary>Choose details to add to the public topic</summary>
+          <p>Review these short excerpts and colors. Adding text only edits the topic. Remove anything private before sending.</p>
+          {cues.map(({ id, name, text }) => {
+            if (!text) return null;
+            const next = quickTopic.trim() ? appendBriefPublicCue(quickTopic, text) : { ok: true as const, topic: text };
+            return <div key={id}>
+              <bdi>{name}</bdi><p dir="auto">{text}</p>
+              <button type="button" disabled={!next.ok || quickPending || quickRefreshingAccess} onClick={() => {
+                if (!next.ok) return;
+                cancelSendIntent();
+                quickSetTopic(next.topic);
+                quickSetProblem("");
+                briefInput.current?.focus();
+              }}>{next.ok ? "Add to topic" : next.reason === "duplicate" ? "Already included" :
+                next.reason === "length" ? "Shorten the topic first" : "Check the topic first"}</button>
+            </div>;
+          })}
+        </details>}
         <section className={styles.attachmentPanel} aria-labelledby="studio-reference-title"
           data-has-reference={references.length ? "true" : undefined}
           onDragOver={event => {
@@ -791,7 +802,29 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </ul>}
           {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
-
+        <div className={styles.contextTools}>
+          {stage === "brief" && !quickPending && <button type="button" onClick={openManualCopy} disabled={!ready || saving || preparing}>
+            {hasManualEdits ? "Return to manual copy" : "Write without AI"}
+          </button>}
+          <details>
+            <summary>Draft recovery</summary>
+            <StudioRecovery blocked={saving || preparing || quickPending || references.length > 0}
+              value={{ brief: prompt, name: manualTitle, topic: quickTopic, manual: manualCopy, generated: generatedCopy }}
+              onRestore={data => {
+                cancelSendIntent();
+                setPrompt(data.brief);
+                setManualTitle(data.name);
+                quickSetTopic(data.topic);
+                setManualCopy(data.manual);
+                setGeneratedCopy(data.generated);
+                briefInput.current?.focus();
+              }} />
+            {!quickResult && generatedCopy && <button type="button" disabled={hasManualEdits} onClick={() => {
+              setManualCopy(generatedCopy);
+              openManualCopy();
+            }}>Use recovered generated copy</button>}
+          </details>
+        </div>
           </div>
           {stage === "review" && <section ref={titlesTray} className={styles.flowSummary} data-studio-tray="titles" aria-label="Copy summary">
             <h2>Titles &amp; copy</h2>

@@ -1,23 +1,41 @@
 import type { prepareArtwork } from "@/browser/prepare-artwork";
 import { GuestProjectError, guestKey, manualCopyKey, transact, type StoreName } from "@/browser/guest-project-db";
 import { artworkMetadata, inspectArtwork, MAX_NORMALIZED_BYTES } from "@/services/artwork";
-import { manualCopyDraft, manualCopyFields, publicKit, type ManualCopyFields, type PublicKit } from "@/services/editorial-kit";
+import { approvedPublicKit, manualCopyDraft, manualCopyFields, manualCopyProjection, type EditorialDraft, type ManualCopyFields, type PublicKit } from "@/services/editorial-kit";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { preparedTextSource, privateTextBytes, privateTextSourceLimit, privateTextTotalByteLimit, retainPrivateTextSource, type PreparedTextSource } from "@/services/private-text";
 import { asReleaseContextDraft, normalizeReleaseContext, releaseContextData, releaseContextDraft } from "@/services/release-context";
 
-export async function createGuestProject(
+export function createGuestProject(
   input: unknown,
   privateBrief = "",
   reference?: { readonly prepared: Awaited<ReturnType<typeof prepareArtwork>>; readonly keepImage: boolean },
   textReferences: readonly PreparedTextSource[] = [],
   manual?: ManualCopyFields,
 ): Promise<GuestProject> {
+  return insertGuestProject(input, privateBrief, reference, textReferences, manual);
+}
+
+async function insertGuestProject(
+  input: unknown,
+  privateBrief: string,
+  reference: Parameters<typeof createGuestProject>[2],
+  textReferences: readonly PreparedTextSource[],
+  manual: ManualCopyFields | undefined,
+  approved?: PublicKit,
+): Promise<GuestProject> {
   const draft = guestProjectDraft.parse(input);
   const checkedManual = manual === undefined ? undefined : manualCopyFields.safeParse(manual);
   if (checkedManual && !checkedManual.success) throw new GuestProjectError("write");
   const authored = checkedManual?.data;
   const hasAuthoredCopy = authored !== undefined && Object.values(authored).some(value => value.trim().length > 0);
+  if (approved) {
+    // Refuse lossy conversions. Approval covers exactly the four public fields.
+    const projection = authored && manualCopyProjection(authored);
+    if (!projection?.success || JSON.stringify(projection.data) !== JSON.stringify(approved)) {
+      throw new GuestProjectError("write");
+    }
+  }
   const context = privateBrief.trim()
     ? releaseContextDraft.parse({ ...asReleaseContextDraft(), brief: privateBrief })
     : null;
@@ -86,9 +104,10 @@ export async function createGuestProject(
         tx.objectStore("artwork").add({ projectId: created.id, ownerId, artworkId: artwork.id, blob: resized });
       }
       if (hasAuthoredCopy) {
+        const revision = crypto.randomUUID();
         const copy = manualCopyDraft.parse({
           ...authored, schemaVersion: 1, origin: "manual",
-          revision: crypto.randomUUID(), approvedRevision: null,
+          revision, approvedRevision: approved ? revision : null,
         });
         // The first explicit save commits copy and inputs together. There is
         // no project record to open if any part of this transaction aborts.
@@ -102,13 +121,14 @@ export async function createGuestProject(
   });
 }
 
-// The connected UI passes the current explicitly approved projection only.
-// Start a new, unapproved manual draft; never transfer its source receipt,
-// permission, attachments, or any private input along with the public copy.
-export function saveApprovedCopyAsBrowserDraft(approved: PublicKit): Promise<GuestProject> {
-  const { title, description, hashtags, tags } = publicKit.parse(approved);
+// The explicit save action approves an identical local copy in the same
+// transaction. Never persist the source revision, receipt or generation inputs.
+export async function saveApprovedCopyAsBrowserDraft(draft: EditorialDraft): Promise<GuestProject> {
+  const approved = approvedPublicKit(draft, draft.revision);
+  if (!approved) throw new GuestProjectError("write");
+  const { title, description, hashtags, tags } = approved;
   const name = guestTopic.safeParse(title);
-  return createGuestProject({ topic: name.success ? name.data : "Release copy" }, "", undefined, [], {
+  return insertGuestProject({ topic: name.success ? name.data : "Release copy" }, "", undefined, [], {
     title, description, hashtags: hashtags.join(" "), tags: tags.join("\n"),
-  });
+  }, approved);
 }

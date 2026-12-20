@@ -666,3 +666,23 @@
   .toolbar { gap: .25rem; }
   .generationControls { gap: .125rem; flex-wrap: wrap; }
 }
+
+.disclosure, .contextTools {
+  font-size: .8125rem;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.disclosure { margin-block: .4rem; }
+.contextTools { margin-block-start: .75rem; }
+.contextTools > details { margin-top: .5rem; }
+.contextTools summary, .contextTools button {
+  color: var(--ink);
+  cursor: pointer;
+  padding-block: .65rem;
+  min-block-size: 44px;
+}
+.contextTools button { text-decoration: underline; text-underline-offset: .25em; margin-inline-end: .75rem; }
+.contextTools button:disabled { cursor: default; color: var(--muted); text-decoration: none; }
+.contextTools > div { border-top: 1px solid var(--studio-rule); padding-block-start: .65rem; }
+.contextTools :is(summary,button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

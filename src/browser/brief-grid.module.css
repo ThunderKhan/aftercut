@@ -54,6 +54,16 @@
   mask-image: linear-gradient(to bottom, transparent 12%, #000 63%);
 }
 
+.grid[data-intensity="writing"] .pewter { opacity: calc(var(--pewter-opacity) * .38); }
+.grid[data-intensity="writing"] .marks { opacity: .68; }
+.grid[data-intensity="work"] .pewter { opacity: calc(var(--pewter-opacity) * .12); }
+.grid[data-intensity="work"] .marks { opacity: .35; }
+
+/* Keep the bright edge for pending generation. The keyboard focus outline
+   belongs to the composer itself and stays at full contrast. */
+:global(.studio-entry):has(> .grid) :global([data-glow-phase="idle"]) { opacity: .52; }
+:global(.studio-entry):has(> .grid) :global([data-glow-phase="focus"]) { opacity: .78; }
+
 .pewter canvas {
   display: block;
   inline-size: 100%;
@@ -64,6 +74,7 @@
 
 /* Begin at first successful draw, not when the lazy canvas mounts. */
 @media (prefers-reduced-motion: no-preference) {
+  .pewter, .marks { transition: opacity 220ms ease-out; }
   .pewter canvas[data-shader-ready="true"] {
     animation: revealPewter 260ms ease-out;
   }

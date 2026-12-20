@@ -178,8 +178,9 @@ test("ordinary readiness feedback stays outside the picker list and does not ret
   await expect(page.locator("#studio-brief-model-status")).toHaveText("Model access not verified. Wait a few seconds before retrying.");
   const panel = (await picker.boundingBox())!;
   const feedback = (await card.boundingBox())!;
-  expect(feedback.y).toBeGreaterThanOrEqual(panel.y + panel.height - 1);
-  expect(feedback.y + feedback.height).toBeLessThanOrEqual(610);
+  expect(feedback.x).toBeGreaterThanOrEqual(panel.x);
+  expect(feedback.x + feedback.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+  await expect(picker.getByRole("complementary")).toBeAttached();
 
   await choose.press("Escape");
   await expect(card).toHaveCount(0);
@@ -197,7 +198,7 @@ test("ordinary readiness feedback stays outside the picker list and does not ret
   expect(denied).toEqual([]);
 });
 
-test("named approval issues are outside the clean picker and do not block a verified route", async ({ page, context }) => {
+test("named approval issues appear in the picker and do not block a verified route", async ({ page, context }) => {
   test.setTimeout(120_000);
   const { origin, accountStamp, posts, denied } = await mountQuickGeneration(context, undefined, { ordinary: true });
   const google = { provider: "google", model: "gemini-3.8-flash" };
@@ -230,7 +231,7 @@ test("named approval issues are outside the clean picker and do not block a veri
   await expect(picker.getByText(/approval expired|pricing|retry/i).filter({ visible: true }).and(picker.locator(":not(.sr-only)"))).toHaveCount(0);
   const card = page.getByRole("complementary", { name: "Some models are not verified", exact: true });
   await expect(card.getByText("Groq", { exact: true })).toBeVisible();
-  await expect(card.getByText("The route approval expired.", { exact: true })).toBeVisible();
+  await expect(card.getByText("Connection expired. Ask the Studio owner to renew access.", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "Retry model check", exact: true })).toHaveCount(0);
   await expect(page.getByText("Synthetic upstream text must not appear.", { exact: true })).toHaveCount(0);
   expect(exactChecks).toEqual([google, groq, openrouter]);

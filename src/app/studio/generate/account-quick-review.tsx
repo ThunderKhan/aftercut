@@ -16,7 +16,7 @@ import presentation from "@/browser/studio-review-surface.module.css";
 import { ReleasePassport, PublicFields } from "@/browser/release-passport";
 import {
   approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits, initialEditorialDraft,
-  type EditorialFields, type GeneratedKit,
+  type EditorialFields, type GeneratedKit, type ManualCopyFields,
 } from "@/services/editorial-kit";
 import { publicCopyFieldNames, publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
 
@@ -55,6 +55,7 @@ function FieldIssues({ id, messages }: { id: string; messages: readonly string[]
 type InlineQuickReview = {
   stage: "copy" | "review";
   onStageChange: (stage: "copy" | "review", focus?: boolean) => void;
+  onCopyChange: (copy: ManualCopyFields) => void;
   onTitleSummary: (title: string) => void;
   artwork?: ReactNode;
 };
@@ -73,8 +74,12 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
     requestAnimationFrame(() => heading.current?.focus());
   }
   const [{ draft, hadApproval }, setReview] = useState(() => ({ draft: initialEditorialDraft(kit), hadApproval: false }));
+  const reportCopy = inline?.onCopyChange;
   const reportTitle = inline?.onTitleSummary;
   const selectedTitle = draft.titles[draft.selectedTitle];
+  useEffect(() => {
+    reportCopy?.({ title: selectedTitle, description: draft.description, hashtags: draft.hashtags, tags: draft.tags });
+  }, [reportCopy, selectedTitle, draft.description, draft.hashtags, draft.tags]);
   useEffect(() => { reportTitle?.(selectedTitle); }, [reportTitle, selectedTitle]);
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
@@ -174,7 +179,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
     setSavingRevision(revision);
     setFailedRevision(null);
     try {
-      const local = await saveApprovedCopyAsBrowserDraft(kitForExport);
+      const local = await saveApprovedCopyAsBrowserDraft(draft);
       copiedRevisions.current.add(revision);
       setSavedCopies(previous => new Map(previous).set(revision, local.id));
     } catch {
@@ -349,7 +354,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
         {stage === "review" && kitForExport && <div>
           {!inline && <ReleasePassport transient kit={kitForExport} state="approved" actions={exportActions} />}
           <section className={approval.deviceCopy} aria-label="Save a browser draft">
-            <p>Keep the four approved fields in a draft on this device. Approve the copy again before exporting from it.</p>
+            <p>Save only the four public fields on this device. This copy stays approved for export until you edit it or change its brief.</p>
             <div className={styles.actions}>
               <button type="button" className="guest-quiet" aria-disabled={savingRevision !== null || Boolean(savedCopyId)}
                 onClick={() => void saveDeviceCopy()}>
@@ -363,7 +368,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
               )}
             </div>
             <p className={failedRevision === draft.revision ? approval.saveFailure : "sr-only"} role="status">
-              {savedCopyId ? "Browser draft saved. The copy starts unapproved." :
+              {savedCopyId ? "Browser draft saved and approved for export." :
                 failedRevision === draft.revision ? "This browser could not save the draft. Your copy is still available in this tab; try again." : ""}
             </p>
           </section>

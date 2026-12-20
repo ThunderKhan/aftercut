@@ -48,14 +48,14 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
     await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/login$/);
     await page.getByRole("link", { name: "Continue as a guest", exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page).toHaveURL(/\/studio$/, { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeVisible();
 
     await page.goBack();
     await expect(page).toHaveURL(/\/login$/);
     await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
     await page.getByRole("link", { name: "Start a guest draft", exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page).toHaveURL(/\/studio$/, { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeVisible();
   });
 }

@@ -237,6 +237,9 @@ function format(project: GuestProject) {
 }
 
 export function GuestProjectList() {
+  const [format, setFormat] = useState("");
+  const [approval, setApproval] = useState("");
+  const [order, setOrder] = useState("recent");
   const [query, setQuery] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -288,7 +291,13 @@ export function GuestProjectList() {
 
   const all = outcome.kind === "loaded" ? outcome.projects : [];
   const search = query.trim().normalize("NFC").toLowerCase();
-  const matches = all.filter(({ project }) => project.topic.normalize("NFC").toLowerCase().includes(search));
+  const formats = Array.from(new Set(all.map(({ project }) => guestFormatLabel(project.type))));
+  const matches = all.filter(({ project, publicTitle, next }) =>
+    (!format || format === guestFormatLabel(project.type)) &&
+    (!approval || (approval === "approved") === (next === "Approved")) &&
+    [project.topic, publicTitle ?? ""].some(value => value.normalize("NFC").toLowerCase().includes(search)));
+  if (order === "oldest") matches.reverse();
+  if (order === "name") matches.sort((a, b) => a.project.topic.localeCompare(b.project.topic));
   function manage(kind: Selection["kind"], project: GuestProject, button: HTMLButtonElement) {
     const disclosure = button.closest("details");
     const opener = disclosure?.querySelector("summary") ?? button;
@@ -331,6 +340,18 @@ export function GuestProjectList() {
               <button type="button" onClick={refresh}>Refresh list</button>
               <Link className="studio-primary" href="/studio" prefetch={false}>New release</Link>
             </div>
+          </div>
+          <div className={styles.filters}>
+            <select aria-label="Filter by format" value={format} onChange={event => setFormat(event.target.value)}>
+              <option value="">All formats</option>
+              {Array.from(new Set([...formats, format])).filter(Boolean).map(label => <option key={label}>{label}</option>)}
+            </select>
+            <select aria-label="Filter by approval" value={approval} onChange={event => setApproval(event.target.value)}>
+              <option value="">All releases</option><option value="draft">Drafts</option><option value="approved">Approved</option>
+            </select>
+            <select aria-label="Sort releases" value={order} onChange={event => setOrder(event.target.value)}>
+              <option value="recent">Recently edited</option><option value="oldest">Oldest edit</option><option value="name">Name A–Z</option>
+            </select>
           </div>
           {matches.length ? <ul className={styles.list} role="list" aria-label={search ? "Search results" : "Saved releases"}>
             {matches.map(({ project, next }) => {

@@ -33,14 +33,15 @@ function subscribe(query: string, notify: () => void) {
 const watchMotion = (notify: () => void) => subscribe(motion, notify);
 const watchForced = (notify: () => void) => subscribe(forced, notify);
 
-export function BriefExactBackdrop() {
+export function BriefExactBackdrop({ intensity }: { intensity: "idle" | "writing" | "work" }) {
   const devicePaused = useSyncExternalStore(watchMotion, getMotion, server);
   const userPaused = useStudioBackdropPaused();
-  const paused = devicePaused || userPaused;
+  // Preserve the existing canvas and freeze the simulation once work begins.
+  const paused = devicePaused || userPaused || intensity !== "idle";
   const forcedColors = useSyncExternalStore(watchForced, getForced, server);
 
   return (
-    <div className={grid.grid} data-studio-brief-grid="" aria-hidden="true">
+    <div className={grid.grid} data-studio-brief-grid="" data-intensity={intensity} aria-hidden="true">
       {!forcedColors && <div className={grid.pewter} data-studio-exact-pewter={paused ? "still" : "play"}>
         <PewterObsidianGrid {...pewterPalette} paused={paused} />
       </div>}
@@ -80,7 +81,7 @@ export function BriefExactOutline({ focus, pending, onFocusEnd }: {
   const phase = pending ? "pending" : focus ? "focus" : "idle";
 
   return (
-    <div className={composer.exactPerimeterClip} ref={perimeter} aria-hidden="true">
+    <div className={composer.exactPerimeterClip} data-glow-phase={phase} ref={perimeter} aria-hidden="true">
       <span className={composer.exactPerimeterLoading} />
       <AiGlowBorder
         className={composer.exactPerimeter}

@@ -197,3 +197,6 @@
   .releaseNext { grid-column:1; }
   .rowActions { justify-content:flex-start; }
 }
+
+.filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+.filters select { max-inline-size: 100%; min-height: 2.75rem; padding: .45rem .75rem; background: var(--canvas); color: var(--ink); border: 1px solid var(--studio-rule); border-radius: .5rem; font: inherit; font-size: .875rem; }

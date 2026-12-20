@@ -50,13 +50,15 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
   }
 
   function restoreFocus(target: HTMLDialogElement) {
+    // A queued close from a previous interaction must not clear a new exit.
+    if (target.open) return;
     const active = previousFocus.current;
     previousFocus.current = null;
     pendingExit.current = null;
     if (target.returnValue === "discard") return;
     if (active?.isConnected) active.focus();
     // A mobile navigation disclosure can collapse while the dialog is open.
-    if (document.activeElement !== active) heading.current?.focus();
+    if (!active || document.activeElement !== active) heading.current?.focus();
   }
 
   const prompt = (

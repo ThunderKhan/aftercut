@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { getStudioGoogleAuth } from "@/server/auth/config";
 import { callPreparedProviderOnce, prepareProviderAttempt } from "@/server/byok/provider-adapters";
-import { qualification } from "@/server/byok/provider-policy";
+import { providerGrant, qualification } from "@/server/byok/provider-policy";
 import { catalogListsQualifiedModel } from "@/server/byok/model-catalog";
 import { ordinaryProvider } from "@/services/credentials/ordinary-provider";
 import type { OrdinaryReadinessReason } from "@/services/credentials/ordinary-readiness";
@@ -16,10 +16,17 @@ import { createOrdinaryByokReview, type OrdinaryByokReviewPorts, type OrdinaryVa
 import { openOrdinarySavedKey } from "./studio-vault-reader";
 import { isCurrentStudioVaultActor } from "./studio-vault-review";
 
+// Only explicitly opted-in, no-charge, direct BYOK connections can renew.
+// A dated permit cannot be silently upgraded, even by adding the marker.
+const directConnection = providerGrant.safeExtend({
+  renewal: z.literal("verified-direct-byok-v1"),
+}).refine(({ selection }) => selection.provider === "groq" || selection.provider === "google");
+const connectionPolicy = z.union([qualification, directConnection]);
+
 const permitList = z.array(z.strictObject({
   accountId: z.uuid(),
   evidenceSha256: z.string().regex(/^[a-f0-9]{64}$/u),
-  policy: qualification,
+  policy: connectionPolicy,
 })).max(30).refine(rows => new Set(rows.map(row => row.accountId + ":" + row.policy.selection.provider)).size === rows.length);
 
 function database(value: string | undefined, hostname: string, login: string) {
@@ -58,7 +65,7 @@ type Configuration = NonNullable<ReturnType<typeof configuration>>;
 let runtime: { identity: string; handler: ReturnType<typeof createOrdinaryByokReview> } | undefined;
 type SelectedKey = Pick<Parameters<OrdinaryByokReviewPorts["checkExactRoute"]>[0], "actor" | "selection" | "version">;
 
-type PermitResult = { policy: z.infer<typeof qualification> } |
+type PermitResult = { policy: z.infer<typeof connectionPolicy> } |
   { reason: "approval-required" | "approval-expired" | "approval-invalid" };
 
 function assessPermit({ actor, selection }: SelectedKey): PermitResult {
@@ -73,6 +80,7 @@ function assessPermit({ actor, selection }: SelectedKey): PermitResult {
     const policy = permits.data.find(row => row.accountId === actor.accountId &&
       row.policy.selection.provider === selection.provider && row.policy.selection.model === selection.model)?.policy;
     if (!policy) return { reason: "approval-required" };
+    if ("renewal" in policy) return { policy };
     const now = new Date();
     const remaining = Date.parse(policy.expiresAt) - now.getTime();
     if (remaining <= 0) return { reason: "approval-expired" };
@@ -223,7 +231,19 @@ function configuredPorts(cfg: Configuration): OrdinaryByokReviewPorts {
     async dispatchOnce(attempt) {
       const policy = permitFor(attempt);
       if (!policy || attempt.signal.aborted) return null;
-      const prepared = prepareProviderAttempt(attempt.selection, attempt.input, policy);
+      // Compare the original server configuration on every revocation check.
+      // Only the adapter receives a short lease for this specific dispatch.
+      let lease: z.infer<typeof qualification>;
+      if ("renewal" in policy) {
+        const { renewal, ...grant } = policy;
+        if (renewal !== "verified-direct-byok-v1") return null;
+        const now = Date.now();
+        const midnight = new Date(now).setUTCHours(24, 0, 0, 0);
+        lease = { ...grant, expiresAt: new Date(Math.min(now + 60_000, midnight - 1)).toISOString() };
+      } else {
+        lease = policy;
+      }
+      const prepared = prepareProviderAttempt(attempt.selection, attempt.input, lease);
       if (!prepared) return null;
       const key = await executor.begin(async sql => {
         const owned = await readForExecutor(sql, attempt, cfg);

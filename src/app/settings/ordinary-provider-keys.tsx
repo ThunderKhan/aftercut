@@ -1,5 +1,7 @@
 "use client";
 
+import { useOrdinaryModelAccess } from "./ordinary-model-access";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -57,6 +59,7 @@ async function readVault(signal: AbortSignal): Promise<Vault> {
 export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () => void } = {}) {
   const id = useId();
   const scheme = useStudioScheme();
+  const connection = useOrdinaryModelAccess(true);
   const [vault, setVault] = useState<Vault>({ kind: "loading" });
   const [refresh, setRefresh] = useState(0);
   const [provider, select] = useState<Provider>();
@@ -107,6 +110,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     if (!account || !selected || writing.current || (key === undefined && (!row || !stored))) return;
     const controller = new AbortController();
     const focused = document.activeElement;
+    connection.reset();
     onKeysChanging?.();
     writing.current = controller;
     setBusy(true);
@@ -178,7 +182,13 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     {account && !selected && <p className={styles.status}>No providers are enabled for saved keys here.</p>}
     {selected && <>
       <p className={styles.muted}>
-        Saving a key doesn’t verify model access. Open <strong>Choose model</strong> in Studio to check a saved key.
+        Check saved models here or open <strong>Choose model</strong> in Studio. Checks send no release text.
+      </p>
+      <button type="button" className="guest-quiet" disabled={busy || connection.coolingDown || connection.access.state === "checking" ||
+        !account?.credentials.some(key => key.status === "stored-not-verified")}
+        onClick={() => void connection.checkAccess("retry")}>Check model access</button>
+      <p className={styles.muted} aria-live="polite">
+        {connection.access.state === "checking" ? "Checking models…" : connection.accessExpired ? "Check again to refresh access." : connection.message}
       </p>
       <ul className={styles.providers} aria-label="Providers">
         {available.map(option => {
@@ -197,7 +207,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
                 ? <Image src={briefProviderBrandMarks[option].path} alt="" width={28} height={28} unoptimized />
                 : <InferenceProviderMark hostId={option} theme={scheme} />}
               <span id={providerId}>{labels[option]}</span>
-              <small id={providerId + "-status"}>{optionSaved ? "Key saved" : "No key saved"}</small>
+              <small id={providerId + "-status"}>{optionSaved ? connection.grants[option] && !connection.accessExpired ? "Model verified" : connection.readinessIssues[option] ? "Key saved · access unavailable" : "Key saved" : "No key saved"}</small>
             </button>
           </li>;
         })}
