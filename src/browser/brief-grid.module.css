@@ -1,0 +1,41 @@
+/* Only the real Brief slot uses this backdrop. It cannot take focus or clicks. */
+:global(.studio-entry):has(> .grid) { position: relative; isolation: isolate; }
+:global(.studio-entry):has(> .grid) > :global(.studio-main) { position: relative; z-index: 1; }
+
+.grid {
+  grid-area: canvas;
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background: white;
+  background-image:
+    linear-gradient(to right, rgba(71,85,105,0.15) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(71,85,105,0.15) 1px, transparent 1px),
+    radial-gradient(circle at 50% 60%, rgba(236,72,153,0.15) 0%, rgba(168,85,247,0.05) 40%, transparent 70%);
+  background-size: 40px 40px, 40px 40px, 100% 100%;
+}
+
+:global([data-studio-appearance="dark"]) .grid {
+  background: #000000;
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px),
+    radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1px);
+  background-size: 20px 20px, 20px 20px, 20px 20px;
+  background-position: 0 0, 0 0, 0 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global([data-studio-appearance="system"]) .grid {
+    background: #000000;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px),
+      radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1px);
+    background-size: 20px 20px, 20px 20px, 20px 20px;
+    background-position: 0 0, 0 0, 0 0;
+  }
+}
+
+@media (forced-colors: active) { .grid { display: none; } }

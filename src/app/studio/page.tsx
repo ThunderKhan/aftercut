@@ -11,10 +11,7 @@ export const metadata: Metadata = {
   description: "Start a new release draft in your browser.",
 };
 
-export default async function StudioEntry({ searchParams }: {
-  searchParams: Promise<{ "brief-crew"?: string | string[] }>;
-}) {
-  const preview = (await searchParams)["brief-crew"] === "1";
+export default async function StudioEntry() {
   const mayCheckAccess = Boolean(getPreviewAuth() && await getByokProfile());
-  return <GuestProjectCreate mayCheckAccess={mayCheckAccess} crewPreview={preview} />;
+  return <GuestProjectCreate mayCheckAccess={mayCheckAccess} />;
 }

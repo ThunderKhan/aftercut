@@ -2,28 +2,12 @@ import { expect, test } from "@playwright/test";
 
 import { mountQuickGeneration } from "./quick-generation-fixture";
 
-test("the Brief light settles with reduced motion, and rejected reference files never show a success ring", async ({ page, context }) => {
+test("rejected reference files never show a success ring and accepted files do not send", async ({ page, context }) => {
   test.setTimeout(90_000);
   const { origin, posts, denied } = await mountQuickGeneration(context);
   await page.setViewportSize({ width: 390, height: 820 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
   await page.goto(origin + "/studio");
-  const halftone = page.locator("[data-studio-halftone]");
-  await expect(halftone).toHaveAttribute("aria-hidden", "true");
-  await expect(halftone).toHaveCSS("pointer-events", "none");
-  const light = halftone.locator(":scope > [data-studio-light]");
-  await expect(light).toHaveCSS("mask-image", "none");
-  await expect(light).not.toHaveCSS("animation-name", "none");
-  await expect(light).toHaveCSS("animation-iteration-count", "1");
-  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await expect(light).toHaveCSS("animation-name", "none");
-  await expect(light).toHaveCSS("transform", /^matrix/);
-  const appearance = await light.evaluate(glow => ({
-    dotMask: getComputedStyle(glow.nextElementSibling!).maskImage,
-    hueBackdrop: getComputedStyle(glow).backgroundImage,
-  }));
-  expect(appearance.dotMask).toMatch(/radial-gradient\(circle/);
-  expect(appearance.hueBackdrop).toMatch(/radial-gradient/);
   const panel = page.getByRole("region", { name: "Reference files", exact: true });
   const chooser = panel.getByLabel("Reference files", { exact: true });
   await expect(chooser).toBeEnabled();
@@ -43,9 +27,7 @@ test("the Brief light settles with reduced motion, and rejected reference files 
   await expect(panel).toHaveAttribute("data-test-accepted-seen", "yes");
   await expect(panel.locator("[data-studio-reference-accepted]")).toHaveCount(0);
   await page.getByRole("button", { name: "Titles & copy", exact: true }).click();
-  await expect(halftone).toHaveCount(0);
   await page.getByRole("button", { name: "Brief", exact: true }).click();
-  await expect(halftone).toHaveCount(1);
   await expect(panel.locator("[data-studio-reference-accepted]")).toHaveCount(0);
   expect(posts).toEqual([]);
   expect(denied).toEqual([]);

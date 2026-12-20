@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ProviderKeyManager } from "@/app/settings/provider-settings";
-import dynamic from "next/dynamic";
 import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
-import type { BriefCrewState } from "./brief-crew-preview";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefGenerationDetails } from "@/browser/brief-generation-details";
@@ -23,7 +21,7 @@ import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
 import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
 import {
-  AcceptedReferenceRing, studioReferenceFeedbackTarget, StudioHalftone, useAcceptedReferenceRing,
+  AcceptedReferenceRing, studioReferenceFeedbackTarget, useAcceptedReferenceRing,
 } from "@/browser/studio-micro-feedback";
 import { byokPublicInput } from "@/services/generation/byok-quick";
 import type { ManualCopyFields } from "@/services/editorial-kit";
@@ -32,6 +30,7 @@ import { requestedOutputLanguage } from "@/services/generation/quick-language";
 import { guestProjectDraft, guestProjectFormats, guestTopicLimit, type GuestProject } from "@/services/guest-project";
 import { asReleaseContextDraft, contextScalarFields, releaseContextDraft } from "@/services/release-context";
 
+import gridStyles from "./brief-grid.module.css";
 import styles from "./guest-project-create.module.css";
 
 const manualSteps = [
@@ -68,20 +67,16 @@ function ReferenceStill({ blob }: { blob: Blob }) {
   return <canvas ref={canvas} className={styles.thumbnail} role="img" aria-label="Selected reference still" />;
 }
 
-const BriefCrewPreview = dynamic(() => import("./brief-crew-preview").then(module => module.BriefCrewPreview));
-
-export function GuestProjectCreate({ mayCheckAccess, crewPreview = false }: {
+export function GuestProjectCreate({ mayCheckAccess }: {
   mayCheckAccess: boolean;
-  crewPreview?: boolean;
 }) {
   const [release, setRelease] = useState(0);
-  return <GuestProjectComposer key={release} mayCheckAccess={mayCheckAccess} crewPreview={crewPreview}
+  return <GuestProjectComposer key={release} mayCheckAccess={mayCheckAccess}
     focusOnOpen={release > 0} startNewRelease={() => setRelease(previous => previous + 1)} />;
 }
 
-function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startNewRelease }: {
+function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: {
   mayCheckAccess: boolean;
-  crewPreview: boolean;
   focusOnOpen: boolean;
   startNewRelease: () => void;
 }) {
@@ -97,7 +92,6 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
     topic: quickTopic, usingSaved: quickUsingSaved,
   } = useQuickGeneration(mayCheckAccess);
   const [prompt, setPrompt] = useState("");
-  const [crewState, setCrewState] = useState<BriefCrewState>("idle");
   const [format, setFormat] = useState<NonNullable<GuestProject["type"]> | "">("");
   const [languageChoice, setLanguageChoice] = useState<"en" | "hi" | "">("");
   const language = languageChoice || requestedOutputLanguage(prompt);
@@ -254,13 +248,8 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
     return true;
   }
 
-  function pauseCrew() {
-    if (crewPreview) setCrewState(current => current === "idle" ? "still" : current);
-  }
-
   async function chooseReferences(files: File[]) {
     if (!files.length || !ready || reading.current || busy.current) return;
-    if (crewPreview) setCrewState("dismissed");
     const version = ++selection.current;
     reading.current = true;
     setPreparing(true);
@@ -478,8 +467,8 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
-        canvasBackdrop={stage === "brief" && crewPreview
-          ? <BriefCrewPreview state={prompt || references.length || preparing ? "dismissed" : crewState} /> : undefined}
+        canvasBackdrop={stage === "brief"
+          ? <div className={gridStyles.grid} data-studio-brief-grid="" aria-hidden="true" /> : undefined}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
@@ -503,7 +492,6 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
           if (busy.current || quickPending) event.preventDefault();
           else draftExit.guardExit(event, href);
         }}>
-        {stage === "brief" && !crewPreview && <StudioHalftone />}
         {draftExit.prompt}
         {stage === "brief" ? <>
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
@@ -516,12 +504,7 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
             <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
             <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={prompt} autoComplete="off"
               maxLength={promptLimit} readOnly={!ready} aria-describedby="studio-prompt-guidance"
-              onFocus={crewPreview ? pauseCrew : undefined}
-              onChange={event => {
-                setPrompt(event.currentTarget.value);
-                if (crewPreview) setCrewState("dismissed");
-                setError("");
-              }}
+              onChange={event => { setPrompt(event.currentTarget.value); setError(""); }}
               placeholder="Describe your release…" />
             <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
           </div>
@@ -592,7 +575,6 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = ready && !reading.current && !busy.current ? "copy" : "none";
-            if (crewState === "idle") pauseCrew();
           }}
           onDrop={event => {
             if (!event.dataTransfer.types.includes("Files") && !event.dataTransfer.files.length) return;
@@ -608,7 +590,7 @@ function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startN
             onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = "";
               void chooseReferences(files); }} />
           <button ref={attach} type="button" className={styles.attachmentButton + " " + studioReferenceFeedbackTarget}
-            onClick={() => { pauseCrew(); fileInput.current?.click(); }} disabled={!ready || preparing} aria-describedby="studio-reference-help">
+            onClick={() => fileInput.current?.click()} disabled={!ready || preparing} aria-describedby="studio-reference-help">
             Attach files
             <AcceptedReferenceRing revision={acceptedRing.revision} />
           </button>

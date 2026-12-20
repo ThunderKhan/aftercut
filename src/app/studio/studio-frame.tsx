@@ -217,10 +217,10 @@ export function StudioFrame({
           </div>
         ) : <WorkspaceNavigation surface={surface} navigation={navigation} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit} onSignOutConfirmed={onSignOutConfirmed} />}
       </aside>
+      {canvasBackdrop}
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         {contentClassName ? <div className={contentClassName}>{mainContent}</div> : mainContent}
       </main>
-      {canvasBackdrop}
     </>
   );
 
