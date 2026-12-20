@@ -179,7 +179,17 @@
     content: "";
   }
 
-  .shell[data-studio-chrome="brief-rail"] main.canvas { padding-block-start: clamp(1.25rem, 2vw, 1.875rem); }
+  /* Drafts and account tools still use their existing toolbar, to the right of the same desktop rail. */
+  .shell[data-studio-chrome="brief-rail"]:has(> .appBar) {
+    grid-template: "rail bar" auto "rail canvas" 1fr / var(--rail-size) minmax(0,1fr);
+  }
+
+  .shell[data-studio-chrome="brief-rail"] > .appBar { grid-template-columns: minmax(0,1fr); }
+  .shell[data-studio-chrome="brief-rail"] > .appBar > .brand { display:none; }
+
+  .shell[data-studio-chrome="brief-rail"]:not(:has(> .appBar)) main.canvas {
+    padding-block-start: clamp(1.25rem, 2vw, 1.875rem);
+  }
 
   .composerRailHeader {
     position: relative;

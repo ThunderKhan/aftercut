@@ -35,20 +35,25 @@ for (const width of [320, 1440]) {
     const account = nav.getByRole("link", { name: "Account", exact: true });
     const settings = nav.getByRole("link", { name: "Settings", exact: true });
 
-    await expect(brand).toBeVisible();
-    await expect(brand.locator("img")).toHaveAttribute("src", "/landing-tempo/aftercut-icon.svg");
     if (width === 320) {
+      await expect(brand).toBeVisible();
+      await expect(brand.locator("img")).toHaveAttribute("src", "/landing-tempo/aftercut-icon.svg");
       await expect(disclosure).toBeVisible();
       await expect(nav).toBeHidden();
       await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveCount(0);
       await disclosure.press("Enter");
     } else {
-      const toggle = page.getByRole("button", { name: "Collapse sidebar", exact: true });
-      await expect(toggle).toHaveAttribute("aria-controls", "studio-primary-rail");
-      await toggle.press("Enter");
-      const expandedControl = page.getByRole("button", { name: "Expand sidebar", exact: true });
-      await expect(expandedControl).toBeFocused();
-      await expect(expandedControl.locator("img")).toHaveAttribute("src", "/landing-tempo/aftercut-icon.svg");
+      const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+      await expect(expand).toHaveAttribute("aria-controls", "studio-primary-rail");
+      await expect(expand).toHaveAttribute("aria-expanded", "false");
+      await expect(expand.locator("img")).toHaveAttribute("src", "/landing-tempo/aftercut-icon.svg");
+      await expect(brand).toBeHidden();
+      await expand.press("Enter");
+      const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
+      await expect(collapse).toBeFocused();
+      await expect(brand).toBeVisible();
+      await collapse.press("Enter");
+      await expect(expand).toBeFocused();
       await expect(page.locator("#studio-primary-rail").locator("xpath=ancestor::aside[1]")).toHaveCSS("width", "64px");
       await expect(disclosure).toBeHidden();
     }
@@ -81,6 +86,7 @@ test("the shared Studio brand and Settings route protect a dirty display name", 
   await expect(firstName).toHaveValue("Avery");
   await firstName.fill("River");
 
+  await page.getByRole("button", { name: "Expand sidebar", exact: true }).press("Enter");
   await brand.press("Enter");
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole("button", { name: "Keep editing", exact: true }).press("Enter");

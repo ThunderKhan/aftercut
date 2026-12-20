@@ -95,11 +95,10 @@ for (const { width, height, dark } of [
       await expect(projects).toHaveAttribute("aria-current", "page");
       await disclosure.press("Enter");
     } else {
-      const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
-      await expect(projects).toHaveAttribute("aria-current", "page");
-      await collapse.press("Enter");
       const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
-      await expect(expand).toBeVisible();
+      const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
+      await expect(expand).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator("#studio-primary-rail").locator("xpath=ancestor::aside[1]")).toHaveCSS("width", "64px");
       await expect(projects).toHaveAttribute("aria-current", "page");
       await expect(action).toBeVisible();
       expect((await layout.boundingBox())!.width).toBeLessThanOrEqual(801);

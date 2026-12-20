@@ -14,8 +14,8 @@ function visible(element: Element) {
   return element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible";
 }
 
-export function StudioRailToggle({ controls, initiallyExpanded = true }: { controls: string; initiallyExpanded?: boolean }) {
-  const [expanded, setExpanded] = useState(initiallyExpanded);
+export function StudioRailToggle({ controls }: { controls: string }) {
+  const [expanded, setExpanded] = useState(false);
   const label = expanded ? "Collapse sidebar" : "Expand sidebar";
   const toggle = useRef<HTMLButtonElement>(null);
 

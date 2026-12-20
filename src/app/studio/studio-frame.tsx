@@ -138,12 +138,12 @@ export function StudioFrame({
   onNewReleaseShortcut?: () => boolean;
   navigation?: WorkspaceLinks;
 }) {
-  const usesBriefRail = surface === "new" || surface === "projects" || surface === "settings" || surface === "profile";
+  const usesCompactToolbar = surface === "new" || surface === "projects" || surface === "settings" || surface === "profile";
   const brand = (
     <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
       {...((surface === "project" || surface === "profile" || navigation) && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
       <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
-      {usesBriefRail
+      {usesCompactToolbar
         ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
         : <span>Aftercut</span>}
     </Link>
@@ -181,7 +181,7 @@ export function StudioFrame({
     <>
       {!navigation && <StudioNewReleaseShortcut onNewRelease={onNewReleaseShortcut} />}
       <a className="studio-skip" href="#studio-main">Skip to content</a>
-      {usesBriefRail ? (
+      {usesCompactToolbar ? (
         <div className={styles.composerMobileNav}>{brand}{mobileNavigation}</div>
       ) : (
         <header className={styles.appBar} aria-label="Studio toolbar">
@@ -205,18 +205,16 @@ export function StudioFrame({
         </header>
       )}
       <aside className={styles.rail}>
-        {usesBriefRail ? (
-          <div className={styles.newRailContent}>
-            <div className={styles.composerRailHeader}>
-              {brand}
-              <StudioRailToggle controls="studio-primary-rail" initiallyExpanded={surface !== "new"} />
-            </div>
-            <div id="studio-primary-rail">
-              <WorkspaceNavigation surface={surface} navigation={navigation} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit}
-                newRail recentDrafts={recentDrafts} onSignOutConfirmed={onSignOutConfirmed} />
-            </div>
+        <div className={styles.newRailContent}>
+          <div className={styles.composerRailHeader}>
+            {brand}
+            <StudioRailToggle controls="studio-primary-rail" />
           </div>
-        ) : <WorkspaceNavigation surface={surface} navigation={navigation} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit} onSignOutConfirmed={onSignOutConfirmed} />}
+          <div id="studio-primary-rail">
+            <WorkspaceNavigation surface={surface} navigation={navigation} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit}
+              newRail recentDrafts={recentDrafts} onSignOutConfirmed={onSignOutConfirmed} />
+          </div>
+        </div>
       </aside>
       {canvasBackdrop}
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
@@ -227,7 +225,7 @@ export function StudioFrame({
 
   return (
     <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined}
-      data-studio-surface={surface} data-studio-chrome={usesBriefRail ? "brief-rail" : undefined}>
+      data-studio-surface={surface} data-studio-chrome="brief-rail">
       {navigation ? chrome : <StudioAccountProvider>{chrome}</StudioAccountProvider>}
     </div>
   );
