@@ -11,9 +11,10 @@ const fieldLabels: Record<ManualCopyField, string> = {
   title: "Title", description: "Description", hashtags: "Hashtags", tags: "YouTube tags",
 };
 
-export function BriefManualStage({ stage, copy, onFieldChange, onReview, onEdit, saveOptions, saveAction }: {
+export function BriefManualStage({ stage, copy, artwork, onFieldChange, onReview, onEdit, saveOptions, saveAction }: {
   stage: "copy" | "review";
   copy: ManualCopyFields;
+  artwork?: ReactNode;
   onFieldChange: (field: ManualCopyField, value: string) => void;
   onReview: () => void;
   onEdit: () => void;
@@ -55,7 +56,7 @@ export function BriefManualStage({ stage, copy, onFieldChange, onReview, onEdit,
   const hasCopy = manualCopyFieldOrder.some(field => copy[field].trim());
   return (
     <section className={presentation.surface} aria-label="Review and save this draft">
-      <ReleasePreview embedded title={copy.title} description={copy.description} hashtags={copy.hashtags} />
+      <ReleasePreview embedded title={copy.title} description={copy.description} hashtags={copy.hashtags} artwork={artwork} />
       {copy.tags.trim() && <dl className={presentation.metadata}>
         <dt>YouTube tags</dt><dd dir="auto">{copy.tags}</dd>
       </dl>}

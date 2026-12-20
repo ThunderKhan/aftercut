@@ -502,6 +502,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     </div>
   );
 
+  // Only prepared pixels reach the visible preview. Neither previewing nor
+  // switching its artwork changes what the existing save and send paths use.
+  const reviewArtwork = stage === "review" && primaryImage
+    ? <ReferenceStill blob={primaryImage.prepared.resized} /> : undefined;
+
   const manualSave = (
     <div className={styles.manual}>
       <label className={styles.field}>
@@ -582,7 +587,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                 stage: stage === "review" ? "review" : "copy",
                 onStageChange: moveToStage,
                 onTitleSummary: setGeneratedTitle,
-                ...(primaryImage ? { reference: { id: primaryImage.id, artwork: <ReferenceStill blob={primaryImage.prepared.resized} /> } } : {}),
+                artwork: showGeneration ? reviewArtwork : undefined,
               }} />
               {hasManualEdits && !quickProblem && <button className="guest-quiet" type="button" onClick={openManualCopy}>
                 Back to titles &amp; copy
@@ -593,7 +598,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </fieldset>}
             {!showGeneration && stage !== "brief" && <>
               {quickResult && <button type="button" className={styles.quiet} onClick={openGeneratedCopy}>Show generated kit</button>}
-              <BriefManualStage stage={stage} copy={manualCopy} saveOptions={manualSave}
+              <BriefManualStage stage={stage} copy={manualCopy} artwork={reviewArtwork} saveOptions={manualSave}
                 saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>
                   {saving ? "Saving draft…" : "Save draft on this device"}
                 </button>}
