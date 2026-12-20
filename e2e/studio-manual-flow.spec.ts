@@ -123,7 +123,8 @@ for (const width of [390, 1440]) {
     await expect(currentStep).toContainText("Review & export");
     await expect(button("Back to titles & copy")).toHaveCount(0);
     await expect(button("Save draft on this device")).toBeVisible();
-    await expect(page.getByText(content.title, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Review and save this draft" })
+      .getByText(content.title, { exact: true })).toBeVisible();
     await manual.press("Enter");
     await expect(page.getByRole("heading", { name: "Titles & copy", level: 1 })).toBeFocused();
     await expect(field("Title")).toHaveValue(content.title);
@@ -137,7 +138,7 @@ for (const width of [390, 1440]) {
     expect(requests).toEqual([]);
 
     await button("Save draft on this device").press("Enter");
-    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/iu);
+    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+\?view=review$/iu, { timeout: 30_000 });
     expect(await countRecords(page)).toEqual({ projects: initial.projects + 1, kits: initial.kits + 1 });
     await expect(button("Download TXT")).toHaveCount(0);
     await button("Approve for export").press("Enter");

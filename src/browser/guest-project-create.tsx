@@ -86,11 +86,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     access: quickAccess, checkAccess: quickCheckAccess, choose: quickChoose,
     clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
     pending: quickPending, problem: quickProblem, providerName: quickProviderName, resetSelection: quickResetSelection,
-    result: quickResult, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
+    result: quickResult, resultInput: quickResultInput, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
     sendFromStudio: quickSendFromStudio, setProblem: quickSetProblem, setSingleUse: quickSetSingleUse,
     setTopic: quickSetTopic, stopWaiting: quickStopWaiting,
     topic: quickTopic, usingSaved: quickUsingSaved,
-  } = useQuickGeneration(mayCheckAccess);
+  } = useQuickGeneration(mayCheckAccess, true);
   const [prompt, setPrompt] = useState("");
   const [shaderFocus, setShaderFocus] = useState(false);
   const shaderFocusPlayed = useRef(false);
@@ -105,9 +105,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const language = languageChoice || requestedOutputLanguage(prompt);
   const [stage, setStage] = useState<ManualStage>("brief");
   const [hasOpenedCopy, setHasOpenedCopy] = useState(false);
-  const [showManualAfterSend, setShowManualAfterSend] = useState(false);
+  const [showGeneration, setShowGeneration] = useState(false);
+  const [generatedTitle, setGeneratedTitle] = useState("");
   const [manualCopy, setManualCopy] = useState<ManualCopyFields>({ title: "", description: "", hashtags: "", tags: "" });
-  const showQuickResult = Boolean(quickResult && !showManualAfterSend);
   const [manualTitle, setManualTitle] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -158,13 +158,13 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     });
     observer.observe(node.parentElement);
     return () => observer.disconnect();
-  }, [prompt, stage, showQuickResult]);
+  }, [prompt, stage]);
   useEffect(() => {
-    if (focusStep.current || showQuickResult) {
+    if (focusStep.current) {
       focusStep.current = false;
       heading.current?.focus();
     }
-  }, [stage, showQuickResult]);
+  }, [stage]);
   useEffect(() => {
     if (focusOnOpen && ready) briefInput.current?.focus();
   }, [focusOnOpen, ready]);
@@ -246,13 +246,13 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   }, [modelsOpen]);
   const draftExit = useGuestDraftExit({
     dirty: Boolean(prompt.trim() || quickTopic.trim() || hasManualEdits || format || languageChoice || references.length || preparing || quickResult),
-    heading, guardDocument: !showQuickResult || hasManualEdits,
+    heading, guardDocument: true,
     description: "Your release prompt, copy, and attached files will be lost if you leave.",
   });
 
   function newReleaseFromShortcut() {
     if (!ready || busy.current || reading.current || quickPending) return false;
-    if ((showQuickResult && !hasManualEdits) || !draftExit.guardAction(startNewRelease)) startNewRelease();
+    if (!draftExit.guardAction(startNewRelease)) startNewRelease();
     return true;
   }
 
@@ -305,14 +305,14 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     }, 5000);
   }
 
-  function moveToStage(next: ManualStage) {
-    if (!ready || next === stage || (next === "review" && !hasOpenedCopy) ||
-      settings.current?.open || busy.current || reading.current || quickPending) return;
+  function moveToStage(next: ManualStage, focus = true) {
+    if (!ready || next === stage || (next === "review" && (!hasOpenedCopy || quickPending || (showGeneration && !quickResult))) ||
+      settings.current?.open || busy.current || reading.current) return;
     clearModelNotice();
     setModelsOpen(false);
     if (next !== "brief") quickClearCredential();
     setError("");
-    focusStep.current = true;
+    focusStep.current = focus;
     if (next === "copy") setHasOpenedCopy(true);
     setStage(next);
   }
@@ -376,13 +376,34 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const selectedModelLabel = getProviderCapability(quickSelected)?.displayName;
   const activeNotice = !quickSelected && modelNotice?.access === quickAccess ? modelNotice.text : "";
   const publicInput = byokPublicInput.safeParse({ topic: quickTopic, ...(format ? { type: format } : {}), language });
-  const sendLabel = quickResult ? "Review generated kit" : quickSelected ? "Send to " + quickProviderName + " and generate" : "Generate release kit";
+  const sendLabel = quickSelected ? "Send to " + quickProviderName + " and generate" :
+    quickResult ? "Review generated kit" : "Generate release kit";
+
+  function openGeneratedCopy() {
+    setShowGeneration(true);
+    setHasOpenedCopy(true);
+    if (stage === "copy") requestAnimationFrame(() => heading.current?.focus());
+    else {
+      focusStep.current = true;
+      setStage("copy");
+    }
+  }
+
+  function openManualCopy() {
+    setShowGeneration(false);
+    setHasOpenedCopy(true);
+    if (stage === "copy") requestAnimationFrame(() => heading.current?.focus());
+    else {
+      focusStep.current = true;
+      setStage("copy");
+    }
+  }
 
   function generateOrNotify() {
     if (!ready || settings.current?.open || busy.current || reading.current || quickPending) return;
     setModelsOpen(false);
-    if (quickResult) { setShowManualAfterSend(false); return; }
     if (!quickSelected) {
+      if (quickResult) { openGeneratedCopy(); return; }
       const message = hasVerifiedModels ? "Choose a model first." :
         quickAccess.state === "checking" ? "Checking model access…" :
         quickAccess.state === "sign-in" ? "Sign in to check model access." :
@@ -395,7 +416,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     }
     if (!publicInput.success) return;
     clearModelNotice();
-    void quickSendFromStudio(publicInput.data, quickSelected);
+    void quickSendFromStudio(publicInput.data, quickSelected, openGeneratedCopy);
   }
 
   const releaseOptions = (
@@ -453,38 +474,20 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     </div>
   );
 
-  if (showQuickResult && quickResult) return (
-    <StudioFrame compact surface="generate" title={quickTopic} lead="This kit stays in this tab. Check the copy before exporting."
-      onNewReleaseShortcut={newReleaseFromShortcut}
-      headingRef={heading} actionHref="/studio/projects" actionLabel="Projects" onSettingsExit={draftExit.guardExit}
-      {...(hasManualEdits ? { onSignOutConfirmed: draftExit.allowExit, onProjectExit: draftExit.guardExit } : {})}>
-      {draftExit.prompt}
-      <BriefGenerationDetails receipt={quickResult.generation} theme={quickScheme} />
-      <AccountQuickReview key={quickResult.kit.id} kit={quickResult.kit} />
-      {hasManualEdits && <button className="guest-quiet" type="button" onClick={() => {
-        setShowManualAfterSend(true);
-        moveToStage("copy");
-      }}>Back to titles &amp; copy</button>}
-      <p><Link className="guest-text-link" href="/studio" prefetch={false} target="_blank" rel="noopener noreferrer">
-        Start another release (opens in a new tab)
-      </Link></p>
-    </StudioFrame>
-  );
-
   return (
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
-        canvasBackdrop={stage === "brief" ? <BriefExactBackdrop /> : undefined}
+        canvasBackdrop={stage === "brief" || quickPending ? <BriefExactBackdrop /> : undefined}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
               <li key={step} aria-current={stage === step ? "step" : undefined}>
                 <button type="button" className={styles.manualStep} tabIndex={stage === step ? -1 : undefined}
-                  aria-description={step === "copy" && stage === "brief" ? "Write your own release copy without a model"
+                  aria-description={step === "copy" && stage === "brief" && !showGeneration ? "Write your own release copy without a model"
                     : step === "review" && !hasOpenedCopy ? "Open Titles & copy first" : undefined}
-                  disabled={!ready || saving || preparing || quickPending || settingsOpen ||
-                    (step === "review" && !hasOpenedCopy)}
+                  disabled={!ready || saving || preparing || settingsOpen ||
+                    (step === "review" && (!hasOpenedCopy || quickPending || (showGeneration && !quickResult)))}
                   onClick={() => moveToStage(step)}>
                   <span className={styles.stepNumber} aria-hidden="true">{number}</span>
                   <span className={styles.stepLabel}>{label}</span>
@@ -500,7 +503,55 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           else draftExit.guardExit(event, href);
         }}>
         {draftExit.prompt}
-        {stage === "brief" ? <>
+        <div className={styles.continuousFlow} data-stage={stage}>
+          <div className={styles.workPane} hidden={stage === "brief"}>
+            {showGeneration && quickPending && <section className={styles.requestState} aria-label="Generation status">
+              <p className={styles.muted} role="status">Waiting for {quickProviderName}…</p>
+              {quickResult && <p>The previous copy is shown until a replacement succeeds.</p>}
+              <button type="button" className={styles.quiet} onClick={quickStopWaiting}>Stop waiting</button>
+            </section>}
+            {showGeneration && quickProblem && stage !== "brief" && <section className={styles.requestState} aria-label="Generation problem">
+              <p className="guest-error" role="alert">{quickProblem}</p>
+              <p className={styles.muted}>Your brief and files are still here. Check model access before sending again.</p>
+              <div className={styles.stageActions}>
+                <button type="button" className={styles.quiet} onClick={() => moveToStage("brief")}>Review Brief to retry</button>
+                {(!quickResult || hasManualEdits) && <button type="button" className={styles.quiet} onClick={openManualCopy}>
+                  {hasManualEdits ? "Back to titles & copy" : "Write manually"}
+                </button>}
+              </div>
+            </section>}
+            {quickResult && <fieldset className={styles.generatedPane} hidden={!showGeneration} disabled={quickPending}>
+              {quickResultInput && <p className={styles.stageLead}>Generated for: <bdi>{quickResultInput.topic}</bdi></p>}
+              <BriefGenerationDetails receipt={quickResult.generation} theme={quickScheme} />
+              <AccountQuickReview key={quickResult.requestId + ":" + quickResult.kit.id} kit={quickResult.kit} inline={{
+                stage: stage === "review" ? "review" : "copy",
+                onStageChange: moveToStage,
+                onTitleSummary: setGeneratedTitle,
+              }} />
+              {hasManualEdits && !quickProblem && <button className="guest-quiet" type="button" onClick={openManualCopy}>
+                Back to titles &amp; copy
+              </button>}
+              {stage === "review" && <p><Link className="guest-text-link" href="/studio" prefetch={false} target="_blank" rel="noopener noreferrer">
+                Start another release (opens in a new tab)
+              </Link></p>}
+            </fieldset>}
+            {!showGeneration && stage !== "brief" && <>
+              {quickResult && <button type="button" className={styles.quiet} onClick={openGeneratedCopy}>Show generated kit</button>}
+              <BriefManualStage stage={stage} copy={manualCopy} saveOptions={manualSave}
+                saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>
+                  {saving ? "Saving draft…" : "Save draft on this device"}
+                </button>}
+                onFieldChange={(field, value) => setManualCopy(current => ({ ...current, [field]: value }))}
+                onReview={() => moveToStage("review")} />
+            </>}
+          </div>
+          <div className={styles.briefPane}>
+            {stage === "review" && <section className={styles.flowSummary} aria-label="Copy summary">
+              <p className={styles.flowLabel}>Selected copy</p>
+              <p dir="auto">{(showGeneration ? generatedTitle : manualCopy.title).trim() || "No title selected yet."}</p>
+              <button type="button" className={styles.quiet} onClick={() => moveToStage("copy")}>Edit copy</button>
+            </section>}
+            {stage !== "brief" && <p className={styles.flowLabel}>Brief · Private to this device</p>}
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
           {activeNotice}
         </p>
@@ -518,7 +569,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
               placeholder="Describe your release…" />
             <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
           </div>
-          <div className={styles.toolbar} data-inline-send={quickSelected && !quickResult ? "" : undefined} onKeyDown={event => {
+          <div className={styles.toolbar} data-inline-send={quickSelected && !quickPending ? "" : undefined} onKeyDown={event => {
             if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement)) return;
             if (event.target !== modelTrigger.current && !event.target.closest("#" + modelPickerId)) return;
             event.preventDefault();
@@ -528,7 +579,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             <div className={styles.generationControls}>
               <button ref={modelTrigger} type="button" className={styles.modelButton} aria-expanded={modelsOpen}
                 aria-controls={modelPickerId} aria-label={selectedModelLabel ? `Choose model, selected ${selectedModelLabel}` : undefined}
-                disabled={!ready || preparing || quickPending || saving || Boolean(quickResult)} onClick={toggleModelPicker}>
+                disabled={!ready || preparing || quickPending || saving} onClick={toggleModelPicker}>
                 <span>{selectedModelLabel ?? "Choose model"}</span>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
                   strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
@@ -537,7 +588,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             <BriefModelPicker open={modelsOpen} onSelect={chooseBriefModel} {...(quickSelected ? { selection: quickSelected } : {})}
               verifiedRoutes={quickAccess.state === "ready" ? quickAccess.selections : []}
               state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing} />
-            {quickSelected && !quickResult && <div className={styles.inlineSend}>
+            {quickSelected && !quickPending && <div className={styles.inlineSend}>
               <BriefInlineSend topic={quickTopic} onTopicChange={value => { quickSetTopic(value); quickSetProblem(""); }}
                 disabled={quickPending || saving} providerName={quickProviderName} modelId={quickSelected.model}
                 releaseOptions={releaseOptions}
@@ -560,10 +611,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
                 </>} />
             </div>}
             <button type="button" className={styles.generate}
-              disabled={!ready || preparing || quickPending || saving || Boolean(!quickResult && quickSelected && !publicInput.success)}
-              aria-label={sendLabel} title={sendLabel} aria-describedby={quickSelected && !quickResult ? "studio-inline-send-approval" : undefined}
+              disabled={!ready || preparing || quickPending || saving || Boolean(quickSelected && !publicInput.success)}
+              aria-label={sendLabel} title={sendLabel} aria-describedby={quickSelected && !quickPending ? "studio-inline-send-approval" : undefined}
               onClick={generateOrNotify}>
-              {quickResult ? <span>Review generated kit</span> : quickSelected && <span>Send</span>}
+              {quickSelected ? <span>Send</span> : quickResult && <span>Review generated kit</span>}
               <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
             </button>
@@ -571,11 +622,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
               onClick={event => openProviderSettings(event.currentTarget)} disabled={!ready || preparing || saving || quickPending}>
               Model setup
             </button>}
-            {quickPending && <div className={styles.inlineFeedback}>
+            {stage === "brief" && quickPending && <div className={styles.inlineFeedback}>
               <p role="status" className={styles.muted}>Waiting for {quickProviderName}…</p>
               <button type="button" className={styles.quiet} onClick={quickStopWaiting}>Stop waiting</button>
             </div>}
-            {quickProblem && <p className={"guest-error " + styles.inlineFeedback} role="alert">{quickProblem}</p>}
+            {stage === "brief" && quickProblem &&
+              <p className={"guest-error " + styles.inlineFeedback} role="alert">{quickProblem}</p>}
           </div>
         </section>
 
@@ -652,12 +704,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
 
-        </> : <BriefManualStage stage={stage} copy={manualCopy} saveOptions={manualSave}
-          saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>
-            {saving ? "Saving draft…" : "Save draft on this device"}
-          </button>}
-          onFieldChange={(field, value) => setManualCopy(current => ({ ...current, [field]: value }))}
-          onReview={() => moveToStage("review")} />}
+          </div>
+        </div>
 
         <dialog ref={settings} className={styles.review} aria-labelledby="studio-provider-settings"
           onClose={() => {

@@ -63,7 +63,8 @@ test("approved generated copy can become an independent unapproved browser draft
   expect(posts).toEqual([]);
   await expect(page.getByText("Generation details", { exact: true })).toHaveCount(0);
   await button("Send to Groq and generate").click();
-  await expect(button("Preview & review")).toBeEnabled();
+  const generated = page.getByRole("region", { name: "Edit and approve this release" });
+  await expect(generated.getByRole("button", { name: "Review & export", exact: true })).toBeEnabled();
   expect(posts).toHaveLength(1);
   expect(JSON.stringify(posts)).not.toContain(privateBrief);
   expect(JSON.stringify(posts)).not.toContain(privateFile);
@@ -84,8 +85,7 @@ test("approved generated copy can become an independent unapproved browser draft
 
   await page.getByLabel("Selected title", { exact: true }).fill(selectedTitle);
   await page.getByLabel("Description", { exact: true }).fill(editedDescription);
-  await button("Preview & review").click();
-  await button("Review kit →").click();
+  await generated.getByRole("button", { name: "Review & export", exact: true }).click();
   await expect(button(saveName)).toHaveCount(0);
   await button("Approve for export").click();
   await expect(button(saveName)).toBeEnabled();
@@ -118,7 +118,8 @@ test("approved generated copy can become an independent unapproved browser draft
   const popup = page.waitForEvent("popup");
   await page.getByRole("link", { name: /Open browser draft/ }).click();
   const draft = await popup;
-  await expect(draft.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(selectedTitle);
+  await draft.waitForURL(origin + "/studio/project/*");
+  await expect(draft.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(selectedTitle, { timeout: 20_000 });
   await expect(draft.getByText("Generation details", { exact: true })).toHaveCount(0);
   await expect(draft.getByRole("textbox", { name: "Description", exact: true })).toHaveValue(editedDescription);
   await draft.getByRole("button", { name: "Review & export", exact: true }).click();

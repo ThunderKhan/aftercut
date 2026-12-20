@@ -168,7 +168,8 @@ for (const scenario of ["stop", "success", "error"] as const) {
 
       await button("Send to Groq and generate").click();
       await expect(page.getByRole("status").filter({ hasText: "Waiting for Groq" })).toBeVisible();
-      await checkVisibleBorder(outline(page, "pending"), gl);
+      if (narrow) await expect(outline(page, "pending")).toBeHidden();
+      else await checkVisibleBorder(outline(page, "pending"), gl);
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0]).toMatchObject({ consent: true, input: { topic: approvedTopic }, selection: {
         provider: "groq", model: "openai/gpt-oss-20b",
@@ -187,8 +188,9 @@ for (const scenario of ["stop", "success", "error"] as const) {
       }
       await expect(outline(page, "pending")).toHaveCount(0);
       if (scenario === "success") {
-        await expect(page.locator("[data-studio-composer-shader]")).toHaveCount(0);
+        await checkVisibleBorder(outline(page, "idle"), gl);
       } else {
+        if (narrow) await button("Review Brief to retry").click();
         await checkVisibleBorder(outline(page, "idle"), gl);
         await expect(textbox("Release prompt")).toHaveValue(privateBrief);
         await expect(page.getByText(privateFile, { exact: true })).toBeVisible();

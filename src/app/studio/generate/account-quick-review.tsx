@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { saveApprovedCopyAsBrowserDraft } from "@/browser/guest-project-create-storage";
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
@@ -50,15 +50,29 @@ function FieldIssues({ id, messages }: { id: string; messages: readonly string[]
   );
 }
 
-export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
+type InlineQuickReview = {
+  stage: "copy" | "review";
+  onStageChange: (stage: "copy" | "review", focus?: boolean) => void;
+  onTitleSummary: (title: string) => void;
+};
+
+export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?: InlineQuickReview }) {
   const prefix = useId();
-  const [stage, setStage] = useState<ReviewStage>("copy");
+  const [standaloneStage, setStage] = useState<ReviewStage>("copy");
+  const stage = inline?.stage ?? standaloneStage;
   const heading = useRef<HTMLHeadingElement>(null);
   function navigate(value: ReviewStage) {
+    if (inline) {
+      inline.onStageChange(value === "preview" ? "review" : value);
+      return;
+    }
     setStage(value);
     requestAnimationFrame(() => heading.current?.focus());
   }
   const [{ draft, hadApproval }, setReview] = useState(() => ({ draft: initialEditorialDraft(kit), hadApproval: false }));
+  const reportTitle = inline?.onTitleSummary;
+  const selectedTitle = draft.titles[draft.selectedTitle];
+  useEffect(() => { reportTitle?.(selectedTitle); }, [reportTitle, selectedTitle]);
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
   const copyToast = useStudioCopyToast();
@@ -112,7 +126,8 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
     const projection = check ?? editorialProjection(draft);
     if (!projection.success) {
       setAttempted(true);
-      setStage("copy");
+      if (inline) inline.onStageChange("copy", false);
+      else setStage("copy");
       const first = fields.find(field => projection.error.issues.some(issue => issue.path[0] === field));
       requestAnimationFrame(() => document.getElementById(first ? fieldId(first) : prefix + "-approval-help")?.focus());
       return;
@@ -176,7 +191,7 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
   return (
     <section className={styles.review + " " + audition.review} aria-label="Edit and approve this release">
       <StudioCopyToast field={copyToast.field} />
-      <ReleaseSteps steps={["copy", "preview", "review"]} current={stage} onChange={navigate} />
+      {!inline && <ReleaseSteps steps={["copy", "preview", "review"]} current={stage} onChange={navigate} />}
       <div className={styles.reviewHeading}>
         <h2 ref={heading} tabIndex={-1}>
           {stage === "copy" ? "Find the right words." : stage === "preview" ? "Preview" :
@@ -231,7 +246,9 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
           </div>
           <div className={audition.copyFooter}>
             <p>Approve the current revision to unlock copy and export.</p>
-            <button type="button" className="studio-primary" onClick={() => navigate("preview")}>Preview &amp; review <span aria-hidden="true">→</span></button>
+            <button type="button" className="studio-primary" onClick={() => navigate("preview")}>
+              {inline ? "Review & export" : "Preview & review"} <span aria-hidden="true">→</span>
+            </button>
           </div>
           {formIssue && <p tabIndex={-1} id={prefix + "-approval-help"}>Review the four public fields and try again.</p>}
         </div>}

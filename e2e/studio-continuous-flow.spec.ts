@@ -1,0 +1,183 @@
+import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { mountQuickGeneration } from "./quick-generation-fixture";
+
+const privateBrief = "PRIVATE BRIEF: Do not reveal the third act.";
+const privateNote = "PRIVATE NOTE: The radio gives away the ending.";
+const filename = "private-radio-notes.txt";
+const publicTopic = "A short film about a broken radio.";
+const ownTitle = "A title edited in this tab";
+const newTitle = "The Second Signal";
+
+function controls(page: Page) {
+  const steps = page.getByRole("list", { name: "Release progress" });
+  const step = (name: string) => steps.getByRole("button", { name, exact: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const brief = page.getByRole("textbox", { name: "Release prompt" });
+  const editor = page.getByRole("region", { name: "Edit and approve this release" });
+  const publicInput = page.getByRole("textbox", { name: "Public topic", exact: true });
+  return { step, button, brief, editor, publicInput, active: steps.locator('[aria-current="step"]') };
+}
+
+async function chooseVerifiedModel(page: Page) {
+  const { button } = controls(page);
+  await button("Model setup").click();
+  await page.getByRole("button", { name: /^(Check account access|Refresh access)$/u }).click();
+  await expect(page.getByText("Selectable in Studio", { exact: true })).toBeVisible();
+  await button("Close settings").click();
+  await button("Choose model").click();
+  await button("GPT-OSS 20B").click();
+}
+
+for (const width of [390, 1440]) {
+  test(`Studio continues from a verified send into copy and review at ${width}px`, async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 810 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { origin, denied } = await mountQuickGeneration(context);
+    const sent: unknown[] = [];
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(origin + "/api/generate", async route => {
+      if (route.request().method() !== "POST") return route.fallback();
+      sent.push(route.request().postDataJSON());
+      await held;
+      await route.fallback().catch(() => {});
+    });
+
+    try {
+      await page.goto(origin + "/studio");
+      const { active, brief, button, editor, publicInput, step } = controls(page);
+      await brief.fill(privateBrief);
+      await page.getByRole("region", { name: "Reference files" })
+        .getByLabel("Reference files", { exact: true }).setInputFiles({
+          name: filename, mimeType: "text/plain", buffer: Buffer.from(privateNote),
+        });
+      await expect(page.getByText(filename, { exact: true })).toBeVisible();
+      await chooseVerifiedModel(page);
+      const send = button("Send to Groq and generate");
+      await expect(send).toBeDisabled();
+      await expect(active).toContainText("Brief");
+      expect(sent).toEqual([]);
+      await publicInput.fill(publicTopic);
+      await send.click();
+
+      await expect(active).toContainText("Titles & copy");
+      await expect(page.getByRole("heading", { name: "Titles & copy", level: 1 })).toBeFocused();
+      const pending = page.getByRole("region", { name: "Generation status" });
+      await expect(pending).toContainText("Waiting for Groq");
+      await expect.poll(() => sent.length).toBe(1);
+      expect(sent[0]).toMatchObject({ consent: true, input: { topic: publicTopic }, selection: {
+        provider: "groq", model: "openai/gpt-oss-20b",
+      } });
+      for (const value of [privateBrief, filename, privateNote]) expect(JSON.stringify(sent[0])).not.toContain(value);
+      if (width > 390) {
+        await expect(brief).toBeEditable();
+        expect((await pending.boundingBox())!.x).toBeLessThan((await brief.boundingBox())!.x);
+      } else {
+        await expect(brief).toHaveCount(0);
+        await step("Brief").click();
+        await expect(brief).toHaveValue(privateBrief);
+        await step("Titles & copy").click();
+        await expect(pending).toBeVisible();
+      }
+
+      release();
+      await expect(editor.getByRole("textbox", { name: "Selected title", exact: true })).toBeEditable();
+      const title = editor.getByRole("textbox", { name: "Selected title", exact: true });
+      await title.fill(ownTitle);
+      await step("Brief").press("Enter");
+      await expect(brief).toHaveValue(privateBrief);
+      await expect(page.getByText(filename, { exact: true })).toBeVisible();
+      await step("Titles & copy").press("Enter");
+      await expect(title).toHaveValue(ownTitle);
+      await editor.getByRole("button", { name: "Review & export", exact: true }).click();
+      await expect(active).toContainText("Review & export");
+      await expect(editor.getByRole("button", { name: "Approve for export", exact: true })).toBeVisible();
+      if (width > 390) {
+        await expect(page.getByRole("region", { name: "Copy summary" })).toContainText(ownTitle);
+        expect((await editor.boundingBox())!.x).toBeLessThan((await brief.boundingBox())!.x);
+      }
+      await expect(page).toHaveURL(origin + "/studio");
+      const view = await page.evaluate(() => {
+        const width = document.documentElement.scrollWidth;
+        const viewport = document.documentElement.clientWidth;
+        return { width, offenders: Array.from(document.querySelectorAll("main *")).flatMap(node => {
+          const rect = node.getBoundingClientRect();
+          return rect.right > viewport + 1 ? [{ tag: node.tagName, className: node.getAttribute("class"), right: rect.right }] : [];
+        }).slice(0, 10) };
+      });
+      expect(view.width, JSON.stringify(view.offenders)).toBe(width);
+      expect(sent).toHaveLength(1);
+      expect(denied).toEqual([]);
+    } finally {
+      release();
+    }
+  });
+}
+
+test("a failed authorized replacement preserves the previous edits until another authorized replacement succeeds", async ({ page, context }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 810 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { origin, fixture, denied, grant } = await mountQuickGeneration(context);
+  let attempt = 0;
+  const releases = new Map<number, () => void>();
+  await page.route(origin + "/api/generate", async route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const current = ++attempt;
+    if (current === 1) return route.fallback();
+    await new Promise<void>(resolve => { releases.set(current, resolve); });
+    try {
+      if (current === 2) await route.abort("failed");
+      else await route.fulfill({ json: {
+        ...fixture,
+        requestId: randomUUID(),
+        generation: { ...fixture.generation, ...grant, id: randomUUID() },
+        kit: {
+          ...fixture.kit, id: randomUUID(),
+          titles: fixture.kit.titles.map(candidate =>
+            candidate.strategy === fixture.kit.selectedTitle ? { ...candidate, text: newTitle } : candidate),
+        },
+      } });
+    } catch {}
+  });
+
+  try {
+    await page.goto(origin + "/studio");
+    const { brief, button, editor, publicInput } = controls(page);
+    await brief.fill(privateBrief);
+    await chooseVerifiedModel(page);
+    await publicInput.fill(publicTopic);
+    await button("Send to Groq and generate").click();
+    const title = editor.getByRole("textbox", { name: "Selected title", exact: true });
+    await title.fill(ownTitle);
+    await chooseVerifiedModel(page);
+    await publicInput.fill("A new public summary for the same private brief.");
+    await button("Send to Groq and generate").click();
+
+    await expect(page.getByRole("region", { name: "Generation status" })).toContainText("previous copy");
+    await expect(title).toHaveValue(ownTitle);
+    await expect(title).toBeDisabled();
+    await expect.poll(() => releases.has(2)).toBe(true);
+    releases.get(2)?.();
+    await expect(page.getByRole("region", { name: "Generation problem" })).toContainText("connection ended");
+    await expect(title).toHaveValue(ownTitle);
+    await expect(title).toBeEditable();
+    await button("Review Brief to retry").click();
+    await expect(brief).toHaveValue(privateBrief);
+    expect(attempt).toBe(2);
+
+    // The mocked access check grants a fresh allowance; the UI never retries itself.
+    await chooseVerifiedModel(page);
+    await button("Send to Groq and generate").click();
+    await expect.poll(() => releases.has(3)).toBe(true);
+    await expect(title).toHaveValue(ownTitle);
+    releases.get(3)?.();
+    await expect(title).toHaveValue(newTitle);
+    expect(attempt).toBe(3);
+    expect(denied).toEqual([]);
+  } finally {
+    for (const release of releases.values()) release();
+  }
+});

@@ -10,7 +10,7 @@ import type { NamedProviderSelection } from "@/services/generation/provider-cata
 import { resolveProviderIdentity } from "@/services/identity/registry";
 import { releaseResult, type ReleaseResult } from "@/services/release-contract";
 
-export function useQuickGeneration(mayCheckAccess: boolean) {
+export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = false) {
   const scheme = useStudioScheme();
   const prefix = useId();
   const models = useModelAccess(mayCheckAccess);
@@ -24,6 +24,7 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState("");
   const [result, setResult] = useState<Extract<ReleaseResult, { ok: true }> | null>(null);
+  const [resultInput, setResultInput] = useState<ByokPublicInput | null>(null);
   const keyInput = useRef<HTMLInputElement>(null);
   const connectKeyInput = useCallback((node: HTMLInputElement | null) => { keyInput.current = node; }, []);
   function clearCredential() {
@@ -33,7 +34,7 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
 
   const selected = choice && access.state === "ready" ? access.selections.find(row =>
     row.provider === choice.providerId && row.model === choice.modelId) : undefined;
-  const host = result?.generation.provider ?? selected?.provider;
+  const host = selected?.provider ?? result?.generation.provider;
   const providerName = host ? resolveProviderIdentity(host, "light").name : "";
   const account = vault?.kind === "ready" && vault.data.configured ? vault.data : null;
   const saved = selected && account?.accountStamp && account.availableProviders.includes(selected.provider) ?
@@ -70,7 +71,7 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
   }
 
   function checkAccess() {
-    if (operation.current || result) return;
+    if (operation.current || (result && !allowReplacement)) return;
     choose(null);
     void models.checkAccess();
   }
@@ -80,8 +81,10 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
     models.reset();
   }
 
-  async function dispatch(candidate: unknown, expectedSelection: NamedProviderSelection, approved: true) {
-    if (operation.current || pending || result || access.state !== "ready" || !selected ||
+  async function dispatch(
+    candidate: unknown, expectedSelection: NamedProviderSelection, approved: true, onAccepted?: () => void,
+  ) {
+    if (operation.current || pending || (result && !allowReplacement) || access.state !== "ready" || !selected ||
         selected.provider !== expectedSelection.provider || selected.model !== expectedSelection.model) return;
     const input = byokPublicInput.safeParse(candidate);
     const secretField = keyInput.current;
@@ -108,6 +111,7 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
     setPending(true);
     setProblem("");
     try {
+      onAccepted?.();
       const response = await fetch("/api/generate", {
         method: "POST",
         mode: "same-origin",
@@ -125,6 +129,7 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
           parsedResult.data.generation.provider === selected.provider &&
           parsedResult.data.generation.model === selected.model && parsedResult.data.generation.mode === "quick") {
         setResult(parsedResult.data);
+        setResultInput(input.data);
         models.reset(true);
       } else {
         resetSelection();
@@ -152,8 +157,8 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
 
   // Studio supplies the public input and exact route shown before the user clicks.
   // This path does not use the legacy form's checkbox or queue a future send.
-  function sendFromStudio(input: ByokPublicInput, expectedSelection: NamedProviderSelection) {
-    return dispatch(input, expectedSelection, true);
+  function sendFromStudio(input: ByokPublicInput, expectedSelection: NamedProviderSelection, onAccepted?: () => void) {
+    return dispatch(input, expectedSelection, true, onAccepted);
   }
 
   function stopWaiting() {
@@ -167,7 +172,7 @@ export function useQuickGeneration(mayCheckAccess: boolean) {
 
   return {
     scheme, prefix, models, access, selected, providerName, saved, usingSaved, choice,
-    topic, setTopic, type, setType, language, setLanguage, consent, setConsent, pending, problem, result,
+    topic, setTopic, type, setType, language, setLanguage, consent, setConsent, pending, problem, result, resultInput,
     connectKeyInput, clearCredential, setSingleUse, setProblem, choose, checkAccess, resetSelection, submit, sendFromStudio, stopWaiting,
   };
 }
