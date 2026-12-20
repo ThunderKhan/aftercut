@@ -25,7 +25,7 @@ const project = "https://" + "a".repeat(20) + ".supabase.co";
 const accountId = "00000000-0000-4000-8000-000000000001";
 const sessionId = "00000000-0000-4000-8000-000000000002";
 const fictional = "gsk_" + "ordinary_wire_fixture_never_a_real_key";
-const email = "user@example.invalid";
+const email = "fixture@gmail.com";
 const subject = "123456789012345678901";
 const selection = { provider: "groq", model: "openai/gpt-oss-20b" };
 const privateApi = "/api/studio/provider-";
@@ -48,8 +48,8 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
   const endpoint = (role: string, suffix: string) => "postgresql://" + role + ":" + ("fixture" + suffix) + "@" + hostname + ":5432/postgres";
   const expiresAt = new Date(Date.now() + 120_000).toISOString();
   for (const [key, value] of Object.entries({
-    NODE_ENV: "development", AFTERCUT_AUTH_PREVIEW: "public-google-v1", AFTERCUT_AUTH_GOOGLE: "on",
-    AFTERCUT_AUTH_EMAIL: "off", AFTERCUT_AUTH_ORIGIN: origin, AFTERCUT_PUBLIC_GOOGLE_PROJECT: project,
+    NODE_ENV: "development", AFTERCUT_AUTH_PREVIEW: "public-google-password-v1", AFTERCUT_AUTH_GOOGLE: "on",
+    AFTERCUT_AUTH_EMAIL: "on", AFTERCUT_AUTH_ORIGIN: origin, AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT: project,
     NEXT_PUBLIC_SUPABASE_URL: project, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_" + "a".repeat(24),
     AFTERCUT_STUDIO_BYOK: "approved-ordinary-local-v1", AFTERCUT_STUDIO_BYOK_PROJECT: project,
     AFTERCUT_STUDIO_BYOK_SEND: "approved-one-per-day-v1", AFTERCUT_STUDIO_VAULT_KEY_VERSION: "fixture",
@@ -64,12 +64,16 @@ test("the mounted ordinary path uses split TLS roles and commits daily admission
   mock.auth.getSession.mockResolvedValue({ data: { session: { access_token: "synthetic" } }, error: null });
   mock.auth.getUser.mockResolvedValue({ data: { user: {
     id: accountId, is_anonymous: false, confirmed_at: "fixture", email_confirmed_at: "fixture", email,
-    app_metadata: { provider: "google", providers: ["google"] },
-    identities: [{ id: subject, user_id: accountId, provider: "google", identity_data: { sub: subject, email, email_verified: true } }],
+    app_metadata: { provider: "email", providers: ["email", "google"] },
+    identities: [
+      { id: accountId, user_id: accountId, provider: "email", identity_data: { sub: accountId, email, email_verified: true } },
+      { id: subject, user_id: accountId, provider: "google", identity_data: { sub: subject, email, email_verified: true } },
+    ],
   } }, error: null });
   mock.auth.getClaims.mockResolvedValue({ data: { claims: {
     iss: project + "/auth/v1", sub: accountId, session_id: sessionId, exp: Math.floor(Date.now() / 1000) + 120,
     aud: "authenticated", role: "authenticated", is_anonymous: false, aal: "aal1",
+    amr: [{ method: "oauth", timestamp: Math.floor(Date.now() / 1000) }],
   } }, error: null });
 
   let metadata: Record<string, unknown> | undefined;

@@ -28,7 +28,7 @@ const inventory = z.object({
 const mutation = z.object({ ...result, credential });
 type Inventory = z.infer<typeof inventory>;
 type Vault =
-  | { kind: "loading" | "signed-out" | "unavailable" }
+  | { kind: "loading" | "signed-out" | "verification-required" | "unavailable" }
   | { kind: "ready"; data: Inventory };
 
 function request(method: "GET" | "POST" | "DELETE", signal: AbortSignal, body?: object) {
@@ -41,7 +41,8 @@ function request(method: "GET" | "POST" | "DELETE", signal: AbortSignal, body?: 
 async function readVault(signal: AbortSignal): Promise<Vault> {
   try {
     const response = await request("GET", signal);
-    if (response.status === 401 || response.status === 403) return { kind: "signed-out" };
+    if (response.status === 401) return { kind: "signed-out" };
+    if (response.status === 403) return { kind: "verification-required" };
     if (response.ok) {
       const parsed = inventory.safeParse(await response.json());
       if (parsed.success) return { kind: "ready", data: parsed.data };
@@ -114,7 +115,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
       } else if (response.status === 409) {
         message = { text: "Your account or saved key changed. Check the updated status before trying again.", error: true };
       } else if (response.status === 401 || response.status === 403) {
-        message = { text: "Sign in again to manage keys.", error: true };
+        message = { text: "Verify your Studio sign-in before managing keys.", error: true };
       }
     } catch { /* Never retry a write automatically or show server-supplied error text. */ }
     if (controller.signal.aborted) return;
@@ -146,6 +147,10 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     {vault.kind === "loading" && <p className={styles.status} role="status">Checking saved keys…</p>}
     {vault.kind === "signed-out" && <div className={styles.accountState}>
       <p>Sign in to manage your provider keys.</p>
+      <Link className={styles.signIn} href="/login" prefetch={false}>Sign in</Link>
+    </div>}
+    {vault.kind === "verification-required" && <div className={styles.accountState}>
+      <p>This Studio session isn’t verified for provider keys. Sign in again and complete any verification.</p>
       <Link className={styles.signIn} href="/login" prefetch={false}>Sign in</Link>
     </div>}
     {vault.kind === "unavailable" && <div className={styles.accountState}>

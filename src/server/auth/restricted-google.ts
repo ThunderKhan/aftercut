@@ -100,6 +100,18 @@ export function isVerifiedStudioUser(user: User, config: StudioGoogleAuth): bool
   return "publicPassword" in config ? Boolean(combinedIdentityMethods(user)) : isVerifiedStudioGoogleUser(user, config);
 }
 
+// Only use the authoritative Auth User for this already-linked account. The
+// shared combined-mode proof binds both verified identities to the same UUID
+// and email. Unlike ordinary Studio sign-in, vault access also needs Google
+// to be authoritative for the paired address.
+export function studioVaultIdentityEvidence(user: User, config: StudioGoogleAuth) {
+  if (user.identities?.length === 1) return isVerifiedStudioUser(user, config) ? "single" as const : null;
+  if (!("publicPassword" in config) || user.identities?.length !== 2) return null;
+  const evidence = combinedIdentityMethods(user);
+  return evidence?.authoritativeGoogle && evidence.methods.has("oauth") && evidence.methods.has("email")
+    ? "verified-google-password-pair" as const : null;
+}
+
 type StudioMethod = "oauth" | "email/signup" | "password";
 
 // OAuth freshness is a callback requirement, not a bound on a valid session's

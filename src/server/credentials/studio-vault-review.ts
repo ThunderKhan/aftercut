@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { getStudioGoogleAuth } from "@/server/auth/config";
-import { isVerifiedStudioUser } from "@/server/auth/restricted-google";
+import { studioVaultIdentityEvidence } from "@/server/auth/restricted-google";
 import { createRestrictedSession, hasRestrictedSessionCookie } from "@/server/auth/session";
 import { credentialExpectedVersion, credentialKey } from "@/services/credentials/contract";
 
@@ -17,6 +17,18 @@ const claims = z.object({
   aud: z.literal("authenticated"), role: z.literal("authenticated"),
   is_anonymous: z.literal(false), aal: z.enum(["aal1", "aal2"]),
 });
+const linkedPrimaryMethods = new Set(["oauth", "password", "email/signup"]);
+const linkedSessionMethods = z.array(z.object({
+  method: z.enum(["oauth", "password", "email/signup", "totp", "token_refresh"]),
+  timestamp: z.int().positive(),
+})).min(1).max(12).refine(methods => methods.filter(entry => linkedPrimaryMethods.has(entry.method)).length === 1);
+
+function hasLinkedSessionMethod(value: unknown, aal: "aal1" | "aal2", now: number) {
+  const proof = linkedSessionMethods.safeParse(value);
+  return proof.success && proof.data.every(entry => entry.timestamp * 1_000 <= now + 5_000 &&
+    (entry.method !== "totp" || aal === "aal2"));
+}
+
 const row = z.strictObject({
   account_id: z.uuid(), provider, version: credentialExpectedVersion,
   removed: z.boolean(), key_version: keyVersion.nullable(),
@@ -46,15 +58,16 @@ export async function verifyStudioVaultActor(request: NextRequest): Promise<Acto
     if (cached.error || !token) return null;
     const verified = await client.auth.getUser(token);
     const user = verified.data.user;
-    // Initially qualify a single verified identity only. No automatic linking
-    // assumptions or inference from an email matching another account.
-    if (verified.error || !user || user.identities?.length !== 1 || !isVerifiedStudioUser(user, config)) return null;
+    if (verified.error || !user) return null;
+    const evidence = studioVaultIdentityEvidence(user, config);
+    if (!evidence) return null;
     const signed = await client.auth.getClaims(token);
     const parsed = claims.safeParse(signed.data?.claims);
     const now = Date.now();
     if (signed.error || !parsed.success || parsed.data.sub !== user.id ||
         parsed.data.iss !== config.supabaseUrl + "/auth/v1" || parsed.data.exp * 1_000 <= now ||
-        (parsed.data.aal === "aal1" && user.factors?.some(factor => factor.status === "verified"))) return null;
+        (parsed.data.aal === "aal1" && user.factors?.some(factor => factor.status === "verified")) ||
+        (evidence === "verified-google-password-pair" && !hasLinkedSessionMethod(signed.data?.claims?.amr, parsed.data.aal, now))) return null;
 
     const actor: Actor = Object.freeze({ accountId: user.id, sessionId: parsed.data.session_id, projectUrl: config.supabaseUrl });
     expires.set(actor, Math.min(parsed.data.exp * 1_000, now + 15_000));

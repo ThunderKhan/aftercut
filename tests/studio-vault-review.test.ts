@@ -78,6 +78,97 @@ test("a separately confirmed single email identity can qualify in the combined m
   expect(await verifyStudioVaultActor(request())).toMatchObject({ accountId });
 });
 
+const linkedAddress = "fixture@gmail.com";
+const pairedAccount = (address = linkedAddress, googleClaims: Record<string, unknown> = {}) => ({
+  email: address,
+  app_metadata: { provider: "email", providers: ["email", "google"] },
+  identities: [
+    { id: accountId, provider: "email", user_id: accountId,
+      identity_data: { sub: accountId, email: address, email_verified: true } },
+    { id: googleSubject, provider: "google", user_id: accountId,
+      identity_data: { sub: googleSubject, email: address, email_verified: true, ...googleClaims } },
+  ] as const,
+});
+const authenticationMethods = (...methods: string[]) => methods.map(method => ({
+  method, timestamp: Math.floor(Date.now() / 1_000) - 10,
+}));
+function combinedMode() {
+  vi.stubEnv("AFTERCUT_AUTH_PREVIEW", "public-google-password-v1");
+  vi.stubEnv("AFTERCUT_AUTH_EMAIL", "on");
+  vi.stubEnv("AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT", projectUrl);
+}
+
+test.each(["oauth", "password", "email/signup"])("the same linked confirmed account qualifies through a signed %s session without owner access", async method => {
+  combinedMode();
+  mocks(pairedAccount(), { amr: authenticationMethods(method) });
+  const actor = await verifyStudioVaultActor(request());
+  expect(actor).toStrictEqual({ accountId, projectUrl, sessionId });
+  expect(isVerifiedVaultOwner(actor)).toBe(false);
+});
+
+test("a combined pair still needs AAL2 when MFA is verified", async () => {
+  combinedMode();
+  const user = { ...pairedAccount(), factors: [{ status: "verified" }] };
+  mocks(user, { amr: authenticationMethods("oauth") });
+  expect(await verifyStudioVaultActor(request())).toBeNull();
+  mocks(user, { aal: "aal2", amr: authenticationMethods("totp", "oauth", "token_refresh") });
+  expect(await verifyStudioVaultActor(request())).toMatchObject({ accountId, sessionId });
+});
+
+test("Google-only mode still rejects a verified linked pair", async () => {
+  mocks(pairedAccount(), { amr: authenticationMethods("oauth") });
+  expect(await verifyStudioVaultActor(request())).toBeNull();
+});
+
+test.each([
+  ["non-authoritative address", pairedAccount("fixture@example.invalid")],
+  ["mismatched linked email", pairedAccount(linkedAddress, { email: "other@gmail.com" })],
+  ["mismatched Google subject", pairedAccount(linkedAddress, { sub: "OtherGoogleSubject" })],
+  ["unverified Google identity despite editable metadata", { ...pairedAccount(linkedAddress, { email_verified: false }),
+    user_metadata: { email: linkedAddress, email_verified: true, sub: googleSubject } }],
+  ["foreign identity UUID", { ...pairedAccount(), identities: [pairedAccount().identities[0],
+    { ...pairedAccount().identities[1], user_id: foreignId }] }],
+  ["duplicate identity", { ...pairedAccount(), identities: [pairedAccount().identities[0], pairedAccount().identities[0]] }],
+  ["extra identity", { ...pairedAccount(), identities: [...pairedAccount().identities, pairedAccount().identities[0]] }],
+  ["unverified native identity", { ...pairedAccount(), identities: [
+    { ...pairedAccount().identities[0], identity_data: { ...pairedAccount().identities[0].identity_data, email_verified: false } },
+    pairedAccount().identities[1],
+  ] }],
+  ["unconfirmed account", { ...pairedAccount(), email_confirmed_at: undefined }],
+])("the linked path rejects %s even with an otherwise approved session", async (_case, identity) => {
+  combinedMode();
+  mocks(identity, { amr: authenticationMethods("oauth") });
+  expect(await verifyStudioVaultActor(request())).toBeNull();
+});
+
+test.each([undefined, [], ["recovery"], ["otp"], ["magiclink"], ["token_refresh"], ["oauth", "recovery"],
+  ["oauth", "password"], ["oauth", "totp"]].map(methods => ({ methods })))(
+  "linked identities need one qualifying signed primary method ($methods)", async ({ methods }) => {
+    combinedMode();
+    mocks(pairedAccount(), { amr: methods && authenticationMethods(...methods) });
+    expect(await verifyStudioVaultActor(request())).toBeNull();
+  },
+);
+
+test("an authoritative same-domain Workspace pair can qualify, but a future auth assertion cannot", async () => {
+  combinedMode();
+  const workspace = pairedAccount("fixture@example.invalid", { custom_claims: { hd: "example.invalid" } });
+  mocks(workspace, { amr: authenticationMethods("password") });
+  expect(await verifyStudioVaultActor(request())).toMatchObject({ accountId, sessionId });
+  mocks(workspace, { amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1_000) + 60 }] });
+  expect(await verifyStudioVaultActor(request())).toBeNull();
+});
+
+test("linked identities never fill in a mismatched, expired or foreign signed session", async () => {
+  combinedMode();
+  const method = authenticationMethods("oauth");
+  for (const overrides of [{ sub: foreignId }, { exp: 0 }, { iss: "https://other.invalid/auth/v1" },
+    { role: "service_role" }, { session_id: "not-a-session" }]) {
+    mocks(pairedAccount(), { amr: method, ...overrides });
+    expect(await verifyStudioVaultActor(request())).toBeNull();
+  }
+});
+
 test.each([
   [{ is_anonymous: true }, {}],
   [{ email_confirmed_at: undefined }, {}],
