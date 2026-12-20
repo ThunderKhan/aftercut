@@ -675,7 +675,9 @@ const AiGlowBorder = React.forwardRef<HTMLDivElement, AiGlowBorderProps>(functio
   const fallbackColors =
     Array.isArray(palette) && palette.length ? palette : palette === "mono" ? ["currentColor"] : SPECTRUM;
   const ringBackground =
-    fallbackColors.length > 1 ? `conic-gradient(from 0deg, ${fallbackColors.join(", ")})` : fallbackColors[0];
+    fallbackColors.length > 1
+      ? `conic-gradient(from 0deg, ${[...fallbackColors, fallbackColors[0]].join(", ")})`
+      : fallbackColors[0];
   const fallbackVisible = state === "thinking" || state === "streaming" || fallbackError;
   const ringMask = "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)";
 

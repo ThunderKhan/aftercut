@@ -166,7 +166,13 @@
 .exactPerimeterLoading {
   inset: var(--perimeter-room);
   padding: 1.25px;
-  background: conic-gradient(#5b8cff, #8b6bff, #d46bff, #ff6fae, #5b8cff);
+  /* Keep the CSS-only first paint in the same palette as the WebGL loop. */
+  background: conic-gradient(#a33300, #ec4e02, #a33300);
+  background: conic-gradient(
+    light-dark(#a33300, #ec4e02),
+    light-dark(#ec4e02, #ffac78),
+    light-dark(#a33300, #ec4e02)
+  );
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .exactPerimeterClip:has([data-shader-ready="true"]) .exactPerimeterLoading { display: none; }

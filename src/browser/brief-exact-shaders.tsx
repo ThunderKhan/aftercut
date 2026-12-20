@@ -2,11 +2,23 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useStudioScheme } from "./studio-appearance";
 import grid from "./brief-grid.module.css";
 import composer from "./guest-project-create.module.css";
 
 const PewterObsidianGrid = dynamic(() => import("./vendor/pewter-obsidian-grid"), { ssr: false });
 const AiGlowBorder = dynamic(() => import("./vendor/honest-ai-glow-border"), { ssr: false });
+const edgePalette = {
+  light: ["#a33300", "#ec4e02"],
+  dark: ["#ec4e02", "#ffac78"],
+};
+const pewterPalette = {
+  color1: "#0e0e0f",
+  color2: "#322f2f",
+  color3: "#78635a",
+  color4: "#dbd9d3",
+  color5: "#faf5f0",
+};
 const motion = "(prefers-reduced-motion: reduce), (pointer: coarse)";
 const forced = "(forced-colors: active)";
 const server = () => false;
@@ -27,7 +39,7 @@ export function BriefExactBackdrop() {
   return (
     <div className={grid.grid} data-studio-brief-grid="" aria-hidden="true">
       {!forcedColors && <div className={grid.pewter} data-studio-exact-pewter={paused ? "still" : "play"}>
-        <PewterObsidianGrid paused={paused} />
+        <PewterObsidianGrid {...pewterPalette} paused={paused} />
       </div>}
       <div className={grid.marks} data-studio-grid-marks="" />
     </div>
@@ -40,6 +52,7 @@ export function BriefExactOutline({ focus, pending, onFocusEnd }: {
   onFocusEnd: (focus: false) => void;
 }) {
   const forcedColors = useSyncExternalStore(watchForced, getForced, server);
+  const scheme = useStudioScheme();
   const perimeter = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,6 +84,7 @@ export function BriefExactOutline({ focus, pending, onFocusEnd }: {
         aria-hidden="true"
         data-studio-composer-shader={phase}
         state="thinking"
+        palette={edgePalette[scheme]}
         still={phase === "idle"}
       >
         <span className={composer.exactPerimeterBounds} />
