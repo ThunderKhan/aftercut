@@ -7,8 +7,8 @@ import { StudioRailLucidePaths } from "./studio-rail-icons";
 
 import styles from "./studio-workspace.module.css";
 
-export function StudioRailToggle({ controls }: { controls: string }) {
-  const [expanded, setExpanded] = useState(true);
+export function StudioRailToggle({ controls, initiallyExpanded = true }: { controls: string; initiallyExpanded?: boolean }) {
+  const [expanded, setExpanded] = useState(initiallyExpanded);
   const label = expanded ? "Collapse sidebar" : "Expand sidebar";
 
   return (

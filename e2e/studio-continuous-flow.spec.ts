@@ -33,7 +33,7 @@ for (const width of [390, 1440]) {
   test(`Studio continues from a verified send into copy and review at ${width}px`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 810 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.emulateMedia({ colorScheme: width === 390 ? "light" : "dark", reducedMotion: "reduce" });
     const { origin, denied } = await mountQuickGeneration(context);
     const sent: unknown[] = [];
     let release!: () => void;
@@ -48,6 +48,14 @@ for (const width of [390, 1440]) {
     try {
       await page.goto(origin + "/studio");
       const { active, brief, button, editor, publicInput, step } = controls(page);
+      const expandRail = button("Expand sidebar");
+      if (width > 390) {
+        await expect(expandRail).toHaveAttribute("aria-expanded", "false");
+        await expandRail.click();
+        await expect(button("Collapse sidebar")).toHaveAttribute("aria-expanded", "true");
+      } else {
+        await expect(expandRail).toHaveCount(0);
+      }
       await brief.fill(privateBrief);
       await page.getByRole("region", { name: "Reference files" })
         .getByLabel("Reference files", { exact: true }).setInputFiles({
@@ -73,7 +81,7 @@ for (const width of [390, 1440]) {
       for (const value of [privateBrief, filename, privateNote]) expect(JSON.stringify(sent[0])).not.toContain(value);
       if (width > 390) {
         await expect(brief).toBeEditable();
-        expect((await pending.boundingBox())!.x).toBeLessThan((await brief.boundingBox())!.x);
+        expect((await brief.boundingBox())!.x).toBeLessThan((await pending.boundingBox())!.x);
       } else {
         await expect(brief).toHaveCount(0);
         await step("Brief").click();
@@ -94,9 +102,52 @@ for (const width of [390, 1440]) {
       await editor.getByRole("button", { name: "Review & export", exact: true }).click();
       await expect(active).toContainText("Review & export");
       await expect(editor.getByRole("button", { name: "Approve for export", exact: true })).toBeVisible();
+      const stageWindows = page.locator('div[data-stage="review"] > div');
+      const workWindow = stageWindows.filter({ has: editor });
+      await expect(workWindow).toHaveCSS("border-top-style", "solid");
+      expect(parseFloat(await workWindow.evaluate(panel => getComputedStyle(panel).borderTopLeftRadius))).toBeGreaterThan(10);
       if (width > 390) {
-        await expect(page.getByRole("region", { name: "Copy summary" })).toContainText(ownTitle);
-        expect((await editor.boundingBox())!.x).toBeLessThan((await brief.boundingBox())!.x);
+        const summary = page.getByRole("region", { name: "Copy summary" });
+        const briefWindow = stageWindows.filter({ has: brief });
+        await expect(summary).toContainText(ownTitle);
+        await expect(briefWindow).toHaveCSS("overflow", "visible");
+        for (const panel of [briefWindow, summary]) {
+          expect(parseFloat(await panel.evaluate(el => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(10);
+          await expect(panel).toHaveCSS("animation-name", "none");
+        }
+        const left = (await briefWindow.boundingBox())!;
+        const middle = (await summary.boundingBox())!;
+        const right = (await workWindow.boundingBox())!;
+        expect(left.x + left.width).toBeLessThan(middle.x);
+        expect(middle.x + middle.width).toBeLessThan(right.x);
+        expect(Math.abs(left.y - right.y)).toBeLessThan(1);
+        expect(Math.abs(middle.y - right.y)).toBeLessThan(1);
+        expect(right.width).toBeGreaterThan(left.width);
+        await expect(button("Collapse sidebar")).toHaveAttribute("aria-expanded", "true");
+        const trigger = button("Choose model");
+        await trigger.click();
+        const picker = page.getByRole("region", { name: "Choose a model" });
+        await expect(picker).toBeVisible();
+        await expect(picker).toHaveCSS("position", "fixed");
+        const triggerBox = (await trigger.boundingBox())!;
+        const menuBox = (await picker.boundingBox())!;
+        expect(Math.abs((triggerBox.x + triggerBox.width) - (menuBox.x + menuBox.width))).toBeLessThan(3);
+        expect(menuBox.y).toBeGreaterThanOrEqual(0);
+        expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(810);
+        await trigger.press("Escape");
+        await expect(picker).toBeHidden();
+        await expect(trigger).toBeFocused();
+        await page.setViewportSize({ width: 1140, height: 810 });
+        const compact = (await briefWindow.boundingBox())!;
+        const below = (await summary.boundingBox())!;
+        const main = (await workWindow.boundingBox())!;
+        expect(Math.abs(compact.x - below.x)).toBeLessThan(1);
+        expect(Math.abs(compact.y + compact.height - below.y)).toBeLessThan(1);
+        expect(compact.x + compact.width).toBeLessThan(main.x);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1140);
+        await page.setViewportSize({ width, height: 810 });
+      } else {
+        await expect(brief).toHaveCount(0);
       }
       await expect(page).toHaveURL(origin + "/studio");
       const view = await page.evaluate(() => {

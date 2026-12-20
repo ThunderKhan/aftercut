@@ -1,5 +1,9 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { seedBrowserDraft } from "./local-release";
+
+async function expandStudioRail(page: Page) {
+  await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+}
 
 function centerX(box: { x: number; width: number }) {
   return box.x + box.width / 2;
@@ -53,6 +57,7 @@ for (const { motion, theme } of [
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: motion });
     await page.goto("/studio");
+    await expandStudioRail(page);
     const toggle = page.getByRole("button", { name: "Collapse sidebar", exact: true });
     const heading = page.getByRole("heading", { name: "What are you releasing?", level: 1 });
     const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
@@ -250,6 +255,7 @@ test("Resume draft uses the latest saved browser draft and keeps the other recen
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/studio");
+  await expandStudioRail(page);
   const workspace = page.getByRole("navigation", { name: "Workspace", exact: true });
   const resume = workspace.getByRole("link", { name: /Resume draft/i });
   await expect(workspace.getByText("No saved drafts yet.", { exact: true })).toBeVisible();
@@ -277,6 +283,8 @@ test("Resume draft uses the latest saved browser draft and keeps the other recen
   await expect(page.getByRole("status").filter({ hasText: "Saved your copy to this browser." })).toBeVisible();
 
   await page.goto("/studio");
+  await expect(resume).toBeHidden();
+  await expandStudioRail(page);
   const recent = workspace.getByRole("list", { name: "Recent drafts", exact: true });
   await expect(resume).toBeVisible();
   await expect(resume).toContainText(latest!.title);
@@ -326,7 +334,7 @@ test("Resume draft uses the latest saved browser draft and keeps the other recen
 test("mobile Studio keeps the existing Workspace disclosure, without an extra rail toggle", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/studio");
-  await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Expand|Collapse) sidebar$/ })).toHaveCount(0);
   const disclosure = page.locator("summary").filter({ hasText: /^Workspace$/ });
   await disclosure.press("Enter");
   const mobileNav = page.getByRole("navigation", { name: "Workspace", exact: true });
@@ -346,8 +354,8 @@ test("the collapsed desktop rail stays usable at the desktop breakpoint with a s
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/studio");
   await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toBeEnabled();
-  await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+  await expand.focus();
   await expect(expand).toBeFocused();
   const nav = page.locator("#studio-primary-rail").getByRole("navigation", { name: "Workspace", exact: true });
   const projects = nav.getByRole("link", { name: "Projects", exact: true });
@@ -374,6 +382,7 @@ test("the collapsed desktop logo reveals the same expand control on hover and ke
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/studio");
   await expect(page.getByRole("textbox", { name: "Release prompt" })).toBeEditable();
+  await expandStudioRail(page);
   const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
   const node = await collapse.elementHandle();
   const box = (await collapse.boundingBox())!;
@@ -428,7 +437,6 @@ test("a touch-only desktop sidebar shows an explicit expand icon without hoverin
     await page.goto("/studio");
     await expect(page.getByRole("textbox", { name: "Release prompt" })).toBeEditable();
     expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true);
-    await page.getByRole("button", { name: "Collapse sidebar", exact: true }).tap();
     const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
     await expect(expand.locator("svg")).toBeVisible();
     await expect(expand.locator("img")).toBeHidden();
@@ -445,7 +453,7 @@ for (const collapsed of [false, true]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("**/auth/session-status", route => route.fulfill({ json: { signedIn: false } }));
     await page.goto("/studio");
-    if (collapsed) await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    if (!collapsed) await expandStudioRail(page);
     const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
     const trigger = nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -503,7 +511,7 @@ test("the profile has a local Material avatar with a visible forced-colors silho
   const session = page.waitForRequest(request => new URL(request.url()).pathname === "/auth/session-status");
   await page.goto("/studio");
   await session;
-  await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeVisible();
   const avatar = page.getByRole("button", { name: "Guest Studio menu", exact: true });
   await expectProfilePortrait(avatar.locator(':scope > span[aria-hidden="true"]'));
   const target = (await avatar.boundingBox())!;

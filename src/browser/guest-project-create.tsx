@@ -178,6 +178,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     const preferredWidthRem = 14.5;
     const composer = trigger?.closest("section");
     if (!trigger || !picker || !composer) return;
+    const briefPane = composer.closest("." + styles.briefPane);
 
     const viewport = window.visualViewport;
     const inset = 10;
@@ -230,6 +231,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     observer.observe(composer);
     observer.observe(trigger);
     observer.observe(picker);
+    briefPane?.addEventListener("animationend", schedulePosition);
     window.addEventListener("resize", schedulePosition);
     window.addEventListener("scroll", schedulePosition, true);
     viewport?.addEventListener("resize", schedulePosition);
@@ -239,6 +241,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      briefPane?.removeEventListener("animationend", schedulePosition);
       window.removeEventListener("resize", schedulePosition);
       window.removeEventListener("scroll", schedulePosition, true);
       viewport?.removeEventListener("resize", schedulePosition);
@@ -549,11 +552,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </>}
           </div>
           <div className={styles.briefPane}>
-            {stage === "review" && <section className={styles.flowSummary} aria-label="Copy summary">
-              <p className={styles.flowLabel}>Selected copy</p>
-              <p dir="auto">{(showGeneration ? generatedTitle : manualCopy.title).trim() || "No title selected yet."}</p>
-              <button type="button" className={styles.quiet} onClick={() => moveToStage("copy")}>Edit copy</button>
-            </section>}
             {stage !== "brief" && <p className={styles.flowLabel}>Brief · Private to this device</p>}
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
           {activeNotice}
@@ -708,6 +706,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
         </section>
 
           </div>
+          {stage === "review" && <section className={styles.flowSummary} aria-label="Copy summary">
+            <h2>Titles &amp; copy</h2>
+            <p className={styles.flowLabel}>Selected title</p>
+            <p dir="auto">{(showGeneration ? generatedTitle : manualCopy.title).trim() || "No title selected yet."}</p>
+            <button type="button" className={styles.quiet} onClick={() => moveToStage("copy")}>Edit copy</button>
+          </section>}
         </div>
 
         <dialog ref={settings} className={styles.review} aria-labelledby="studio-provider-settings"

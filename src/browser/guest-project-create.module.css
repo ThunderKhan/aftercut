@@ -21,15 +21,26 @@
 }
 /* Keep the editable Brief in the same mounted pane as the primary stage changes. */
 .continuousFlow {
+  --window-padding: clamp(.875rem, 2vw, 1.5rem);
+  --window-corner: clamp(.9rem, 2vw, 1.2rem);
   inline-size: min(100%, 80rem);
   margin-inline: auto;
   min-inline-size: 0;
 }
 
-.briefPane,
-.workPane { min-inline-size: 0; }
-
+.briefPane { min-inline-size: 0; }
 .continuousFlow:not([data-stage="brief"]) .briefPane { display: none; }
+
+.workPane,
+.flowSummary {
+  min-inline-size: 0;
+  padding: var(--window-padding);
+  border: 1px solid var(--studio-workspace-rule, var(--studio-rule));
+  border-radius: var(--window-corner);
+  background: var(--studio-paper);
+}
+
+.workPane > .requestState:only-child { margin-block-end: 0; }
 
 .generatedPane {
   min-inline-size: 0;
@@ -39,8 +50,7 @@
   padding: 0;
 }
 
-.requestState,
-.flowSummary {
+.requestState {
   display: grid;
   gap: .5rem;
   justify-items: start;
@@ -59,41 +69,97 @@
   font-weight: 620;
 }
 
+.flowSummary { display: none; }
+.flowSummary h2 { font-weight: 640; }
 .flowSummary .flowLabel { margin-block-end: 0; }
 
 @media (min-width: 62rem) {
   .surface:not([data-brief-stage="brief"]) :global(.studio-intro) { text-align: start; }
   .continuousFlow:not([data-stage="brief"]) {
+    --window-height: clamp(26rem, 62svh, 48rem);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, .56fr);
-    gap: clamp(1rem, 2.5vw, 2rem);
+    grid-template-columns: minmax(17rem, .62fr) minmax(0, 1fr);
+    column-gap: clamp(.75rem, 1.25vw, 1.15rem);
     align-items: start;
   }
   .continuousFlow:not([data-stage="brief"]) .briefPane {
-    display: block;
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .continuousFlow:not([data-stage="brief"]) .workPane {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    position: relative;
     grid-column: 1;
     grid-row: 1;
+    min-block-size: var(--window-height);
+    padding: var(--window-padding);
+    border: 1px solid var(--studio-workspace-rule, var(--studio-rule));
+    border-radius: var(--window-corner);
+    background: var(--studio-paper);
+    /* Keep the viewport-positioned model dropdown outside the window edge. */
+    overflow: visible;
+  }
+  .continuousFlow:not([data-stage="brief"]) .briefPane > .flowLabel { margin-block-end: auto; padding-block-end: .75rem; }
+  .continuousFlow:not([data-stage="brief"]) .workPane {
+    grid-column: 2;
+    grid-row: 1;
+    min-block-size: var(--window-height);
   }
   .continuousFlow:not([data-stage="brief"]) .attachmentPanel {
     margin-block-start: .75rem;
     padding: .875rem;
   }
   .continuousFlow:not([data-stage="brief"]) .attachmentIntro p { font-size: .8rem; }
+
+  /* Intermediate desktop: the Brief and prior title read as one left window. */
+  .continuousFlow[data-stage="review"] .briefPane {
+    align-self: stretch;
+    min-block-size: calc(var(--window-height) - 8rem);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .continuousFlow[data-stage="review"] .workPane { grid-row: 1 / span 2; }
+  .flowSummary {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: .45rem;
+    grid-column: 1;
+    grid-row: 2;
+    border-block-start: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 86rem) {
+  .surface:not([data-brief-stage="brief"]) :global(.studio-entry[data-studio-surface="new"]) :global(.studio-main) {
+    max-inline-size: 112rem;
+  }
+  .surface:not([data-brief-stage="brief"]) :global(.studio-intro),
+  .continuousFlow:not([data-stage="brief"]) { inline-size: min(100%, 106rem); }
+  .continuousFlow[data-stage="review"] {
+    grid-template-columns: minmax(14rem, .57fr) minmax(10rem, .39fr) minmax(0, 1.22fr);
+  }
+  .continuousFlow[data-stage="review"] .briefPane,
+  .continuousFlow[data-stage="review"] .flowSummary {
+    min-block-size: var(--window-height);
+    border: 1px solid var(--studio-workspace-rule, var(--studio-rule));
+    border-radius: var(--window-corner);
+  }
+  .continuousFlow[data-stage="review"] .flowSummary { grid-column: 2; grid-row: 1; }
+  .continuousFlow[data-stage="review"] .workPane { grid-column: 3; grid-row: 1; }
 }
 
 @media (min-width: 62rem) and (prefers-reduced-motion: no-preference) {
   .continuousFlow:not([data-stage="brief"]) .briefPane {
-    animation: briefMovesRight 220ms cubic-bezier(.22, .7, .26, 1) both;
+    /* A relative offset slides the Brief left without changing the fixed dropdown's containing block. */
+    animation: briefMovesLeft 220ms cubic-bezier(.22, .7, .26, 1);
   }
   .continuousFlow:not([data-stage="brief"]) .workPane {
-    animation: workPaneAppears 220ms cubic-bezier(.22, .7, .26, 1) both;
+    animation: workPaneAppears 220ms cubic-bezier(.22, .7, .26, 1);
   }
-  @keyframes briefMovesRight { from { transform: translateX(-1.5rem); } }
-  @keyframes workPaneAppears { from { opacity: 0; transform: translateX(-.5rem); } }
+  @keyframes briefMovesLeft { from { left: clamp(2rem, 6vw, 5rem); } to { left: 0; } }
+  @keyframes workPaneAppears { from { opacity: 0; transform: translateX(.5rem); } }
 }
 
 .steps {

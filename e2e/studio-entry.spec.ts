@@ -100,9 +100,7 @@ for (const { width, height } of [
       await page.keyboard.press("Enter");
       await expect(navigation).not.toBeVisible();
     } else {
-      await expect(brand).toBeFocused();
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeFocused();
       await expect(navigation).toBeVisible();
       const projects = navigation.getByRole("link", { name: "Projects", exact: true });
       await expect(projects).toHaveAttribute("href", "/studio/projects");

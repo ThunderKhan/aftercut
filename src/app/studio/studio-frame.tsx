@@ -208,7 +208,7 @@ export function StudioFrame({
           <div className={styles.newRailContent}>
             <div className={styles.composerRailHeader}>
               {brand}
-              <StudioRailToggle controls="studio-primary-rail" />
+              <StudioRailToggle controls="studio-primary-rail" initiallyExpanded={surface !== "new"} />
             </div>
             <div id="studio-primary-rail">
               <WorkspaceNavigation surface={surface} navigation={navigation} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit}
