@@ -585,7 +585,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               onKeyDown={event => {
                 if (writingForModel && event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
               }}
-              placeholder={writingForModel ? "Write a public prompt…" : "Describe your release…"} />
+              placeholder="Describe your release…" />
             <p className={invalidPublicPrompt ? styles.publicGuidance : "sr-only"} id="studio-prompt-guidance">
               {writingForModel ? "One line, up to " + byokTopicLength + " characters. Leave out links and keys." :
                 "Your brief and files stay on this device."}
