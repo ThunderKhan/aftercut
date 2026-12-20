@@ -55,9 +55,11 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
           import StudioLayout from '@/app/studio/layout';
           import { GuestProjectCreate } from '@/browser/guest-project-create';
           import { GuestProjectView } from '@/browser/guest-project-view';
+          import { AppearanceSettings } from '@/app/settings/appearance-settings';
           const draft = location.pathname.match(/^\\/studio\\/project\\/([a-f0-9-]+)$/i);
           createRoot(document.getElementById('fixture')).render(<StudioLayout>
-            {draft ? <GuestProjectView id={draft[1]} initialStage="copy" /> : <GuestProjectCreate mayCheckAccess={true} />}
+            {location.pathname === "/settings" ? <AppearanceSettings /> :
+              draft ? <GuestProjectView id={draft[1]} initialStage="copy" /> : <GuestProjectCreate mayCheckAccess={true} />}
           </StudioLayout>);
         `;
         if (id.startsWith(fixtureRoot)) return mock.get("next/" + id.slice(fixtureRoot.length, -4));
@@ -87,7 +89,7 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
       if (url.pathname === "/auth/session-status" && method === "GET") return route.fulfill({
         json: { signedIn: account === "owner" },
       });
-      if (method === "GET" && /^\/studio(?:\/project\/[a-f0-9-]+)?$/u.test(url.pathname)) return route.fulfill({ contentType: "text/html", body: html });
+      if (method === "GET" && (url.pathname === "/settings" || /^\/studio(?:\/project\/[a-f0-9-]+)?$/u.test(url.pathname))) return route.fulfill({ contentType: "text/html", body: html });
       if (url.pathname === "/api/generate/models" && method === "POST") return route.fulfill({ json: {
         schemaVersion: 1, state: "listed", candidates: [],
       } });

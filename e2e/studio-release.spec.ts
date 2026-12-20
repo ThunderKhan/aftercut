@@ -51,7 +51,7 @@ for (const width of [390, 1440]) {
     await button("Approve for export").click();
     await expect(button("Download JSON")).toBeEnabled();
 
-    await page.getByRole("link", { name: "All projects" }).click();
+    await page.getByRole("link", { name: "View saved releases" }).click();
     await page.getByRole("link", { name: "Blue Hour", exact: true }).click();
     for (const format of ["TXT", "Markdown", "JSON"]) {
       const request = page.waitForEvent("download");

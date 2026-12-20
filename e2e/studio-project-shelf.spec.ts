@@ -35,7 +35,7 @@ for (const { width, height, dark } of [
     await page.goto("/studio/projects");
 
     const main = page.getByRole("main");
-    const heading = main.getByRole("heading", { name: "Releases", level: 1 });
+    const heading = main.getByRole("heading", { name: "Saved releases", level: 1 });
     const layout = main.locator("[data-empty-release-layout]");
     const hero = layout.locator("[data-empty-release-hero]");
     const action = main.getByRole("link", { name: "New release", exact: true });
@@ -86,7 +86,7 @@ for (const { width, height, dark } of [
     await expect(page.getByRole("list", { name: "Current workspace location" })).toHaveCount(0);
 
     const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
-    const projects = nav.getByRole("link", { name: "Projects", exact: true });
+    const projects = nav.getByRole("link", { name: "Saved releases", exact: true });
     if (width < 896) {
       const disclosure = page.locator("summary").filter({ hasText: /^Workspace$/ });
       await expect(disclosure).toBeVisible();

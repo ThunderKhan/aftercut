@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useStudioScheme } from "./studio-appearance";
+import { useStudioBackdropPaused } from "./studio-backdrop-motion";
 import grid from "./brief-grid.module.css";
 import composer from "./guest-project-create.module.css";
 
@@ -33,7 +34,9 @@ const watchMotion = (notify: () => void) => subscribe(motion, notify);
 const watchForced = (notify: () => void) => subscribe(forced, notify);
 
 export function BriefExactBackdrop() {
-  const paused = useSyncExternalStore(watchMotion, getMotion, server);
+  const devicePaused = useSyncExternalStore(watchMotion, getMotion, server);
+  const userPaused = useStudioBackdropPaused();
+  const paused = devicePaused || userPaused;
   const forcedColors = useSyncExternalStore(watchForced, getForced, server);
 
   return (

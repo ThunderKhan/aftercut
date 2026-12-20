@@ -69,7 +69,7 @@ test("Studio's home, browser projects, account projects and settings remain dist
   await expect(page).toHaveURL(/\/studio$/);
 
   await expect(rail.locator('a[href="/studio/account"], a[href="/studio/generate"]')).toHaveCount(0);
-  await expect(rail.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/studio/projects");
+  await expect(rail.getByRole("link", { name: "Saved releases", exact: true })).toHaveAttribute("href", "/studio/projects");
   const projects = await context.newPage();
   await projects.goto("/studio/projects");
   await expect(projects).toHaveURL(/\/studio\/projects$/);
@@ -87,9 +87,9 @@ test("Studio's home, browser projects, account projects and settings remain dist
   await expect(account.getByRole("heading", { name: "Account projects", level: 1 })).toBeVisible();
   await account.getByRole("link", { name: "Browser projects", exact: true }).click();
   await expect(account).toHaveURL(/\/studio\/projects$/);
-  await expect(account.getByRole("heading", { name: "Releases", level: 1 })).toHaveClass(/\bsr-only\b/);
+  await expect(account.getByRole("heading", { name: "Saved releases", level: 1 })).toHaveClass(/\bsr-only\b/);
   await expect(account.getByRole("banner", { name: "Studio toolbar" })).toHaveCount(0);
-  await expect(account.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Projects", exact: true }))
+  await expect(account.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Saved releases", exact: true }))
     .toHaveAttribute("aria-current", "page");
   await account.close();
   await projects.close();

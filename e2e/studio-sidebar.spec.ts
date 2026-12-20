@@ -68,8 +68,8 @@ for (const { motion, theme } of [
     const avatarMark = avatar.locator(':scope > span[aria-hidden="true"]');
     const avatarLabel = avatar.getByText("Guest Studio", { exact: true });
     const currentLabel = nav.getByText("New release", { exact: true });
-    const projects = nav.getByRole("link", { name: "Projects", exact: true });
-    const projectLabel = projects.getByText("Projects", { exact: true });
+    const projects = nav.getByRole("link", { name: "Saved releases", exact: true });
+    const projectLabel = projects.getByText("Saved releases", { exact: true });
     const current = nav.locator('[aria-current="page"]').filter({ hasText: "New release" });
     const currentIcon = current.locator("svg");
     const projectIcon = projects.locator("svg");
@@ -317,7 +317,7 @@ test("Resume draft uses the latest saved browser draft and keeps the other recen
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await expect(resume).toBeVisible();
-  await workspace.getByRole("link", { name: "Projects", exact: true }).focus();
+  await workspace.getByRole("link", { name: "Saved releases", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(resume).toBeFocused();
   const opened = page.waitForEvent("popup");
@@ -338,7 +338,7 @@ test("mobile Studio keeps the existing Workspace disclosure, without an extra ra
   const disclosure = page.locator("summary").filter({ hasText: /^Workspace$/ });
   await disclosure.press("Enter");
   const mobileNav = page.getByRole("navigation", { name: "Workspace", exact: true });
-  const projects = mobileNav.getByRole("link", { name: "Projects", exact: true });
+  const projects = mobileNav.getByRole("link", { name: "Saved releases", exact: true });
   const mobileMark = mobileNav.getByRole("button", { name: "Guest Studio menu", exact: true }).locator(':scope > span[aria-hidden="true"]');
   await expectProfilePortrait(mobileMark);
   await expect(projects).toBeVisible();
@@ -346,7 +346,7 @@ test("mobile Studio keeps the existing Workspace disclosure, without an extra ra
   await expect(projects.locator("svg path")).toHaveAttribute("d", "M3 5.5h4.5l1.7 2H17v8H3z");
   await projects.press("Enter");
   await expect(page).toHaveURL(/\/studio\/projects$/);
-  await expect(page.getByRole("heading", { name: "Releases", level: 1 })).toHaveClass("sr-only");
+  await expect(page.getByRole("heading", { name: "Saved releases", level: 1 })).toHaveClass("sr-only");
 });
 
 test("the collapsed desktop rail stays usable at the desktop breakpoint with a short viewport", async ({ page }) => {
@@ -358,7 +358,7 @@ test("the collapsed desktop rail stays usable at the desktop breakpoint with a s
   await expand.focus();
   await expect(expand).toBeFocused();
   const nav = page.locator("#studio-primary-rail").getByRole("navigation", { name: "Workspace", exact: true });
-  const projects = nav.getByRole("link", { name: "Projects", exact: true });
+  const projects = nav.getByRole("link", { name: "Saved releases", exact: true });
   for (const target of [expand, projects, nav.getByRole("button", { name: "Guest Studio menu" })]) {
     const box = (await target.boundingBox())!;
     expect(box.width).toBe(44);
@@ -613,7 +613,7 @@ test("on a phone the avatar opens and closes the account actions by touch", asyn
     await expect(help).toBeInViewport();
     await avatar.tap();
     await expect(help).toBeHidden();
-    await expect(nav.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Saved releases", exact: true })).toBeVisible();
   } finally {
     await context.close();
   }

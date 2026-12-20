@@ -73,7 +73,7 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
 
   if (!project) {
     return (
-      <StudioFrame title="Release project" lead="Drafts are stored in this browser." actionHref="/studio/projects" actionLabel="All projects" compact>
+      <StudioFrame title="Release project" lead="Drafts are stored in this browser." actionHref="/studio/projects" actionLabel="View saved releases" compact>
         {outcome.kind === "loading" ? (
           <p className="guest-message" role="status">Opening this browser’s draft…</p>
         ) : outcome.kind === "error" ? (
@@ -87,7 +87,7 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
           <section className="guest-empty" aria-labelledby="guest-missing-title">
             <h2 id="guest-missing-title">Draft not found</h2>
             <p>Use the browser where you created it, or head back to your projects.</p>
-            <Link href="/studio/projects" className="studio-primary">Back to projects</Link>
+            <Link href="/studio/projects" className="studio-primary">Back to saved releases</Link>
           </section>
         )}
       </StudioFrame>
@@ -103,7 +103,7 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
 
   return (
     <StudioFrame title={project.topic} lead={releaseLanguage(project.type).desk}
-      actionHref="/studio/projects" actionLabel="All projects" compact headingRef={heading} onProjectExit={draftExit.guardExit}>
+      actionHref="/studio/projects" actionLabel="View saved releases" compact headingRef={heading} onProjectExit={draftExit.guardExit}>
       {draftExit.prompt}
       <ReleaseSteps steps={["brief", "copy", "preview", "review"]} current={stage} onChange={navigate} disabled={busy || revisionInputsDirty} />
       <p role="status" className={inputNotice && stage === "brief" ? "guest-message" : "sr-only"}>{stage === "brief" && inputNotice}</p>

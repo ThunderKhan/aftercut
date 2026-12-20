@@ -36,7 +36,7 @@ for (const width of [390, 1440]) {
   test(`the Studio new-release shortcut opens a clean composer from Projects at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/studio/projects");
-    await expect(page.getByRole("heading", { name: "Releases", level: 1 })).toHaveClass("sr-only");
+    await expect(page.getByRole("heading", { name: "Saved releases", level: 1 })).toHaveClass("sr-only");
     await expect(page.getByRole("heading", { name: "Start your first release", exact: true })).toBeVisible();
     if (width === 390) {
       await expect(page.locator("details").filter({ has: page.locator("summary").filter({ hasText: /^Workspace$/ }) }))

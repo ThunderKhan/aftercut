@@ -144,7 +144,7 @@ for (const width of [390, 1440]) {
     await button("Approve for export").press("Enter");
     await expect(button("Download TXT")).toBeEnabled();
 
-    await page.getByRole("link", { name: "All projects", exact: true }).click();
+    await page.getByRole("link", { name: "View saved releases", exact: true }).click();
     await page.getByRole("main").getByRole("link", { name: content.draftName, exact: true }).click();
     await expect(button("Download TXT")).toBeEnabled();
     const requested = page.waitForEvent("download");

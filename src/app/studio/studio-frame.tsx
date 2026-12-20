@@ -19,6 +19,7 @@ type WorkspaceLinks = {
 };
 
 const projectsHref = "/studio/projects";
+const projectsLabel = "Saved releases";
 
 function WorkspaceIcon({ path, railIcon }: { path: string; railIcon?: StudioRailLucideIcon | undefined }) {
   return (
@@ -96,10 +97,10 @@ function WorkspaceNavigation({ surface, onProjectExit, onSettingsExit, onSignOut
               <li>
                 <Link href={projectsHref} className={styles.navigationLink} prefetch={false}
                   aria-current={surface === "projects" ? "page" : surface === "project" ? "location" : undefined}
-                  aria-label={newRail ? "Projects" : undefined} title={newRail ? "Projects" : undefined}
+                  aria-label={newRail ? projectsLabel : undefined} title={newRail ? projectsLabel : undefined}
                   {...(onProjectExit ? { onNavigate: event => onProjectExit(event, projectsHref) } : {})}>
                   <WorkspaceIcon path="M3 5.5h4.5l1.7 2H17v8H3z" railIcon={newRail ? "folder" : undefined} />
-                  <span className={newRail ? styles.railLabel : undefined}>Projects</span>
+                  <span className={newRail ? styles.railLabel : undefined}>{projectsLabel}</span>
                 </Link>
               </li>
             </>}

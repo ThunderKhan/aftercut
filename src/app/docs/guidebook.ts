@@ -74,7 +74,7 @@ export const guides: readonly Guide[] = [
     summary: "Find a missing draft or recover a disabled export.",
     terms: ["didn’t save", "error", "blank", "missing draft", "retry", "clipboard", "permission", "approve", "storage"],
     entries: [
-      { title: "Can’t find a draft?", text: "Open All projects from the browser and site address where you created it. Private windows or a different profile have separate storage. Cleared site data cannot be recovered by Aftercut." },
+      { title: "Can’t find a draft?", text: "Open Saved releases from the browser and site address where you created it. Private windows or a different profile have separate storage. Cleared site data cannot be recovered by Aftercut." },
       { title: "Can’t save a change?", text: "Leave the draft open and keep a separate copy of important edits. If the browser reports that storage is unavailable, allow site storage and try again. If another tab changed the same kit, choose Review latest saved revision. Edits to different fields can be combined. For conflicts, compare the saved values before keeping or discarding your edits. Save again to keep the result." },
       { title: "Copy or download unavailable?", text: "Finish approval for the current draft. If clipboard access is blocked, the editor offers a manual copy field. If a download doesn’t start, check the browser’s download permissions or use Copy public kit." },
     ],

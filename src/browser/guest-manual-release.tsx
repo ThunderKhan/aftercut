@@ -199,7 +199,7 @@ export function GuestManualRelease({ project, initial, onDirtyChange, stage, set
       if (!current || current.owner.id !== project.owner.id || current.revision !== project.revision) {
         setNeedsReopen(true);
         setProblem(current && current.owner.id === project.owner.id
-          ? "The brief changed in another tab. Copy any unsaved words, then reopen this draft from Projects."
+          ? "The brief changed in another tab. Copy any unsaved words, then reopen this draft from Saved releases."
           : "This draft is no longer available here. You can still copy your unsaved words from the fields below.");
         return;
       }

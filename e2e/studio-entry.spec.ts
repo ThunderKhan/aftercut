@@ -61,7 +61,7 @@ for (const { width, height } of [
     expect(await steps.locator("li").evaluateAll(items => items.map(item => getComputedStyle(item, "::before").content)))
       .toEqual(["none", "none", "none"]);
     await expect(page.getByRole("banner", { name: "Studio toolbar" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Back to projects", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Back to saved releases", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Switch to .* mode/ })).toHaveCount(0);
     await expect(page.getByText("Not yet saved", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Start with a working title. Add a private brief if you like.", { exact: true })).toHaveCount(0);
@@ -93,7 +93,7 @@ for (const { width, height } of [
       await expect(disclosure).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(navigation).toBeVisible();
-      const projects = navigation.getByRole("link", { name: "Projects", exact: true });
+      const projects = navigation.getByRole("link", { name: "Saved releases", exact: true });
       await expect(projects).toHaveAttribute("href", "/studio/projects");
       await expect(navigation.locator('a[href="/studio/account"], a[href="/studio/generate"]')).toHaveCount(0);
       await expect(navigation.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ })).toBeVisible();
@@ -102,7 +102,7 @@ for (const { width, height } of [
     } else {
       await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeFocused();
       await expect(navigation).toBeVisible();
-      const projects = navigation.getByRole("link", { name: "Projects", exact: true });
+      const projects = navigation.getByRole("link", { name: "Saved releases", exact: true });
       await expect(projects).toHaveAttribute("href", "/studio/projects");
       await expect(projects).toHaveCSS("block-size", "44px");
       const accountMenu = navigation.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });

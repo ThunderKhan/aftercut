@@ -381,6 +381,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const publicInput = byokPublicInput.safeParse({ topic: quickTopic, ...(format ? { type: format } : {}), language });
   const sendLabel = quickSelected ? "Send to " + quickProviderName + " and generate" :
     quickResult ? "Review generated kit" : "Generate release kit";
+  const compactResultShortcut = Boolean(quickResult && !quickSelected && stage !== "brief");
 
   function openGeneratedCopy() {
     setShowGeneration(true);
@@ -508,9 +509,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
         {draftExit.prompt}
         <div className={styles.continuousFlow} data-stage={stage}>
           <div ref={workTray} className={styles.workPane} data-studio-tray="work" hidden={stage === "brief"}>
-            {showGeneration && quickPending && <section className={styles.requestState} aria-label="Generation status">
-              <p className={styles.muted} role="status">Waiting for {quickProviderName}…</p>
-              {quickResult && <p>The previous copy is shown until a replacement succeeds.</p>}
+            {showGeneration && quickPending && <section className={styles.requestState} data-request-state="pending" aria-label="Generation status">
+              <p className={styles.requestLead} role="status">Waiting for {quickProviderName}…</p>
+              {quickResult && <p className={styles.requestNote}>Your previous copy stays visible until a replacement succeeds.</p>}
               <button type="button" className={styles.quiet} onClick={quickStopWaiting}>Stop waiting</button>
             </section>}
             {showGeneration && quickProblem && stage !== "brief" && <section className={styles.requestState} aria-label="Generation problem">
@@ -569,7 +570,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               placeholder="Describe your release…" />
             <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
           </div>
-          <div className={styles.toolbar} data-inline-send={quickSelected && !quickPending ? "" : undefined} onKeyDown={event => {
+          <div className={styles.toolbar} data-inline-send={quickSelected && !quickPending ? "" : undefined}
+          data-compact-result={compactResultShortcut ? "" : undefined} onKeyDown={event => {
             if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement)) return;
             if (event.target !== modelTrigger.current && !event.target.closest("#" + modelPickerId)) return;
             event.preventDefault();
@@ -616,9 +618,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               disabled={!ready || preparing || quickPending || saving || Boolean(quickSelected && !publicInput.success)}
               aria-label={sendLabel} title={sendLabel} aria-describedby={quickSelected && !quickPending ? "studio-inline-send-approval" : undefined}
               onClick={generateOrNotify}>
-              {quickSelected ? <span>Send</span> : quickResult && <span>Review generated kit</span>}
-              <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
-                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>
+              {quickSelected ? <span>Send</span> : quickResult && <span>{compactResultShortcut ? "Generated kit" : "Review generated kit"}</span>}
+              {!compactResultShortcut && <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>}
             </button>
             {stage === "brief" && quickPending && <div className={styles.inlineFeedback}>
               <p role="status" className={styles.muted}>Waiting for {quickProviderName}…</p>
@@ -707,7 +709,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             <h2>Titles &amp; copy</h2>
             <p className={styles.flowLabel}>Selected title</p>
             <p dir="auto">{(showGeneration ? generatedTitle : manualCopy.title).trim() || "No title selected yet."}</p>
-            <button type="button" className={styles.quiet} onClick={() => moveToStage("copy")}>Edit copy</button>
+            {!showGeneration && <button type="button" className={styles.quiet} onClick={() => moveToStage("copy")}>Edit copy</button>}
           </section>}
         </div>
 

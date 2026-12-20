@@ -40,10 +40,23 @@ export function BriefModelPicker({
   const root = useRef<HTMLElement>(null);
   const focusAfterCheck = useRef(false);
   const checking = state === "checking";
-  const hasVerifiedRoutes = state === "ready" && verifiedRoutes.length > 0;
+  const isVerified = (provider: string, model: string) => state === "ready" &&
+    verifiedRoutes.some(route => route.provider === provider && route.model === model);
+  const listedGroups = groups.map(group => ({
+    ...group,
+    models: group.models.map(entry => ({ entry, verified: isVerified(group.id, entry.id) }))
+      .sort((left, right) => Number(right.verified) - Number(left.verified)),
+  }));
+  const availableCount = listedGroups.reduce((total, group) =>
+    total + group.models.filter(model => model.verified).length, 0);
+  const hasVerifiedRoutes = availableCount > 0;
+  // Keep provider marks and catalog entries; put usable routes ahead of informational ones.
+  listedGroups.sort((left, right) => Number(right.models[0]?.verified ?? false) - Number(left.models[0]?.verified ?? false));
+
   const signedIn = ordinaryAccess ? account === "studio" : account !== "guest";
   const canCheck = signedIn && Boolean(onCheckAccess) && !hasVerifiedRoutes && state !== "sign-in";
-  const status = hasVerifiedRoutes ? "" : checking ? "Checking model access…" :
+  const status = hasVerifiedRoutes ? `${availableCount} verified model${availableCount === 1 ? "" : "s"}` :
+    checking ? "Checking model access…" :
     signedIn && onCheckAccess && accessMessage ? accessMessage : "No models available";
 
   useLayoutEffect(() => {
@@ -54,16 +67,22 @@ export function BriefModelPicker({
     if (!hasVerifiedRoutes || !focusAfterCheck.current) return;
     focusAfterCheck.current = false;
     if (document.activeElement === document.body || document.activeElement === root.current) {
-      root.current?.querySelector<HTMLButtonElement>("ul button:not(:disabled)")?.focus({ preventScroll: true });
+      const picker = root.current;
+      if (picker) {
+        picker.scrollTop = 0;
+        picker.querySelector<HTMLButtonElement>("ul button:not(:disabled)")?.focus({ preventScroll: true });
+      }
     }
   }, [hasVerifiedRoutes, open]);
   const statusId = "studio-brief-model-status";
   const neutral = identityAssets[theme === "dark" ? "neutral-dark" : "neutral-light"].path;
   return (
     <section ref={root} id="studio-brief-model-picker" className={styles.picker} hidden={!open}
-      aria-labelledby="studio-brief-model-title" aria-describedby={status ? statusId : undefined}>
+      aria-labelledby="studio-brief-model-title" aria-describedby={statusId}>
       <h2 id="studio-brief-model-title" className="sr-only">Choose a model</h2>
-      {status && <p id={statusId} className={styles.status} role="status">{status}</p>}
+      <p id={statusId} className={styles.status} role="status">{status}</p>
+      {!hasVerifiedRoutes && !canCheck && !checking &&
+        <p className={styles.status}>You can still write release copy manually.</p>}
       {canCheck && <button type="button" className={styles.checkAccess} aria-disabled={checking || disabled || undefined}
         onClick={event => {
           if (checking || disabled || !onCheckAccess) return;
@@ -71,7 +90,7 @@ export function BriefModelPicker({
           onCheckAccess();
         }}>Check saved model access</button>}
       <div className={styles.groupList}>
-        {groups.map(group => {
+        {listedGroups.map(group => {
           const provider = resolveProviderIdentity(group.id, theme);
           const headingMark = group.id === "google" || group.id === "groq" ? briefProviderBrandMarks[group.id].path : provider.mark;
           const providerId = "studio-brief-model-provider-" + group.id;
@@ -82,11 +101,10 @@ export function BriefModelPicker({
                 {group.displayName}
               </h3>
               <ul role="list" className={styles.models}>
-                {group.models.map((entry, index) => {
+                {group.models.map(({ entry, verified: selectable }, index) => {
                   const parsed = providerSelection.safeParse({ provider: group.id, model: entry.id });
                   if (!parsed.success) return null;
                   const route = parsed.data;
-                  const selectable = state === "ready" && verifiedRoutes.some(pair => sameSelection(pair, route));
                   const selected = selectable && sameSelection(selection, route);
                   const mark = resolveInferenceIdentity(group.id, entry.id, theme).model.mark;
                   const modelMark = mark !== neutral && mark !== headingMark ? mark : null;

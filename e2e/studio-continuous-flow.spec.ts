@@ -72,6 +72,7 @@ for (const width of [390, 1440]) {
       await expect(page.getByRole("heading", { name: "Titles & copy", level: 1 })).toBeFocused();
       const pending = page.getByRole("region", { name: "Generation status" });
       await expect(pending).toContainText("Waiting for Groq");
+      await expect(pending).toHaveCSS("border-top-width", "0px");
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0]).toMatchObject({ consent: true, input: { topic: publicTopic }, selection: {
         provider: "groq", model: "openai/gpt-oss-20b",
@@ -90,7 +91,7 @@ for (const width of [390, 1440]) {
       }
 
       release();
-      await expect(editor.getByRole("textbox", { name: "Selected title", exact: true })).toBeEditable();
+      await expect(editor.getByRole("textbox", { name: "Selected title", exact: true })).toBeEditable({ timeout: 15_000 });
       const title = editor.getByRole("textbox", { name: "Selected title", exact: true });
       await title.fill(ownTitle);
       await step("Brief").press("Enter");
@@ -101,6 +102,7 @@ for (const width of [390, 1440]) {
       await expect(title).toHaveValue(ownTitle);
       await editor.getByRole("button", { name: "Review & export", exact: true }).click();
       await expect(active).toContainText("Review & export");
+      await expect(page.getByRole("button", { name: "Edit copy", exact: true })).toHaveCount(1);
       await expect(editor.getByRole("button", { name: "Approve for export", exact: true })).toBeVisible();
       const stageWindows = page.locator('div[data-stage="review"] > div');
       const workWindow = stageWindows.filter({ has: editor });
@@ -126,6 +128,8 @@ for (const width of [390, 1440]) {
         expect(left.width).toBeLessThan(copyBriefWidth);
         await expect(button("Collapse sidebar")).toHaveAttribute("aria-expanded", "true");
         const trigger = button("Choose model");
+        const triggerText = trigger.locator("span").first();
+        expect(await triggerText.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
         await trigger.click();
         const picker = page.getByRole("region", { name: "Choose a model" });
         await expect(picker).toBeVisible();

@@ -63,8 +63,10 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
   const input = useRef<HTMLInputElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const remove = useRef<HTMLButtonElement>(null);
+  const regionHeading = useRef<HTMLHeadingElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const writing = useRef<AbortController | null>(null);
+  const pendingFocus = useRef<{ origin: Element | null; input: boolean } | null>(null);
 
   const account = vault.kind === "ready" ? vault.data : null;
   const available = account ? [...new Set(account.availableProviders)] : [];
@@ -89,10 +91,19 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     };
   }, []);
   useEffect(() => { if (confirm) keep.current?.focus(); }, [confirm]);
+  useEffect(() => {
+    if (busy || !pendingFocus.current) return;
+    const { origin, input: shouldRetry } = pendingFocus.current;
+    pendingFocus.current = null;
+    const focused = document.activeElement;
+    if (focused !== origin && focused !== document.body) return;
+    ((shouldRetry ? input.current : heading.current) ?? regionHeading.current)?.focus();
+  }, [busy]);
 
   async function change(key?: string) {
     if (!account || !selected || writing.current || (key === undefined && (!row || !stored))) return;
     const controller = new AbortController();
+    const focused = document.activeElement;
     onKeysChanging?.();
     writing.current = controller;
     setBusy(true);
@@ -110,7 +121,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
         const parsed = mutation.safeParse(await response.json());
         if (parsed.success && parsed.data.credential.provider === selected &&
             parsed.data.credential.status === (key === undefined ? "not-stored" : "stored-not-verified")) {
-          message = { text: key === undefined ? "Key removed." : "Key saved. It hasn’t been verified with the provider." };
+          message = { text: key === undefined ? "Key removed." : "Key saved." };
         }
       } else if (response.status === 409) {
         message = { text: "Your account or saved key changed. Check the updated status before trying again.", error: true };
@@ -122,10 +133,10 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     setFeedback(message);
     const latest = await readVault(controller.signal);
     if (controller.signal.aborted) return;
+    pendingFocus.current = { origin: focused, input: Boolean(message.error && key !== undefined) };
     setVault(latest);
     writing.current = null;
     setBusy(false);
-    if (key === undefined) heading.current?.focus();
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -143,7 +154,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
   }
 
   return <section className={styles.surface} data-standalone="true" aria-labelledby={id + "-title"}>
-    <h2 id={id + "-title"}>Provider keys</h2>
+    <h2 id={id + "-title"} ref={regionHeading} tabIndex={-1}>Provider keys</h2>
     {vault.kind === "loading" && <p className={styles.status} role="status">Checking saved keys…</p>}
     {vault.kind === "signed-out" && <div className={styles.accountState}>
       <p>Sign in to manage your provider keys.</p>
@@ -162,7 +173,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     </div>}
     {account && !selected && <p className={styles.status}>No providers are enabled for saved keys here.</p>}
     {selected && <>
-      <p className={styles.muted}>Saving a key does not verify model access or start generation.</p>
+      <p className={styles.muted}>Manage the provider keys saved to your Studio account.</p>
       <ul className={styles.providers} aria-label="Providers">
         {available.map(option => <li key={option}>
           <button type="button" className={styles.provider} aria-pressed={option === selected}
@@ -180,6 +191,8 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
       <div className={styles.panel} id={id + "-provider"} aria-busy={busy}>
         <h3 tabIndex={-1} ref={heading}>{labels[selected]} API key</h3>
         <p className={styles.status}>{stored ? "Stored, not verified" : "Not stored"}</p>
+        {stored && <p className={styles.muted}>In Studio, open <strong>Choose model</strong> and select{" "}
+          <strong>Check saved model access</strong>.</p>}
         <form className={styles.keyForm} method="post" onSubmit={save}>
           <div className={styles.field}>
             <label htmlFor={id + "-key"}>{stored ? "Replacement API key" : "API key"}</label>

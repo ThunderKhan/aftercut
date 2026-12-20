@@ -104,3 +104,39 @@
   .option:has(input:checked) { border: 2px solid Highlight; }
   .option:has(input:focus-visible) { outline-color: Highlight; }
 }
+
+.motion {
+  display: grid;
+  gap: .25rem;
+  margin-block-start: 1.25rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+
+.motion h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+.motion p { margin: 0; }
+.motionOption {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-block-size: 2.75rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.motionOption input {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  accent-color: var(--studio-link);
+}
+.motionOption span { min-inline-size: 0; overflow-wrap: anywhere; }
+.motionOption:has(input:focus-visible) {
+  outline: 2px solid var(--studio-focus, var(--ink));
+  outline-offset: 2px;
+  border-radius: .25rem;
+}
+@media (forced-colors: active) {
+  .motionOption input { accent-color: auto; }
+  .motionOption:has(input:focus-visible) { outline-color: Highlight; }
+}

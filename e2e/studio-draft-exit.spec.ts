@@ -23,7 +23,7 @@ for (const width of [390, 1440]) {
     const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
     const keep = dialog.getByRole("button", { name: "Keep editing", exact: true });
     const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
-    const toolbar = page.getByRole("link", { name: "All projects", exact: true });
+    const toolbar = page.getByRole("link", { name: "View saved releases", exact: true });
 
     await brand.press("Enter");
     await expect(dialog).toBeVisible();
@@ -43,7 +43,7 @@ for (const width of [390, 1440]) {
 
     if (width < 896) await page.locator("details > summary").filter({ hasText: /^Workspace$/ }).press("Enter");
     const projects = page.getByRole("navigation", { name: "Workspace", exact: true })
-      .getByRole("link", { name: "Projects", exact: true });
+      .getByRole("link", { name: "Saved releases", exact: true });
     await projects.press("Enter");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
@@ -70,7 +70,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/studio");
     const projects = page.getByRole("navigation", { name: "Workspace", exact: true })
-      .getByRole("link", { name: "Projects", exact: true });
+      .getByRole("link", { name: "Saved releases", exact: true });
     async function openWorkspaceIfNeeded() {
       if (width < 896) {
         const menu = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: /^Workspace$/ }) });
@@ -125,7 +125,7 @@ test("a selected still counts as unsaved even when the title is empty", async ({
   await references.getByRole("button", { name: "Attach files", exact: true }).click();
   await (await chooser).setFiles({ name: "local-still.png", mimeType: "image/png", buffer: Buffer.from(bits!, "base64") });
   await expect(references.getByText("local-still.png", { exact: true })).toBeVisible();
-  await page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Projects", exact: true }).click();
+  await page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Saved releases", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Keep editing", exact: true }).click();
