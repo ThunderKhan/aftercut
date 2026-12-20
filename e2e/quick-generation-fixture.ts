@@ -142,7 +142,7 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
 export async function chooseQuickFixtureModel(page: Page) {
   await page.getByRole("button", { name: "Choose model", exact: true }).click();
   const picker = page.getByRole("region", { name: "Choose a model", exact: true });
-  await picker.getByRole("button", { name: "Check saved model access", exact: true }).click();
+  await page.getByRole("button", { name: "Check saved model access", exact: true }).click();
   const model = picker.getByRole("button", { name: "GPT-OSS 20B", exact: true });
   await expect(model).toBeEnabled();
   await model.click();

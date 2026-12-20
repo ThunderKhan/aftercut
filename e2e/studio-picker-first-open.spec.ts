@@ -5,6 +5,15 @@ test("eligible ordinary Studio checks once at picker open and never sends before
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 680 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = value => {
+      if (value instanceof Blob && value.type.startsWith("application/json")) {
+        void value.text().then(text => document.documentElement.setAttribute("data-synthetic-export", text));
+      }
+      return create(value);
+    };
+  });
   const { origin, checks, readyPayloads, posts, denied, grant, accountStamp } =
     await mountQuickGeneration(context, undefined, { ordinary: true });
   let release!: () => void;
@@ -23,14 +32,30 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     expect(entered).toBe(0);
     expect(checks).toEqual([]);
     const fileName = "private-file.txt";
-    await page.getByRole("region", { name: "Reference files", exact: true })
-      .getByLabel("Reference files", { exact: true }).setInputFiles({
-      name: fileName, mimeType: "text/plain", buffer: Buffer.from("An unshared ending."),
+    const artName = "private-thumbnail.png";
+    const referenceText = "An unshared ending.";
+    const artBytes = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 36;
+      const paint = canvas.getContext("2d")!;
+      paint.fillStyle = "#263746";
+      paint.fillRect(0, 0, 64, 36);
+      paint.fillStyle = "#ea570f";
+      paint.fillRect(16, 8, 24, 20);
+      return canvas.toDataURL("image/png").split(",")[1]!;
     });
+    await page.getByRole("region", { name: "Reference files", exact: true })
+      .getByLabel("Reference files", { exact: true }).setInputFiles([
+        { name: artName, mimeType: "image/png", buffer: Buffer.from(artBytes, "base64") },
+        { name: fileName, mimeType: "text/plain", buffer: Buffer.from(referenceText) },
+      ]);
+    await expect(page.getByText(artName, { exact: true })).toBeVisible();
+    await expect(page.getByText(fileName, { exact: true })).toBeVisible();
     const choose = page.getByRole("button", { name: "Choose model", exact: true });
     const picker = page.getByRole("region", { name: "Choose a model", exact: true });
     await choose.press("Enter");
-    await expect(picker.getByRole("status")).toHaveText("Checking model access…");
+    await expect(page.locator("#studio-brief-model-status")).toHaveText("Checking model access…");
     await expect.poll(() => entered).toBe(1);
     await expect(picker.getByRole("button", { name: "Check saved model access", exact: true })).toHaveCount(0);
     await choose.press("Escape");
@@ -41,7 +66,7 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     const model = picker.getByRole("button", { name: "GPT-OSS 20B", exact: true });
     await expect(model).toBeEnabled();
     await expect(model).toHaveAttribute("aria-pressed", "false");
-    await expect(picker.getByText(/Your private brief and files stay here/)).toBeVisible();
+    await expect(picker.getByText(/pricing|Your private brief|verified model/i)).toHaveCount(0);
     expect(readyPayloads).toEqual([{ schemaVersion: 1, accountStamp, version: 1, selection: grant }]);
     expect(posts).toEqual([]);
 
@@ -67,8 +92,26 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     await expect(page.getByRole("heading", { level: 1, name: "Titles & copy", exact: true })).toBeFocused();
     await expect.poll(() => posts.length).toBe(1);
     expect((posts[0] as { input: unknown }).input).toEqual({ topic: publicText, language: "en" });
-    expect(JSON.stringify(posts)).not.toContain(privateText);
-    expect(JSON.stringify(posts)).not.toContain(fileName);
+    for (const privateValue of [privateText, fileName, artName, referenceText, artBytes]) {
+      expect(JSON.stringify(posts)).not.toContain(privateValue);
+    }
+
+    const generated = page.getByRole("region", { name: "Edit and approve this release", exact: true });
+    const editedTitle = "The Last Radio";
+    const editedDescription = "A fictional story about recovering an old signal.";
+    await generated.getByRole("textbox", { name: "Selected title", exact: true }).fill(editedTitle);
+    await generated.getByRole("textbox", { name: "Description", exact: true }).fill(editedDescription);
+    await generated.getByRole("button", { name: "Review & export", exact: true }).press("Enter");
+    await expect(generated.getByRole("button", { name: "Download JSON", exact: true })).toHaveCount(0);
+    await generated.getByRole("button", { name: "Approve for export", exact: true }).press("Enter");
+    await generated.getByRole("button", { name: "Download JSON", exact: true }).press("Enter");
+    await expect.poll(async () => await page.locator("html").getAttribute("data-synthetic-export")).toContain(editedTitle);
+    const exported = (await page.locator("html").getAttribute("data-synthetic-export"))!;
+    expect(JSON.parse(exported)).toMatchObject({ title: editedTitle, description: editedDescription });
+    for (const privateValue of [privateText, fileName, artName, referenceText, artBytes]) expect(exported).not.toContain(privateValue);
+    await generated.getByRole("button", { name: "Save a copy to this device", exact: true }).press("Enter");
+    await expect(generated.getByRole("link", { name: /Open browser draft/ })).toBeVisible();
+    expect(posts).toHaveLength(1);
     expect(checks).toEqual(["/api/studio/provider-keys", "/api/studio/provider-ready"]);
     expect(denied).toEqual([]);
   } finally {
@@ -82,9 +125,52 @@ test("configured guest can open Choose model without any readiness or generation
   await page.goto(origin + "/studio");
   await page.getByRole("button", { name: "Choose model", exact: true }).press("Enter");
   const picker = page.getByRole("region", { name: "Choose a model", exact: true });
-  await expect(picker.getByRole("status")).toHaveText("No models available");
+  await expect(page.locator("#studio-brief-model-status")).toHaveText("No models available");
   await expect(picker.getByRole("button", { name: "Retry model check", exact: true })).toHaveCount(0);
   expect(checks).toEqual([]);
+  expect(posts).toEqual([]);
+  expect(denied).toEqual([]);
+});
+
+test("ordinary readiness feedback stays outside the picker list and does not retry itself", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 610 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { origin, checks, posts, denied } = await mountQuickGeneration(context, undefined, { ordinary: true });
+  let inventoryRequests = 0;
+  await page.route(origin + "/api/studio/provider-keys", async route => {
+    if (++inventoryRequests === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fallback();
+  });
+  await page.goto(origin + "/studio");
+
+  const choose = page.getByRole("button", { name: "Choose model", exact: true });
+  const picker = page.getByRole("region", { name: "Choose a model", exact: true });
+  const card = page.getByRole("complementary", { name: "Model access not verified", exact: true });
+  const retry = card.getByRole("button", { name: "Retry model check", exact: true });
+  expect(inventoryRequests).toBe(0);
+  await choose.press("Enter");
+  await expect(card.getByText("Wait a few seconds before retrying.", { exact: true })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Retry model check", exact: true })).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  await expect(page.locator("#studio-brief-model-status")).toHaveText("Model access not verified. Wait a few seconds before retrying.");
+  const panel = (await picker.boundingBox())!;
+  const feedback = (await card.boundingBox())!;
+  expect(feedback.y).toBeGreaterThanOrEqual(panel.y + panel.height - 1);
+  expect(feedback.y + feedback.height).toBeLessThanOrEqual(610);
+
+  await choose.press("Escape");
+  await expect(card).toHaveCount(0);
+  await choose.press("Enter");
+  await expect(card.getByText("Wait a few seconds before retrying.", { exact: true })).toBeVisible();
+  await expect(retry).toBeVisible({ timeout: 16_000 });
+  expect(inventoryRequests).toBe(1);
+  expect(posts).toEqual([]);
+  await retry.press("Enter");
+  await expect(picker.getByRole("button", { name: "GPT-OSS 20B", exact: true })).toBeEnabled();
+  await expect(card).toHaveCount(0);
+  expect(inventoryRequests).toBe(2);
+  expect(checks).toEqual(["/api/studio/provider-keys", "/api/studio/provider-ready"]);
   expect(posts).toEqual([]);
   expect(denied).toEqual([]);
 });

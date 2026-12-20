@@ -275,7 +275,7 @@ test("a guest can browse models without any key setup or readiness action", asyn
   await expect(page.getByRole("button", { name: "Model setup", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Choose model", exact: true }).click();
   const picker = page.getByRole("region", { name: "Choose a model", exact: true });
-  await expect(picker.getByRole("status")).toHaveText("No models available");
+  await expect(page.locator("#studio-brief-model-status")).toHaveText("No models available");
   await expect(picker.getByRole("button", { name: "Check saved model access", exact: true })).toHaveCount(0);
   await expect(picker.getByRole("button", { name: "GPT-OSS 20B", exact: true })).toBeDisabled();
   expect(checks).toEqual([]);

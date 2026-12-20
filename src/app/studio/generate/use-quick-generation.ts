@@ -212,6 +212,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     topic, setTopic, type, setType, language, setLanguage, consent, setConsent, pending, problem, result, resultInput,
     connectKeyInput, clearCredential, setSingleUse, setProblem, choose, checkAccess, checkAccessOnOpen,
     canRetryAccess: ordinaryModels.canRetry, accessExpired: ordinaryModels.accessExpired,
+    checkStatus: ordinaryModels.checkStatus, coolingDown: ordinaryModels.coolingDown,
     invalidateOrdinaryModelAccess, resetSelection, submit, sendFromStudio, stopWaiting,
   };
 }

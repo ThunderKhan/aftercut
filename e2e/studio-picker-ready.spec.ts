@@ -14,12 +14,12 @@ test("one explicit check puts a verified model in reach on a short phone", async
   const trigger = page.getByRole("button", { name: "Choose model", exact: true });
   await trigger.tap();
   const picker = page.getByRole("region", { name: "Choose a model", exact: true });
-  const check = picker.getByRole("button", { name: "Check saved model access", exact: true });
+  const check = page.getByRole("button", { name: "Check saved model access", exact: true });
   await expect(check).toBeVisible();
   expect(checks).toEqual([]);
   await check.press("Enter");
 
-  await expect(picker.getByRole("status")).toHaveText("1 verified model");
+  await expect(page.locator("#studio-brief-model-status")).toHaveText("1 verified model");
   expect(checks).toEqual(["/api/generate"]);
   await expect(picker.getByRole("heading", { level: 3 }).first()).toHaveText("Groq");
   const row = picker.getByRole("button", { name: "GPT-OSS 20B", exact: true });

@@ -10,7 +10,7 @@ import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefExactBackdrop, BriefExactOutline } from "@/browser/brief-exact-shaders";
 import { BriefGenerationDetails } from "@/browser/brief-generation-details";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
-import { BriefModelPicker } from "@/browser/brief-model-picker";
+import { BriefModelPicker, studioModelAccessCardId } from "@/browser/brief-model-picker";
 import {
   briefReferenceAccept, prepareBriefReferenceFiles,
   type BriefReference, type BriefReferenceIssue,
@@ -84,6 +84,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
   const {
     access: quickAccess, accessExpired: quickAccessExpired, checkAccess: quickCheckAccess, choose: quickChoose, canRetryAccess: quickCanRetry,
+    checkStatus: quickCheckStatus, coolingDown: quickCoolingDown,
     checkAccessOnOpen: quickCheckOnOpen, invalidateOrdinaryModelAccess: quickInvalidateAccess,
     clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
     pending: quickPending, problem: quickProblem, providerName: quickProviderName,
@@ -178,6 +179,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     if (!modelsOpen) return;
     const trigger = modelTrigger.current;
     const picker = document.getElementById(modelPickerId);
+    const card = document.getElementById(studioModelAccessCardId);
     const preferredWidthRem = 14.5;
     const composer = trigger?.closest("section");
     if (!trigger || !picker || !composer) return;
@@ -188,8 +190,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     const gap = 6;
     let frame = 0;
     function positionPicker() {
-      if (!trigger || !picker) return;
+      if (!trigger || !picker || !composer) return;
       const anchor = trigger.getBoundingClientRect();
+      const visibleCard = card && !card.hidden ? card : null;
+      if (card && !visibleCard) card.style.visibility = "hidden";
+      const groupAnchor = visibleCard ? composer.getBoundingClientRect() : anchor;
       const left = viewport?.offsetLeft ?? 0;
       const top = viewport?.offsetTop ?? 0;
       const width = viewport?.width ?? document.documentElement.clientWidth;
@@ -198,34 +203,58 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
       const panelWidth = Math.max(0, Math.min(preferredWidthRem * rootFontSize, width - 2 * inset));
       const minLeft = left + inset;
       const maxLeft = Math.max(minLeft, left + width - inset - panelWidth);
+      const panelLeft = Math.min(maxLeft, Math.max(minLeft, anchor.right - panelWidth));
       picker.style.inlineSize = panelWidth + "px";
-      picker.style.left = Math.min(maxLeft, Math.max(minLeft, anchor.right - panelWidth)) + "px";
+      picker.style.left = panelLeft + "px";
 
       const minTop = top + inset;
       const maxBottom = Math.max(minTop, top + height - inset);
-      const belowStart = Math.min(maxBottom, Math.max(minTop, anchor.bottom + gap));
-      const aboveEnd = Math.max(minTop, Math.min(maxBottom, anchor.top - gap));
+      const belowStart = Math.min(maxBottom, Math.max(minTop, groupAnchor.bottom + gap));
+      const aboveEnd = Math.max(minTop, Math.min(maxBottom, groupAnchor.top - gap));
       const availableBelow = maxBottom - belowStart;
       const availableAbove = aboveEnd - minTop;
-      const preferredHeight = picker.scrollHeight + picker.offsetHeight - picker.clientHeight;
-      // Keep the menu below its anchor when only its tail needs to scroll.
+      const sideWidth = 13 * rootFontSize;
+      const canPlaceLeft = panelLeft - minLeft >= sideWidth + gap;
+      const canPlaceRight = left + width - inset - panelLeft - panelWidth >= sideWidth + gap;
+      const stack = Boolean(visibleCard && !canPlaceLeft && !canPlaceRight);
+      let cardHeight = 0;
+      if (visibleCard) {
+        visibleCard.style.inlineSize = (stack ? panelWidth : sideWidth) + "px";
+        cardHeight = visibleCard.scrollHeight + visibleCard.offsetHeight - visibleCard.clientHeight;
+      }
+      const preferredHeight = picker.scrollHeight + picker.offsetHeight - picker.clientHeight + (stack ? cardHeight + gap : 0);
+      // On a phone, reserve space for the card and keep the two pieces on the same side of the trigger.
       const usefulBelow = Math.max(16 * rootFontSize, preferredHeight - 3 * rootFontSize);
       const above = availableBelow < Math.min(preferredHeight, usefulBelow) && availableAbove > availableBelow;
-      const panelHeight = above ? availableAbove : availableBelow;
-      picker.style.maxBlockSize = panelHeight + "px";
-      picker.style.top = (above ? aboveEnd - picker.getBoundingClientRect().height : belowStart) + "px";
+      const room = above ? availableAbove : availableBelow;
+      const stackedHeight = stack ? Math.min(cardHeight, room * .48) : 0;
+      const reserved = stack ? Math.min(room, stackedHeight + gap) : 0;
+      picker.style.maxBlockSize = Math.max(0, room - reserved) + "px";
+      const pickerHeight = picker.getBoundingClientRect().height;
+      const pickerTop = above ? aboveEnd - pickerHeight - reserved : belowStart;
+      picker.style.top = pickerTop + "px";
+      if (visibleCard) {
+        visibleCard.style.maxBlockSize = (stack ? stackedHeight : maxBottom - minTop) + "px";
+        const sideTop = Math.max(minTop, Math.min(pickerTop, maxBottom - visibleCard.getBoundingClientRect().height));
+        visibleCard.style.top = (stack ? pickerTop + pickerHeight + gap : sideTop) + "px";
+        visibleCard.style.left = (stack ? panelLeft : canPlaceLeft ? panelLeft - gap - sideWidth : panelLeft + panelWidth + gap) + "px";
+        if (visibleCard.scrollHeight > visibleCard.clientHeight) visibleCard.tabIndex = 0;
+        else visibleCard.removeAttribute("tabindex");
+        visibleCard.style.visibility = "visible";
+      }
       // Let keyboard users scroll even if this view has no selectable routes.
       if (picker.scrollHeight > picker.clientHeight) picker.tabIndex = 0;
+      else if (document.activeElement === picker) picker.tabIndex = -1;
       else picker.removeAttribute("tabindex");
     }
     function schedulePosition(event?: Event) {
-      if (event?.target instanceof Node && picker?.contains(event.target)) return;
+      if (event?.target instanceof Node && (picker?.contains(event.target) || card?.contains(event.target))) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(positionPicker);
     }
     function dismissOutside(event: Event) {
       if (!(event.target instanceof Node) ||
-        trigger?.contains(event.target) || picker?.contains(event.target)) return;
+        trigger?.contains(event.target) || picker?.contains(event.target) || card?.contains(event.target)) return;
       setModelsOpen(false);
     }
 
@@ -234,6 +263,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     observer.observe(composer);
     observer.observe(trigger);
     observer.observe(picker);
+    if (card) observer.observe(card);
     briefPane?.addEventListener("animationend", schedulePosition);
     window.addEventListener("resize", schedulePosition);
     window.addEventListener("scroll", schedulePosition, true);
@@ -614,7 +644,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           <div className={styles.toolbar} data-public-prompt={writingForModel ? "" : undefined}
           data-compact-result={compactResultShortcut ? "" : undefined} onKeyDown={event => {
             if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement)) return;
-            if (event.target !== modelTrigger.current && !event.target.closest("#" + modelPickerId)) return;
+            if (event.target !== modelTrigger.current &&
+                !event.target.closest("#" + modelPickerId + ", #" + studioModelAccessCardId)) return;
             event.preventDefault();
             event.stopPropagation();
             closeModelPicker();
@@ -633,6 +664,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing}
               ordinaryAccess={ordinaryByok} accessMessage={quickModels.message}
               canRetryAccess={quickCanRetry} accessExpired={quickAccessExpired}
+              checkStatus={quickCheckStatus} coolingDown={quickCoolingDown}
+              onSettingsNavigate={event => {
+                if (busy.current || quickPending) { event.preventDefault(); return; }
+                modelTrigger.current?.focus();
+                draftExit.guardExit(event, "/settings");
+              }}
               onPrivateBrief={usePrivateBrief} onCheckAccess={mayCheckAccess ? checkBriefModelAccess : undefined}
               onOpenAccess={mayCheckAccess ? quickCheckOnOpen : undefined} onInvalidateAccess={quickInvalidateAccess} />
             <button type="button" className={styles.generate}

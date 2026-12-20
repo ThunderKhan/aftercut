@@ -38,6 +38,8 @@ type Grants = Partial<Record<Provider, OrdinaryModelGrant>>;
 type Access = { state: "closed" | "unchecked" | "checking" | "sign-in" | "spent" } |
   { state: "ready"; selections: NamedProviderSelection[] };
 type Snapshot = { access: Access; stored: readonly Provider[]; grants: Grants; message: string; reuseUntil: number; retry?: true };
+export type OrdinaryModelCheckStatus =
+  | "idle" | "checking" | "verified" | "no-key" | "unverified" | "unavailable" | "sign-in" | "expired" | "spent";
 
 const checkCooldownMs = 12_000;
 const idleRetryMs = 30_000;
@@ -56,6 +58,18 @@ const copy = {
 
 function beforeCheck(state: keyof typeof copy, message = copy[state]): Snapshot {
   return { access: { state }, stored: [], grants: {}, message, reuseUntil: 0 };
+}
+
+function checkStatusOf(snapshot: Snapshot, expired: boolean): OrdinaryModelCheckStatus {
+  switch (snapshot.access.state) {
+    case "closed": return "unavailable";
+    case "unchecked": return "idle";
+    case "ready":
+      if (expired) return "expired";
+      if (snapshot.access.selections.length > 0) return "verified";
+      return snapshot.stored.length > 0 ? "unverified" : "no-key";
+    default: return snapshot.access.state;
+  }
 }
 
 function pickerGroups(snapshot: Snapshot): ProviderPickerGroup[] {
@@ -82,6 +96,7 @@ export function useOrdinaryModelAccess(enabled: boolean) {
   const [previousEnabled, setPreviousEnabled] = useState(enabled);
   const [snapshot, setSnapshot] = useState(() => beforeCheck(enabled ? "unchecked" : "closed"));
   const [expiredAt, setExpiredAt] = useState(0);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
   const operation = useRef<AbortController | null>(null);
   const lastCheckStarted = useRef(-Infinity);
   if (previousEnabled !== enabled) {
@@ -122,10 +137,11 @@ export function useOrdinaryModelAccess(enabled: boolean) {
         (snapshot.access.state === "spent" || snapshot.reuseUntil > started ||
           (snapshot.access.state === "closed" && started - lastCheckStarted.current < idleRetryMs))) return;
     if (started - lastCheckStarted.current < checkCooldownMs) {
-      setSnapshot(previous => ({ ...previous, retry: true, message: "Wait a few seconds before trying the access check again." }));
+      setSnapshot(previous => ({ ...previous, retry: true }));
       return;
     }
     lastCheckStarted.current = started;
+    setCooldownUntil(started + checkCooldownMs);
     const controller = new AbortController();
     const { signal } = controller;
     operation.current = controller;
@@ -196,6 +212,15 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     }
   }
 
+  useEffect(() => {
+    if (!cooldownUntil) return;
+    // This clock only updates the card. Reaching the deadline never requests
+    // access; the next retry requires another deliberate user action.
+    const timer = window.setTimeout(() => setCooldownUntil(current => current === cooldownUntil ? 0 : current),
+      Math.max(0, cooldownUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [cooldownUntil]);
+
   const visible = enabled ? snapshot : beforeCheck("closed");
   const readyDeadline = visible.access.state === "ready" && visible.access.selections.length > 0 ? visible.reuseUntil : 0;
   useEffect(() => {
@@ -209,5 +234,6 @@ export function useOrdinaryModelAccess(enabled: boolean) {
   const canRetry = enabled && (accessExpired || visible.retry || visible.access.state === "closed" || visible.access.state === "spent" ||
     (visible.access.state === "ready" && visible.access.selections.length === 0 && visible.stored.length > 0));
   return { access: visible.access, groups: visible.access.state === "ready" ? pickerGroups(visible) : [],
-    message: visible.message, grants: visible.grants, checkAccess, canRetry, accessExpired, reset };
+    message: visible.message, grants: visible.grants, checkAccess, canRetry, accessExpired,
+    checkStatus: checkStatusOf(visible, accessExpired), coolingDown: enabled && cooldownUntil !== 0, reset };
 }
