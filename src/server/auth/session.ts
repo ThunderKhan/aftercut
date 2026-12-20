@@ -3,22 +3,23 @@ import "server-only";
 import { type CookieOptions, createServerClient } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
 
-import type { PreviewAuth } from "./config";
+import type { PreviewAuth, RestrictedGoogleAuth } from "./config";
 
 const cookieName = "aftercut-preview-auth";
+const restrictedCookieName = "aftercut-restricted-google";
 // Match the pinned SSR session, legacy verifier, flow index and individual
 // verifier families, optionally followed by a canonical numeric chunk suffix.
-const authCookie = /^aftercut-preview-auth(-code-verifier|-flows-code-verifier|-flow-[A-Za-z0-9_-]{8,64}-code-verifier)?(?:\.(?:0|[1-9][0-9]*))?$/;
+const authCookie = /^(aftercut-preview-auth|aftercut-restricted-google)(-code-verifier|-flows-code-verifier|-flow-[A-Za-z0-9_-]{8,64}-code-verifier)?(?:\.(?:0|[1-9][0-9]*))?$/;
 const verifierLifetimeSeconds = 20 * 60;
 
-function cookieFamily(name: string): "session" | "verifier" | null {
+function cookieFamily(name: string, namespace = cookieName): "session" | "verifier" | null {
   const match = authCookie.exec(name);
-  if (!match || match[0] !== name) return null;
-  return match[1] ? "verifier" : "session";
+  if (!match || match[0] !== name || match[1] !== namespace) return null;
+  return match[2] ? "verifier" : "session";
 }
 
-function writeCookie(response: NextResponse, name: string, value: string, options: CookieOptions) {
-  const maxAge = cookieFamily(name) === "verifier"
+function writeCookie(response: NextResponse, name: string, value: string, options: CookieOptions, namespace = cookieName) {
+  const maxAge = cookieFamily(name, namespace) === "verifier"
     ? Math.min(options.maxAge ?? verifierLifetimeSeconds, verifierLifetimeSeconds)
     : options.maxAge;
   response.cookies.set(name, value, {
@@ -35,6 +36,36 @@ export function createPreviewSession(request: NextRequest, config: PreviewAuth) 
   return sessionAdapter(config, known);
 }
 
+export function createRestrictedSession(request: NextRequest, config: RestrictedGoogleAuth) {
+  const known = new Map(request.cookies.getAll()
+    .filter(({ name }) => cookieFamily(name, restrictedCookieName) !== null)
+    .map(({ name, value }) => [name, value]));
+  return sessionAdapter(config, known, restrictedCookieName);
+}
+
+export function isolatedRestrictedSession(config: RestrictedGoogleAuth) {
+  return sessionAdapter(config, new Map(), restrictedCookieName);
+}
+
+export function hasRestrictedSessionCookie(request: NextRequest) {
+  return request.cookies.getAll().some(({ name }) => cookieFamily(name, restrictedCookieName) === "session");
+}
+
+export function hasRestrictedVerifierCookie(request: NextRequest) {
+  return request.cookies.getAll().some(({ name, value }) => value &&
+    cookieFamily(name, restrictedCookieName) === "verifier" && !name.includes("-flows-code-verifier"));
+}
+
+export function clearRestrictedSessionCookies(request: NextRequest, response: NextResponse, verifiersOnly = false) {
+  for (const { name } of request.cookies.getAll()) {
+    const family = cookieFamily(name, restrictedCookieName);
+    if (family && (!verifiersOnly || family === "verifier")) {
+      writeCookie(response, name, "", { maxAge: 0 }, restrictedCookieName);
+    }
+  }
+  return response;
+}
+
 // Signup never sees a browser's login cookies, flow index or fallback verifier.
 // The pinned SSR client writes a separate slot for each PKCE flow.
 export function isolatedSignupSession(config: PreviewAuth, slot?: { flowId: string; verifier: string }) {
@@ -49,17 +80,17 @@ export function isolatedSignupSession(config: PreviewAuth, slot?: { flowId: stri
   };
 }
 
-function sessionAdapter(config: PreviewAuth, known: Map<string, string>) {
+function sessionAdapter(config: PreviewAuth, known: Map<string, string>, namespace = cookieName) {
   const changes = new Map<string, { value: string; options: CookieOptions }>();
   const protectedHeaders = new Headers();
 
   const client = createServerClient(config.supabaseUrl, config.key, {
-    cookieOptions: { name: cookieName, path: "/", sameSite: "lax", httpOnly: true, secure: false },
+    cookieOptions: { name: namespace, path: "/", sameSite: "lax", httpOnly: true, secure: false },
     cookies: {
       getAll: () => [...known].map(([name, value]) => ({ name, value })),
       setAll: (cookies, headers) => {
         for (const { name, value, options } of cookies) {
-          if (cookieFamily(name) === null) continue;
+          if (cookieFamily(name, namespace) === null) continue;
           if (options.maxAge === 0) known.delete(name);
           else known.set(name, value);
           changes.set(name, { value, options });
@@ -87,7 +118,7 @@ function sessionAdapter(config: PreviewAuth, known: Map<string, string>) {
   function apply(response: NextResponse, sessionOnly = false) {
     protectedHeaders.forEach((value, name) => response.headers.set(name, value));
     for (const [name, { value, options }] of changes) {
-      if (!sessionOnly || cookieFamily(name) === "session") writeCookie(response, name, value, options);
+      if (!sessionOnly || cookieFamily(name, namespace) === "session") writeCookie(response, name, value, options, namespace);
     }
     return response;
   }
@@ -95,8 +126,8 @@ function sessionAdapter(config: PreviewAuth, known: Map<string, string>) {
   function applyVerifierCleanup(response: NextResponse) {
     // Failed OAuth must not write a session or create/replace a verifier.
     for (const [name, { options }] of changes) {
-      if (cookieFamily(name) === "verifier" && options.maxAge === 0) {
-        writeCookie(response, name, "", options);
+      if (cookieFamily(name, namespace) === "verifier" && options.maxAge === 0) {
+        writeCookie(response, name, "", options, namespace);
       }
     }
     return response;

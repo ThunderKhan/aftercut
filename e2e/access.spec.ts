@@ -10,6 +10,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
       const signUp = scene === "coast";
       const label = signUp ? "Sign up" : "Sign in";
       await expect(page.getByRole("button", { name: label + " with Google" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Continue with Google", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
       await expect(page.getByLabel("Email", { exact: true })).toHaveAttribute("type", "email");
       await expect(page.getByLabel("First name")).toHaveCount(signUp ? 1 : 0);
@@ -258,3 +259,58 @@ test("opening the sign-up link in a new tab keeps the original page", async ({ p
   await expect(signup.getByRole("heading", { name: "Create an account" })).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+// Run only against the explicitly configured, disposable dev fixture on port
+// 3002. The browser intercepts the POST before it can reach any OAuth service.
+if (process.env.AFTERCUT_E2E_RESTRICTED_GOOGLE === "1") {
+  for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 }]) {
+    test(`restricted Google access on both pages at ${viewport.width}px`, async ({ page }) => {
+      test.setTimeout(240_000); // A cold dev fixture compiles all three visited routes.
+      const origin = "http://localhost:3002";
+      const blockedOrigins: string[] = [];
+      const posts: { path: string; body: string; origin: string | undefined }[] = [];
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("**/*", async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin !== origin) {
+          blockedOrigins.push(url.origin);
+          await route.abort();
+        } else if (request.method() === "POST") {
+          posts.push({ path: url.pathname, body: request.postData() ?? "", origin: request.headers().origin });
+          await route.fulfill({
+            status: 303,
+            headers: { Location: origin + "/login?result=sign-in-failed" },
+          });
+        } else {
+          await route.continue();
+        }
+      });
+      const entries = [["/login", "Continue as a guest"], ["/signup", "Start a guest draft"]] as const;
+      for (const [path, guest] of entries) {
+        await page.goto(origin + path);
+        await expect(page.getByRole("link", { name: guest, exact: true })).toHaveAttribute("href", "/studio");
+        const button = page.getByRole("button", { name: "Continue with Google", exact: true });
+        await expect(button).toBeVisible();
+        await expect(button).toHaveAccessibleDescription("Use an approved Google account to sign in or create an account.");
+        const form = button.locator("xpath=ancestor::form");
+        await expect(form).toHaveAttribute("method", "post");
+        await expect(form).toHaveAttribute("action", "/auth/google");
+        await expect(page.locator("main form")).toHaveCount(1);
+        await expect(page.locator("main form input")).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+        expect(posts).toEqual([]);
+        await button.press("Enter");
+        await expect(page).toHaveURL(origin + "/login?result=sign-in-failed");
+        await expect(page.getByRole("status")).toHaveText("We couldn’t sign you in. Try again or continue as a guest.");
+        expect(posts).toEqual([{ path: "/auth/google", body: "", origin }]);
+        posts.length = 0;
+      }
+      await page.getByRole("link", { name: "Continue as a guest", exact: true }).click();
+      await expect(page).toHaveURL(origin + "/studio");
+      expect(posts).toEqual([]);
+      expect(blockedOrigins).toEqual([]);
+    });
+  }
+}

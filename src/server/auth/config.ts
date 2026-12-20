@@ -37,6 +37,28 @@ export function getPreviewAuth(): PreviewAuth | null {
   return { origin: previewOrigin, supabaseUrl, key, google: google === "on", emailRecipient };
 }
 
+export type RestrictedGoogleAuth = PreviewAuth & Readonly<{
+  restricted: Readonly<{ subject: string; email: string }>;
+}>;
+
+// Separate from the owner preview. The explicit mode and project binding record
+// the operator's attestation that the upstream pre-create policy is active.
+export function getRestrictedGoogleAuth(): RestrictedGoogleAuth | null {
+  const env = process.env;
+  const url = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  const subject = env.AFTERCUT_RESTRICTED_GOOGLE_SUBJECT ?? "";
+  const email = normalizeEmail(env.AFTERCUT_RESTRICTED_GOOGLE_EMAIL);
+  if (env.NODE_ENV !== "development" || env.AFTERCUT_AUTH_PREVIEW !== "restricted-google-v1" ||
+      env.AFTERCUT_AUTH_ORIGIN !== previewOrigin || env.AFTERCUT_AUTH_GOOGLE !== "on" ||
+      (env.AFTERCUT_AUTH_EMAIL ?? "off") !== "off" ||
+      !hostedProject.test(url) || env.AFTERCUT_RESTRICTED_GOOGLE_PROJECT !== url ||
+      !publishableKey.test(key) || !email || !/^[0-9]{6,64}$/u.test(subject)) return null;
+
+  return { origin: previewOrigin, supabaseUrl: url, key, google: true, emailRecipient: undefined,
+    restricted: { subject, email } };
+}
+
 // Registration can create an identity before a callback. Require a separate,
 // explicitly approved email-only project with email confirmation enabled.
 export function getPasswordAuth() {

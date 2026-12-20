@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { AccessForm } from "@/app/_access/access-form";
+import { AccessForm, RestrictedGoogleForm } from "@/app/_access/access-form";
 import { AccessPage } from "@/app/_access/access-page";
 import styles from "@/app/_access/access.module.css";
-import { getPasswordAuth } from "@/server/auth/config";
+import { getPasswordAuth, getRestrictedGoogleAuth } from "@/server/auth/config";
 import { getSignupConfig } from "@/server/auth/google-signup";
 import { mfaDirectoryReady } from "@/server/auth/mfa-local";
 
@@ -16,7 +16,8 @@ export const metadata: Metadata = {
 };
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
-  const google = Boolean(getSignupConfig()) && await mfaDirectoryReady();
+  const restrictedGoogle = Boolean(getRestrictedGoogleAuth());
+  const google = !restrictedGoogle && Boolean(getSignupConfig()) && await mfaDirectoryReady();
   const result = (await searchParams).result;
 
   return (
@@ -26,7 +27,9 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
           We couldn’t create your account. Check your details or try signing in.
         </p>
       )}
-      <AccessForm mode="signup" google={google} password={Boolean(getPasswordAuth())} />
+      {restrictedGoogle ? <RestrictedGoogleForm /> : (
+        <AccessForm mode="signup" google={google} password={Boolean(getPasswordAuth())} />
+      )}
     </AccessPage>
   );
 }

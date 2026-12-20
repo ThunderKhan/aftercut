@@ -17,6 +17,13 @@ function MenuIcon({ path }: { path: string }) {
 }
 
 type UtilityNavigationEvent = Parameters<NonNullable<ComponentProps<typeof Link>["onNavigate"]>>[0];
+type AccountAccess = "guest" | "legacy" | "studio";
+
+function readAccountAccess(state: unknown): AccountAccess {
+  if (!state || typeof state !== "object" || !("signedIn" in state) || state.signedIn !== true) return "guest";
+  if (!("access" in state)) return "legacy";
+  return state.access === "studio" ? "studio" : "guest";
+}
 
 export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNavigate, onSignOutConfirmed }: {
   currentSettings: boolean;
@@ -28,7 +35,7 @@ export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNa
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [account, setAccount] = useState(false);
+  const [access, setAccess] = useState<AccountAccess>("guest");
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
@@ -41,10 +48,10 @@ export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNa
         });
         const state: unknown = response.ok ? await response.json() : null;
         if (!controller.signal.aborted) {
-          setAccount(Boolean(state && typeof state === "object" && "signedIn" in state && state.signedIn === true));
+          setAccess(readAccountAccess(state));
         }
       } catch {
-        if (!controller.signal.aborted) setAccount(false);
+        if (!controller.signal.aborted) setAccess("guest");
       } finally {
         if (!controller.signal.aborted) setChecking(false);
       }
@@ -60,6 +67,7 @@ export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNa
     };
   }, [open]);
 
+  const account = access !== "guest";
   const name = account ? "Aftercut account" : "Guest Studio";
   const action = `${styles.navigationLink} ${styles.profileAction}`;
 
@@ -101,7 +109,7 @@ export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNa
           onNavigate={event => followUtility(event, "/settings", currentSettings)}>
           <MenuIcon path={settingsPath} /> Settings
         </Link>
-        {account && !checking && (
+        {access === "legacy" && !checking && (
           <Link className={action} href="/profile" prefetch={false} aria-current={currentProfile ? "page" : undefined}
             onNavigate={event => followUtility(event, "/profile", currentProfile)}>
             <MenuIcon path={profilePath} /> Profile

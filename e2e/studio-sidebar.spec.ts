@@ -532,6 +532,7 @@ test("an account member can sign out from the profile without a guest sign-in it
   const accountMark = nav.getByRole("button", { name: "Aftercut account menu", exact: true }).locator(':scope > span[aria-hidden="true"]');
   await expect(accountMark.locator("svg")).toBeVisible();
   await expect(accountMark).toHaveText("");
+  await expect(nav.getByRole("link", { name: "Profile", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: /^Sign in/ })).toHaveCount(0);
   const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await brief.fill("Do not lose this unsaved brief.");
@@ -548,6 +549,23 @@ test("an account member can sign out from the profile without a guest sign-in it
   page.on("dialog", dialog => dialog.accept());
   const request = page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname === "/auth/signout");
   await signOut.click();
+  await request;
+});
+
+test("a restricted Google account can open Settings or sign out without a gated Profile link", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/auth/session-status", route => route.fulfill({ json: { signedIn: true, access: "studio" } }));
+  await page.route("**/auth/signout", route => route.fulfill({ status: 204 }));
+  await page.goto("/studio");
+  const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
+  await nav.getByRole("button", { name: "Guest Studio menu", exact: true }).click();
+  await expect(nav.getByRole("button", { name: "Aftercut account menu", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: /^Sign in/ })).toHaveCount(0);
+  page.once("dialog", dialog => dialog.accept());
+  const request = page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname === "/auth/signout");
+  await nav.getByRole("button", { name: "Sign out", exact: true }).click();
   await request;
 });
 

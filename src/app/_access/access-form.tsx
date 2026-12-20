@@ -32,6 +32,23 @@ function fieldError(input: HTMLInputElement) {
   }
 }
 
+export function RestrictedGoogleForm() {
+  const hint = useId();
+  return (
+    <div className={styles.actions}>
+      <form method="post" action="/auth/google">
+        <button className={styles.google} type="submit" aria-describedby={hint}>
+          <GoogleIcon />
+          Continue with Google
+        </button>
+      </form>
+      <p id={hint} className={styles.notice}>
+        Use an approved Google account to sign in or create an account.
+      </p>
+    </div>
+  );
+}
+
 export function AccessForm({ mode, google, password, emailLink }: AccessFormProps) {
   const [visible, setVisible] = useState(false);
   const [useLink, setUseLink] = useState(false);
