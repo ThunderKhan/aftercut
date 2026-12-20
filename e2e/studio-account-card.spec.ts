@@ -32,14 +32,22 @@ test("verified Studio account card resolves once for both layouts and keeps prof
   const card = nav.getByRole("button", { name: "Rae Liu menu", exact: true });
   const portrait = card.locator('img[alt=""]');
   await expect(card).toBeVisible();
+  await expect(card.getByText("Signed in", { exact: true })).toHaveCount(0);
   await expect(portrait).toHaveAttribute("src", avatarUrl);
   await expect(portrait).toHaveAttribute("referrerpolicy", "no-referrer");
   await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(32);
+  const expectNameCentered = async () => {
+    const name = (await card.getByText("Rae Liu", { exact: true }).boundingBox())!;
+    const photo = (await portrait.boundingBox())!;
+    expect(Math.abs(name.y + name.height / 2 - photo.y - photo.height / 2)).toBeLessThan(1.5);
+  };
+  await expectNameCentered();
   expect(checks).toBe(1);
   // Resizing exposes the other instance without starting a new sign-in check.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("summary").filter({ hasText: /^Workspace$/ }).click();
   await expect(card).toBeVisible();
+  await expectNameCentered();
   expect(checks).toBe(1);
   await page.setViewportSize({ width: 1440, height: 900 });
 

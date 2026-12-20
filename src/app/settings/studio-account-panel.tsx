@@ -97,8 +97,8 @@ export function StudioAccountPanel({ onDirty, onSaving }: {
   }
 
   async function reveal() {
-    if (email) { setEmail(null); return; }
     if (!account || operation.current) return;
+    if (email) { setEmail(null); return; }
     const controller = new AbortController();
     operation.current = controller;
     setBusy("reveal");
@@ -165,10 +165,21 @@ export function StudioAccountPanel({ onDirty, onSaving }: {
       </form>
       <div className={styles.accountRow}>
         <div className={styles.rowCopy}><h3>Sign-in email</h3><p>Your sign-in email can’t be changed here.</p></div>
-        <div className={styles.controls}>
-          <span className={styles.email} dir="auto">{email ?? <><span aria-hidden="true">{account.emailPreview}</span><span className="sr-only">Email hidden</span></>}</span>
-          <button type="button" onClick={() => void reveal()} disabled={busy !== null}>
-            {email ? "Hide email" : busy === "reveal" ? "Showing…" : "Show email"}
+        <div className={styles.emailControls}>
+          <div className={styles.email} id="studio-signin-email-value">
+            {email ? <input type="text" readOnly dir="auto" autoComplete="off" spellCheck={false}
+              aria-label="Revealed sign-in email" value={email} />
+              : <><span aria-hidden="true">{account.emailPreview}</span><span className="sr-only">Email hidden</span></>}
+          </div>
+          <button type="button" className={styles.emailReveal} onClick={() => void reveal()}
+            aria-label={email ? "Hide email" : "Show email"} aria-controls="studio-signin-email-value"
+            aria-expanded={email !== null} aria-disabled={busy !== null} aria-busy={busy === "reveal" || undefined}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+              strokeLinecap="round" strokeLinejoin="round">
+              {email ? <path d="m3 3 18 18M10 10a3 3 0 0 0 4 4M9 5.5a11 11 0 0 1 12 6.5 11 11 0 0 1-3 3.8M6 6.7A13 13 0 0 0 3 12a10.3 10.3 0 0 0 12 6.5" />
+                : <><path d="M3 12s3.5-6.5 9-6.5 9 6.5 9 6.5-3.5 6.5-9 6.5S3 12 3 12Z" /><circle cx="12" cy="12" r="2.5" /></>}
+            </svg>
+            <span aria-hidden="true">{email ? "Hide" : "Show"}</span>
           </button>
         </div>
       </div>

@@ -1,78 +1,19 @@
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(11rem, 15.5rem) minmax(0, 1fr);
-  min-block-size: 100dvh;
-  background: var(--canvas);
-  color: var(--ink);
-}
+.content { inline-size: min(100%, 47rem); min-inline-size: 0; }
+.content > :global(.studio-intro) { border-block-end: 1px solid var(--studio-rule); margin-block-end: 1.25rem; }
 
-.rail {
-  min-inline-size: 0;
-  padding: clamp(1rem, 3vw, 1.75rem) clamp(.875rem, 2vw, 1.375rem);
-  border-inline-end: 1px solid var(--studio-rule);
-  background: var(--studio-paper);
-}
-
-.back, .navigation a {
-  display: flex;
-  align-items: center;
-  gap: .625rem;
-  min-block-size: 44px;
-  min-inline-size: 0;
-  padding-inline: .625rem;
-  border-radius: .5rem;
-  text-decoration: none;
-  color: var(--secondary);
-  font-size: .875rem;
-  font-weight: 540;
-  overflow-wrap: anywhere;
-}
-
-.back svg, .navigation svg { flex: none; }
-.back { margin-block-end: 1.75rem; margin-inline: -.25rem; }
-.navigation { display: grid; gap: .1875rem; }
-.navigation a[aria-current="page"] {
-  color: var(--ink);
-  background: var(--studio-selection);
-  font-weight: 650;
-  box-shadow: inset 2px 0 var(--studio-link);
-}
-
-.back:hover, .navigation a:hover { background: var(--studio-selection); color: var(--ink); }
-.back:focus-visible, .navigation a:focus-visible, .notice :is(a,button):focus-visible,
-.controls :is(input,button):focus-visible, .feedback button:focus-visible {
+.notice :is(a,button):focus-visible, .controls :is(input,button):focus-visible, .feedback button:focus-visible {
   outline: 2px solid var(--studio-focus, var(--ink));
   outline-offset: 2px;
 }
 
-.content {
-  inline-size: min(100%, 55rem);
-  min-inline-size: 0;
-  padding: clamp(1.5rem, 5vw, 4.25rem) clamp(.875rem, 5vw, 4.5rem) 3rem;
-}
-
-.intro {
-  border-block-end: 1px solid var(--studio-rule);
-  padding-block-end: 1.25rem;
-  margin-block-end: 1.25rem;
-}
-
-.intro h1, .notice h2, .identity h2, .rowCopy h3, .rowCopy label {
+.notice h2, .identity h2, .rowCopy :is(h3,label) {
   margin: 0;
   color: var(--ink);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 
-.intro h1 {
-  font-size: clamp(1.625rem, 4vw, 2.125rem);
-  line-height: 1.15;
-  letter-spacing: -.035em;
-}
-
-.intro h1:focus { outline: none; }
-
-.intro p, .notice p, .status, .account p {
+.notice p, .status, .account p {
   margin: .5rem 0 0;
   color: var(--muted);
   font-size: .875rem;
@@ -164,16 +105,61 @@
   font: inherit;
 }
 
-.email { font-size: .875rem; color: var(--secondary); overflow-wrap: anywhere; }
+.emailControls {
+  --email-control-height: max(44px, 2.5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 5.375rem);
+  gap: .5rem;
+  min-inline-size: 0;
+}
+
+.email {
+  display: grid;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: var(--email-control-height);
+  padding-inline: .625rem;
+  border: 1px solid var(--studio-field-border);
+  border-radius: .5rem;
+  color: var(--secondary);
+  background: var(--canvas);
+  font-size: .875rem;
+}
+
+.email > span[aria-hidden="true"], .email input {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.email input {
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.email input:focus-visible { outline: none; }
+.email:focus-within { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: 2px; }
+
+.account .emailReveal {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .375rem;
+  min-inline-size: 0;
+  block-size: var(--email-control-height);
+  padding-inline: .5rem;
+}
+
+.emailReveal svg { flex: none; inline-size: 1rem; block-size: 1rem; }
+.emailReveal[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.emailReveal[aria-busy="true"] { cursor: progress; }
 .feedback { border-block-start: 1px solid var(--studio-rule); padding-block-start: .75rem; }
 .feedback button { margin-block-start: .5rem; }
-
-@media (max-width: 44rem) {
-  .workspace { grid-template-columns: minmax(0, 1fr); align-content: start; }
-  .rail { border-inline-end: 0; border-block-end: 1px solid var(--studio-rule); }
-  .back { margin-block-end: .5rem; inline-size: fit-content; max-inline-size: 100%; }
-  .navigation { display: flex; flex-wrap: wrap; }
-}
 
 @media (max-width: 34rem) {
   .accountRow { grid-template-columns: minmax(0, 1fr); }

@@ -16,7 +16,7 @@ async function isolateSettings(page: Page, status: number, json = {}) {
   return unexpected;
 }
 
-test("Settings uses a dedicated rail and keeps the browser theme without provider work", async ({ page }) => {
+test("Settings uses the Studio rail and keeps the browser theme without provider work", async ({ page }) => {
   const unexpected = await isolateSettings(page, 401);
   await page.setViewportSize({ width: 1440, height: 850 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
@@ -63,6 +63,8 @@ for (const { label, status, json, explanation } of [
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await page.evaluate(() => document.fonts.ready.then(() => true));
     const main = page.getByRole("main");
+    const disclosure = page.locator("details > summary").filter({ hasText: /^Workspace$/ });
+    await disclosure.press("Enter");
     const back = page.getByRole("link", { name: "Back to Studio", exact: true });
     await expect(back).toHaveAttribute("href", "/studio");
     await back.focus();
@@ -146,26 +148,82 @@ test("Account keeps the email masked, edits both names, and protects unsaved cha
     return route.fulfill({ json: state });
   });
   await page.goto("/settings?section=account");
+  const disclosure = page.locator("details > summary").filter({ hasText: /^Workspace$/ });
+  await disclosure.click();
   await expect(page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Account" }))
     .toHaveAttribute("aria-current", "page");
+  await disclosure.click();
   const first = page.getByRole("textbox", { name: "First name", exact: true });
   const last = page.getByRole("textbox", { name: "Last name", exact: true });
   await expect(first).toHaveValue("Avery");
   await expect(last).toHaveValue("File");
-  await expect(page.getByText(email)).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Revealed sign-in email", exact: true })).toHaveCount(0);
   expect(reveals).toBe(0);
   await page.getByRole("button", { name: "Show email" }).click();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Revealed sign-in email", exact: true })).toHaveValue(email);
   expect(reveals).toBe(1);
   await page.getByRole("button", { name: "Hide email" }).click();
-  await expect(page.getByText(email)).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Revealed sign-in email", exact: true })).toHaveCount(0);
   await first.fill("River");
   await last.fill("Slate");
+  await disclosure.click();
   await page.getByRole("link", { name: "Back to Studio" }).click();
   await page.getByRole("button", { name: "Keep editing" }).click();
+  await disclosure.click();
   await expect(first).toHaveValue("River");
   expect(writes).toBe(0);
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByRole("status")).toHaveText("Profile name saved.");
   expect(writes).toBe(1);
 });
+
+for (const width of [320, 1440]) {
+  test("Account email reveal keeps controls still and the full address selectable at " + width + "px", async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    const email = "long.original.release.account." + "archive.production.testing" + "@studio.example.invalid";
+    const profile = {
+      firstName: "Avery", lastName: "File", name: "Avery File", avatarUrl: null,
+      emailPreview: "••••••@••••••", revision: "a".repeat(64),
+    };
+    let reveals = 0;
+    await page.route("**/api/studio/account", async route => {
+      expect(route.request().method()).toBe("GET");
+      if (route.request().headers()["x-aftercut-reveal-email"] !== "1") {
+        await route.fulfill({ json: profile });
+        return;
+      }
+      reveals += 1;
+      await route.fulfill({ json: { ...profile, email } });
+    });
+    await page.goto("/settings?section=account");
+    if (width === 320) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const show = page.getByRole("button", { name: "Show email", exact: true });
+    const hide = page.getByRole("button", { name: "Hide email", exact: true });
+    const address = page.getByRole("textbox", { name: "Revealed sign-in email", exact: true });
+    const slot = page.locator("#studio-signin-email-value");
+    await show.focus();
+    await expect(show).toBeFocused();
+    await expect(address).toHaveCount(0);
+    await expect(slot).toContainText("Email hidden");
+    expect(reveals).toBe(0);
+    const boxes = async (control: typeof show) => [await slot.boundingBox(), await control.boundingBox()];
+    const before = await boxes(show);
+    await show.press("Enter");
+    await expect(address).toHaveValue(email);
+    await expect(address).toHaveAttribute("readonly", "");
+    await expect(hide).toHaveAttribute("aria-expanded", "true");
+    await expect(hide).toBeFocused();
+    expect(await boxes(hide)).toEqual(before);
+    await address.focus();
+    await address.selectText();
+    expect(await address.evaluate(input => (input as HTMLInputElement).selectionEnd)).toBe(email.length);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await hide.press("Enter");
+    await expect(show).toBeFocused();
+    await expect(address).toHaveCount(0);
+    await expect(slot).toContainText("Email hidden");
+    expect(await boxes(show)).toEqual(before);
+    expect(reveals).toBe(1);
+  });
+}

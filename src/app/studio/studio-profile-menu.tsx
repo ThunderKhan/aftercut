@@ -155,7 +155,7 @@ export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNa
         </span>
         <span className={styles.guestLabel}>
           <span dir="auto">{name}</span>
-          <span className={styles.guestFootNote}>{signedIn ? "Signed in" : "Browser drafts"}</span>
+          {!signedIn && <span className={styles.guestFootNote}>Browser drafts</span>}
         </span>
       </button>
       <div className={styles.profilePanel} id={id} hidden={!open}>
