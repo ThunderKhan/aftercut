@@ -2,9 +2,12 @@ import { createDecipheriv, createSecretKey } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { GET as mountedOrdinaryGet } from "@/app/api/studio/[ordinary]/route";
 import { isVerifiedVaultOwner } from "@/server/auth/verified-owner";
+import { openOrdinarySavedKey } from "@/server/credentials/studio-vault-reader";
 import { createOrdinaryByokReview, ordinaryByokReviewPath, type OrdinaryByokReviewPorts } from "@/server/credentials/studio-byok-review";
 import releaseFixture from "./fixtures/release-result.v1.json";
+import { ordinaryPairs, type OrdinaryProvider, type OrdinarySelection } from "@/services/credentials/ordinary-provider";
 import { sealStudioVaultCredential, studioVaultReadiness, verifyStudioVaultActor } from "@/server/credentials/studio-vault-review";
 
 vi.mock("server-only", () => ({}));
@@ -159,54 +162,43 @@ const publicBrief = { topic: "A fictional film about a ferry.", language: "en", 
 const keyring = { version: "test2", material: createSecretKey(Buffer.alloc(32, 27)) };
 type Stored = {
   account_id: string;
-  provider: "groq";
+  provider: OrdinaryProvider;
   version: number;
   removed: boolean;
   key_version: string | null;
 };
 type Envelope = NonNullable<Parameters<OrdinaryByokReviewPorts["compareAndWrite"]>[0]["envelope"]>;
 
-function ordinaryFixture(mayUseModel = true) {
+function ordinaryFixture(mayUseModel = true, availableProviders: readonly OrdinaryProvider[] = ["groq"]) {
   const rows = new Map<string, { metadata: Stored; sealed: Envelope | null }>();
   const storeKey = (actor: { projectUrl: string; accountId: string }) => actor.projectUrl + "/" + actor.accountId;
   const readMetadata: OrdinaryByokReviewPorts["readMetadata"] = async actor => {
-    const item = rows.get(storeKey(actor));
-    return item ? [item.metadata] : [];
+    return [...rows.entries()].filter(([key]) => key.startsWith(storeKey(actor) + "/")).map(([, row]) => row.metadata);
   };
   const compareAndWrite: OrdinaryByokReviewPorts["compareAndWrite"] = async op => {
-    const key = storeKey(op.actor);
+    const key = storeKey(op.actor) + "/" + op.provider;
     if ((rows.get(key)?.metadata.version ?? null) !== op.expectedVersion) return { status: "stale" };
     const metadata: Stored = {
-      account_id: op.actor.accountId, provider: "groq", version: op.nextVersion,
+      account_id: op.actor.accountId, provider: op.provider, version: op.nextVersion,
       removed: !op.envelope, key_version: op.envelope?.key_version ?? null,
     };
     rows.set(key, { metadata, sealed: op.envelope });
     return { status: "stored", row: metadata };
   };
   const checkExactRoute = vi.fn<OrdinaryByokReviewPorts["checkExactRoute"]>(async (req, signal) =>
-    mayUseModel && !signal.aborted && rows.get(storeKey(req.actor))?.metadata.version === req.version);
+    mayUseModel && !signal.aborted && rows.get(storeKey(req.actor) + "/" + req.selection.provider)?.metadata.version === req.version);
   const dispatchOnce = vi.fn<OrdinaryByokReviewPorts["dispatchOnce"]>(async req => {
     // This synthetic executor is separate from the writer port and never
     // contacts Groq. It proves the scope/version used to open a sealed record.
-    const item = rows.get(storeKey(req.actor));
+    const item = rows.get(storeKey(req.actor) + "/" + req.selection.provider);
     const stored = item?.sealed;
     if (req.signal.aborted || !stored || !item || item.metadata.version !== req.version ||
-        req.selection.provider !== demoModel.provider || req.selection.model !== demoModel.model) return null;
-    const dec = createDecipheriv("aes-256-gcm", keyring.material, Buffer.from(stored.nonce, "base64url"), { authTagLength: 16 });
-    dec.setAAD(Buffer.from(JSON.stringify([
-      "aftercut-studio-account-credential-v1", req.actor.projectUrl, req.actor.accountId,
-      req.selection.provider, req.version, stored.key_version,
-    ]), "utf8"));
-    dec.setAuthTag(Buffer.from(stored.tag, "base64url"));
-    const plaintext = Buffer.concat([dec.update(Buffer.from(stored.ciphertext, "base64url")), dec.final()]);
-    try {
-      if (plaintext.toString("utf8") !== fictionalKey) return null;
-      return { ...releaseFixture, requestId: req.requestId, generation: { ...releaseFixture.generation, ...demoModel } };
-    } finally {
-      plaintext.fill(0);
-    }
+        !ordinaryPairs.some(pair => pair.provider === req.selection.provider && pair.model === req.selection.model)) return null;
+    const plaintext = openOrdinarySavedKey(req.actor, req.selection.provider, req.version, stored, keyring);
+    if (plaintext !== fictionalKey) return null;
+    return { ...releaseFixture, requestId: req.requestId, generation: { ...releaseFixture.generation, ...req.selection } };
   });
-  const http = createOrdinaryByokReview({ readMetadata, compareAndWrite, keyring, checkExactRoute, dispatchOnce });
+  const http = createOrdinaryByokReview({ readMetadata, compareAndWrite, keyring, checkExactRoute, dispatchOnce, availableProviders });
   return { http, rows, checkExactRoute, dispatchOnce };
 }
 
@@ -227,17 +219,19 @@ async function form(http: Http) {
   expect(response.status).toBe(200);
   return body;
 }
-const saveBody = (accountStamp: string, expectedVersion: number | null) => ({
-  schemaVersion: 1, accountStamp, expectedVersion, key: fictionalKey,
+const saveBody = (accountStamp: string, expectedVersion: number | null, provider: OrdinaryProvider = "groq") => ({
+  schemaVersion: 1, accountStamp, provider, expectedVersion, key: fictionalKey,
 });
-const modelBody = (accountStamp: string, version = 1) => ({ schemaVersion: 1, accountStamp, version, selection: demoModel });
-async function makeReady(http: Http, accountStamp: string, version = 1) {
-  const response = await http(attempt(readiness, "POST", modelBody(accountStamp, version)));
+const modelBody = (accountStamp: string, version = 1, selection: OrdinarySelection = demoModel) => ({
+  schemaVersion: 1, accountStamp, version, selection,
+});
+async function makeReady(http: Http, accountStamp: string, version = 1, selection: OrdinarySelection = demoModel) {
+  const response = await http(attempt(readiness, "POST", modelBody(accountStamp, version, selection)));
   expect(response.status).toBe(200);
   return (await response.json() as { revision: string }).revision;
 }
-const sendBody = (accountStamp: string, revision: string, version = 1) => ({
-  ...modelBody(accountStamp, version), revision, input: publicBrief, consent: true,
+const sendBody = (accountStamp: string, revision: string, version = 1, selection: OrdinarySelection = demoModel) => ({
+  ...modelBody(accountStamp, version, selection), revision, input: publicBrief, consent: true,
 });
 function impersonate(id: string, session = sessionId) {
   mocks({ id, identities: [{ ...user.identities[0], user_id: id }] }, { sub: id, session_id: session });
@@ -292,7 +286,7 @@ test("ordinary account, changed session, stale form/CAS and removed key never di
   expect((await http(attempt(credentials, "POST", saveBody(secondSession.accountStamp, null)))).status).toBe(409);
   const oldGrant = await makeReady(http, secondSession.accountStamp);
   const deletion = await http(attempt(credentials, "DELETE", {
-    schemaVersion: 1, accountStamp: secondSession.accountStamp, expectedVersion: 1,
+    schemaVersion: 1, accountStamp: secondSession.accountStamp, provider: "groq", expectedVersion: 1,
   }));
   expect(await deletion.json()).toMatchObject({ credential: { version: 2, status: "not-stored" } });
   expect((await http(attempt(generation, "POST", sendBody(secondSession.accountStamp, oldGrant)))).status).toBe(409);
@@ -333,4 +327,33 @@ test("a failed synthetic send consumes its admission and never retries or substi
   expect(await failed.json()).toMatchObject({ ok: false, code: "INVALID_RESPONSE" });
   expect((await fire()).status).toBe(409);
   expect(dispatchOnce).toHaveBeenCalledTimes(1);
+});
+
+test("all three exact pairs store and check independently; equal key versions cannot exchange grants", async () => {
+  const { http, dispatchOnce } = ordinaryFixture(true, ["groq", "google", "openrouter"]);
+  const { accountStamp } = await form(http);
+  for (const pair of ordinaryPairs) {
+    const saved = await http(attempt(credentials, "POST", saveBody(accountStamp, null, pair.provider)));
+    expect(saved.status).toBe(200);
+  }
+  const [groq, google, router] = ordinaryPairs;
+  expect(groq && google && router).toBeTruthy();
+  const first = await makeReady(http, accountStamp, 1, groq!);
+  const second = await makeReady(http, accountStamp, 1, google!);
+  const third = await makeReady(http, accountStamp, 1, router!);
+  expect((await http(attempt(generation, "POST", sendBody(accountStamp, first, 1, google!)))).status).toBe(409);
+  expect((await http(attempt(generation, "POST", sendBody(accountStamp, second, 1, router!)))).status).toBe(409);
+  expect(dispatchOnce).not.toHaveBeenCalled();
+  const dispatched = await http(attempt(generation, "POST", sendBody(accountStamp, third, 1, router!)));
+  expect(dispatched.status).toBe(200);
+  expect(dispatchOnce).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ selection: router, version: 1 }));
+});
+
+test("the mounted ordinary route is closed with no enrollment, database, or keyring configuration", async () => {
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK", "");
+  const response = await mountedOrdinaryGet(attempt(credentials, "GET"));
+  expect(response.status).toBe(503);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(sdk.getSession).not.toHaveBeenCalled();
+  expect((await mountedOrdinaryGet(attempt("/api/studio/unrelated", "GET"))).status).toBe(404);
 });

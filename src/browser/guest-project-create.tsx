@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ProviderKeyManager } from "@/app/settings/provider-settings";
+import { OrdinaryProviderKeys } from "@/app/settings/ordinary-provider-keys";
 import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
@@ -67,16 +68,18 @@ function ReferenceStill({ blob }: { blob: Blob }) {
   return <canvas ref={canvas} className={styles.thumbnail} role="img" aria-label="Selected reference still" />;
 }
 
-export function GuestProjectCreate({ mayCheckAccess }: {
+export function GuestProjectCreate({ mayCheckAccess, ordinaryByok = false }: {
   mayCheckAccess: boolean;
+  ordinaryByok?: boolean;
 }) {
   const [release, setRelease] = useState(0);
-  return <GuestProjectComposer key={release} mayCheckAccess={mayCheckAccess}
+  return <GuestProjectComposer key={release} mayCheckAccess={mayCheckAccess} ordinaryByok={ordinaryByok}
     focusOnOpen={release > 0} startNewRelease={() => setRelease(previous => previous + 1)} />;
 }
 
-function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: {
+function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, ordinaryByok }: {
   mayCheckAccess: boolean;
+  ordinaryByok: boolean;
   focusOnOpen: boolean;
   startNewRelease: () => void;
 }) {
@@ -90,7 +93,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     sendFromStudio: quickSendFromStudio, setProblem: quickSetProblem, setSingleUse: quickSetSingleUse,
     setTopic: quickSetTopic, stopWaiting: quickStopWaiting,
     topic: quickTopic, usingSaved: quickUsingSaved,
-  } = useQuickGeneration(mayCheckAccess, true);
+  } = useQuickGeneration(mayCheckAccess, true, ordinaryByok);
   const [prompt, setPrompt] = useState("");
   const [shaderFocus, setShaderFocus] = useState(false);
   const shaderFocusPlayed = useRef(false);
@@ -595,7 +598,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
                 referenceControls={<BriefPublicReferenceControls files={references} topic={quickTopic} disabled={quickPending || saving}
                   onChange={value => { quickSetTopic(value); quickSetProblem(""); }} />}
                 credentialControls={!quickPending && <>
-                  {quickSaved && <label className={styles.check}>
+                  {!ordinaryByok && quickSaved && <label className={styles.check}>
                     <input type="checkbox" checked={quickUsingSaved} onChange={event => {
                       quickClearCredential();
                       quickSetSingleUse(!event.currentTarget.checked);
@@ -603,7 +606,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
                     }} />
                     <span>Use my saved {quickProviderName} key (fingerprint <code>{quickSaved.fingerprint}</code>)</span>
                   </label>}
-                  {!quickUsingSaved && <label className={styles.field}>
+                  {!ordinaryByok && !quickUsingSaved && <label className={styles.field}>
                     <span>{quickProviderName} key for this request</span>
                     <input type="password" ref={quickConnectKeyInput} autoComplete="off" spellCheck={false}
                       autoCapitalize="none" maxLength={256} required onChange={() => quickSetProblem("")} />
@@ -720,7 +723,15 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
               Close settings
             </button>
           </div>
-          {settingsOpen && <ProviderKeyManager models={quickModels} checkAccess={quickCheckAccess} onKeysChanging={quickResetSelection} inStudio />}
+          {settingsOpen && (ordinaryByok ? <>
+            <OrdinaryProviderKeys onKeysChanging={quickResetSelection} />
+            <div>
+              <button type="button" className="guest-quiet" onClick={quickCheckAccess} disabled={quickAccess.state === "checking"}>
+                Check saved model access
+              </button>
+              <p role="status">{quickModels.message}</p>
+            </div>
+          </> : <ProviderKeyManager models={quickModels} checkAccess={quickCheckAccess} onKeysChanging={quickResetSelection} inStudio />)}
         </dialog>
       </StudioFrame>
     </div>

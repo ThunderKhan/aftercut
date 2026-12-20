@@ -8,6 +8,7 @@ import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { StudioAppearanceScope } from "@/browser/studio-appearance";
 import { AppearanceSettings } from "./appearance-settings";
 import { ProviderSettings } from "./provider-settings";
+import { OrdinaryProviderKeys } from "./ordinary-provider-keys";
 import { StudioAccountPanel } from "./studio-account-panel";
 import styles from "./settings-page.module.css";
 
@@ -24,9 +25,10 @@ const sections = {
 
 export type SettingsSection = keyof typeof sections;
 
-export function SettingsWorkspace({ section, preview }: {
+export function SettingsWorkspace({ section, preview, ordinaryKeys = false }: {
   section: SettingsSection;
   preview: "studio" | "owner" | "guest";
+  ordinaryKeys?: boolean;
 }) {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -53,7 +55,7 @@ export function SettingsWorkspace({ section, preview }: {
         {section === "settings" && <>
           <AppearanceSettings />
           <div className={styles.providerRow}>
-            {preview !== "studio" ? <ProviderSettings /> :
+            {preview !== "studio" ? <ProviderSettings /> : ordinaryKeys ? <OrdinaryProviderKeys /> :
               <section className={styles.notice} aria-labelledby="provider-status-title">
                 <h2 id="provider-status-title">Provider keys</h2>
                 <p>Generation isn’t configured for this Studio. Signing in does not enable model connections or key storage.

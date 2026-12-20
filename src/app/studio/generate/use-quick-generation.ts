@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useModelAccess } from "@/app/settings/model-access";
+import { useOrdinaryModelAccess } from "@/app/settings/ordinary-model-access";
 import { useStudioScheme } from "@/browser/studio-appearance";
 import type { ProviderPickerSelection } from "@/components/inference-identity/ProviderModelPicker";
 import { byokPublicInput, byokRequest, type ByokPublicInput } from "@/services/generation/byok-quick";
@@ -10,11 +11,14 @@ import type { NamedProviderSelection } from "@/services/generation/provider-cata
 import { resolveProviderIdentity } from "@/services/identity/registry";
 import { releaseResult, type ReleaseResult } from "@/services/release-contract";
 
-export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = false) {
+export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = false, ordinaryByok = false) {
   const scheme = useStudioScheme();
   const prefix = useId();
-  const models = useModelAccess(mayCheckAccess);
-  const { access, vault } = models;
+  const ownerModels = useModelAccess(mayCheckAccess && !ordinaryByok);
+  const ordinaryModels = useOrdinaryModelAccess(mayCheckAccess && ordinaryByok);
+  const access = ordinaryByok ? ordinaryModels.access : ownerModels.access;
+  const { vault } = ownerModels;
+  const models = ordinaryByok ? { ...ownerModels, groups: ordinaryModels.groups, message: ordinaryModels.message } : ownerModels;
   const [choice, setChoice] = useState<ProviderPickerSelection | null>(null);
   const [singleUse, setSingleUse] = useState(false);
   const [topic, setTopic] = useState("");
@@ -40,7 +44,8 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
   const saved = selected && account?.accountStamp && account.availableProviders.includes(selected.provider) ?
     account.credentials.find(row => row.provider === selected.provider && row.status === "configured" &&
       account.versions[row.provider] === row.version) : undefined;
-  const usingSaved = Boolean(saved && !singleUse);
+  const ordinaryGrant = selected && selected.provider !== "xai" ? ordinaryModels.grants[selected.provider] : undefined;
+  const usingSaved = ordinaryByok ? Boolean(ordinaryGrant) : Boolean(saved && !singleUse);
 
   // Never restore a provider key, consent or a prior account grant on navigation.
   useEffect(() => {
@@ -73,12 +78,12 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
   function checkAccess() {
     if (operation.current || (result && !allowReplacement)) return;
     choose(null);
-    void models.checkAccess();
+    void (ordinaryByok ? ordinaryModels.checkAccess() : ownerModels.checkAccess());
   }
 
   function resetSelection() {
     choose(null);
-    models.reset();
+    if (ordinaryByok) ordinaryModels.reset(); else ownerModels.reset();
   }
 
   async function dispatch(
@@ -97,13 +102,25 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
       setProblem("Enter a short public topic without credentials, URLs, line breaks or angle brackets.");
       return;
     }
-    const parsed = byokRequest.safeParse({
-      schemaVersion: 2, profileRevision: access.profileRevision, consent: approved,
-      input: input.data, selection: selected, credential,
-    });
-    if (!parsed.success) {
-      setProblem("Check the selected provider and key before continuing.");
-      return;
+    let payload: unknown;
+    if (ordinaryByok) {
+      if (!ordinaryGrant || ordinaryGrant.selection.provider !== selected.provider || ordinaryGrant.selection.model !== selected.model) {
+        setProblem("Check saved model access before sending.");
+        return;
+      }
+      payload = { schemaVersion: 1, accountStamp: ordinaryGrant.accountStamp, revision: ordinaryGrant.revision,
+        version: ordinaryGrant.version, selection: selected, consent: approved, input: input.data };
+    } else {
+      const status = ownerModels.access;
+      const parsed = byokRequest.safeParse({
+        schemaVersion: 2, profileRevision: status.state === "ready" ? status.profileRevision : undefined,
+        consent: approved, input: input.data, selection: selected, credential,
+      });
+      if (!parsed.success) {
+        setProblem("Check the selected provider and key before continuing.");
+        return;
+      }
+      payload = parsed.data;
     }
 
     const controller = new AbortController();
@@ -112,7 +129,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
     setProblem("");
     try {
       onAccepted?.();
-      const response = await fetch("/api/generate", {
+      const response = await fetch(ordinaryByok ? "/api/studio/provider-generate" : "/api/generate", {
         method: "POST",
         mode: "same-origin",
         credentials: "same-origin",
@@ -121,7 +138,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
         redirect: "error",
         signal: controller.signal,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify(payload),
       });
       const parsedResult = releaseResult.safeParse(await response.json());
       if (controller.signal.aborted) return;
@@ -130,7 +147,7 @@ export function useQuickGeneration(mayCheckAccess: boolean, allowReplacement = f
           parsedResult.data.generation.model === selected.model && parsedResult.data.generation.mode === "quick") {
         setResult(parsedResult.data);
         setResultInput(input.data);
-        models.reset(true);
+        if (ordinaryByok) ordinaryModels.reset(true); else ownerModels.reset(true);
       } else {
         resetSelection();
         setProblem(parsedResult.success && !parsedResult.data.ok ? parsedResult.data.message :

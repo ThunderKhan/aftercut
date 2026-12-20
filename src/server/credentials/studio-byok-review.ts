@@ -5,23 +5,24 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { readBoundedJson } from "@/server/byok/json-body";
+import { ordinaryProvider, ordinarySelection, type OrdinaryProvider, type OrdinarySelection } from "@/services/credentials/ordinary-provider";
 import { credentialAccountStamp, credentialExpectedVersion, credentialKey, credentialRemoveRequest, credentialSaveRequest } from "@/services/credentials/contract";
-import { byokModel, byokProvider, byokPublicInput, type ByokPublicInput } from "@/services/generation/byok-quick";
+import { byokPublicInput, type ByokPublicInput } from "@/services/generation/byok-quick";
 import { releaseResult } from "@/services/release-contract";
 
 import { isCurrentStudioVaultActor, sealStudioVaultCredential, studioVaultReadiness, verifyStudioVaultActor } from "./studio-vault-review";
 
-// These review handlers are not mounted by Next. The default application must
-// not discover them, enable them through env, or fall back to the owner lane.
+// These handlers require separately configured ordinary-only ports. Never
+// substitute owner credentials, authorization, or a sample result.
 export const ordinaryByokReviewPath = {
   credentials: "/api/studio/provider-keys",
   readiness: "/api/studio/provider-ready",
   generation: "/api/studio/provider-generate",
 } as const;
-const pair = { provider: byokProvider, model: byokModel } as const;
-const selection = z.strictObject({ provider: z.literal(byokProvider), model: z.literal(byokModel) });
+const selection = ordinarySelection;
 const stampShape = { schemaVersion: z.literal(1), accountStamp: credentialAccountStamp };
-const saveRequest = credentialSaveRequest.extend({ key: credentialKey.regex(/^gsk_[A-Za-z0-9_-]{24,190}$/u) });
+const saveRequest = credentialSaveRequest.extend({ provider: ordinaryProvider, key: credentialKey.max(256) });
+const removeRequest = credentialRemoveRequest.extend({ provider: ordinaryProvider });
 const checkRequest = z.strictObject({ ...stampShape, version: credentialExpectedVersion, selection });
 const sendRequest = z.strictObject({
   ...stampShape, revision: z.string().regex(/^[a-f0-9]{64}$/u), version: credentialExpectedVersion,
@@ -30,10 +31,11 @@ const sendRequest = z.strictObject({
 
 export type OrdinaryVaultActor = NonNullable<Awaited<ReturnType<typeof verifyStudioVaultActor>>>;
 type Envelope = NonNullable<ReturnType<typeof sealStudioVaultCredential>>;
-type ScopedKey = { actor: OrdinaryVaultActor; selection: typeof pair; version: number };
-type Write = { actor: OrdinaryVaultActor; expectedVersion: number | null; nextVersion: number; envelope: Envelope | null };
+type ScopedKey = { actor: OrdinaryVaultActor; selection: OrdinarySelection; version: number };
+type Write = { actor: OrdinaryVaultActor; provider: OrdinaryProvider; expectedVersion: number | null; nextVersion: number; envelope: Envelope | null };
 
 export interface OrdinaryByokReviewPorts {
+  availableProviders?: readonly OrdinaryProvider[];
   // Only redacted, exact owned metadata may leave this writer port.
   readMetadata(actor: OrdinaryVaultActor): Promise<unknown>;
   compareAndWrite(operation: Write): Promise<{ status: "stale" } | { status: "stored"; row: unknown }>;
@@ -42,7 +44,7 @@ export interface OrdinaryByokReviewPorts {
   // checks the exact account+credential revision, and never exposes a key.
   checkExactRoute(key: ScopedKey, signal: AbortSignal): Promise<boolean>;
   dispatchOnce(attempt: ScopedKey & {
-    requestId: string; input: ByokPublicInput; signal: AbortSignal;
+    requestId: string; grantId: string; input: ByokPublicInput; signal: AbortSignal;
   }): Promise<unknown>;
 }
 
@@ -72,30 +74,29 @@ const GRANT_MS = 60_000;
 const MAX_ENTRIES = 128;
 
 interface Form { stamp: string; expiresAt: number }
-interface Grant { revision: string; stamp: string; version: number; expiresAt: number }
+interface Grant { revision: string; stamp: string; version: number; selection: OrdinarySelection; expiresAt: number }
 
-/** Local review only. Inject ports from an isolated test harness; do not mount in the deployed app. */
+/** Local ordinary Studio only. No runtime ports means entirely unavailable. */
 export function createOrdinaryByokReview(ports?: OrdinaryByokReviewPorts) {
   const forms = new Map<string, Form>();
   const grants = new Map<string, Grant>();
   const busy = new Set<string>();
+  const availableProviders = ordinaryProvider.array().max(3).parse(ports?.availableProviders ?? ["groq"]);
+  const grantScope = (actor: OrdinaryVaultActor, provider: OrdinaryProvider) => sessionScope(actor) + provider;
   const usable = (actor: OrdinaryVaultActor, signal: AbortSignal) =>
     isCurrentStudioVaultActor(actor) && !signal.aborted;
   function prune() {
     for (const [key, value] of forms) if (value.expiresAt <= Date.now()) forms.delete(key);
     for (const [key, value] of grants) if (value.expiresAt <= Date.now()) grants.delete(key);
   }
-  function clearOwnGrant(actor: OrdinaryVaultActor) {
-    grants.delete(sessionScope(actor));
+  function clearOwnGrants(actor: OrdinaryVaultActor) {
+    for (const provider of ordinaryProvider.options) grants.delete(grantScope(actor, provider));
   }
   function matchesForm(actor: OrdinaryVaultActor, stamp: string) {
     const form = forms.get(sessionScope(actor));
     return Boolean(form && form.expiresAt > Date.now() && form.stamp === stamp);
   }
-  function redact(actor: OrdinaryVaultActor, raw: unknown) {
-    const rows = studioVaultReadiness(actor, raw);
-    return rows?.every(row => row.provider === pair.provider) ? rows : null;
-  }
+  const redact = studioVaultReadiness;
 
   return async function handle(request: NextRequest) {
     const path = request.nextUrl.pathname;
@@ -119,34 +120,38 @@ export function createOrdinaryByokReview(ports?: OrdinaryByokReviewPorts) {
         if (!forms.has(session) && forms.size >= MAX_ENTRIES) return reject("UNAVAILABLE");
         const accountStamp = randomBytes(16).toString("hex");
         forms.set(session, { stamp: accountStamp, expiresAt: Date.now() + FORM_MS });
-        clearOwnGrant(actor);
-        return json({ schemaVersion: 1, ok: true, accountStamp, credentials: rows });
+        clearOwnGrants(actor);
+        return json({ schemaVersion: 1, ok: true, accountStamp, availableProviders, credentials: rows });
       }
 
       const body = await readBoundedJson(request, 2_048, AbortSignal.any([request.signal, AbortSignal.timeout(4_000)]));
-      const common = z.object({ accountStamp: credentialAccountStamp }).safeParse(body);
+      const common = z.object({ accountStamp: credentialAccountStamp, provider: ordinaryProvider.optional(),
+        selection: ordinarySelection.optional() }).safeParse(body);
       if (!common.success || !usable(actor, request.signal)) return reject("INVALID_REQUEST");
       if (!matchesForm(actor, common.data.accountStamp)) return reject("STALE_VERSION");
 
-      const scope = accountScope(actor);
+      const provider = operation === "save" || operation === "remove" ? common.data.provider : common.data.selection?.provider;
+      if (!provider || (operation !== "remove" && !availableProviders.includes(provider))) return reject("INVALID_REQUEST");
+      const scope = accountScope(actor) + provider;
       if (busy.has(scope) || busy.size >= MAX_ENTRIES) return reject("STALE_VERSION");
       busy.add(scope);
       try {
         if (operation === "save" || operation === "remove") {
           const saved = operation === "save" ? saveRequest.safeParse(body) : null;
-          const removed = operation === "remove" ? credentialRemoveRequest.safeParse(body) : null;
+          const removed = operation === "remove" ? removeRequest.safeParse(body) : null;
           if (!saved?.success && !removed?.success) return reject("INVALID_REQUEST");
           const expectedVersion = saved?.success ? saved.data.expectedVersion : removed?.success ? removed.data.expectedVersion : null;
           const nextVersion = (expectedVersion ?? 0) + 1;
           if (!credentialExpectedVersion.safeParse(nextVersion).success) return reject("STALE_VERSION");
-          const envelope = saved?.success ? sealStudioVaultCredential(actor, pair.provider, nextVersion, saved.data.key, ports.keyring) : null;
+          if (saved?.success && provider === "groq" && !/^gsk_[A-Za-z0-9_-]{24,190}$/u.test(saved.data.key)) return reject("INVALID_REQUEST");
+          const envelope = saved?.success ? sealStudioVaultCredential(actor, provider, nextVersion, saved.data.key, ports.keyring) : null;
           if (operation === "save" && !envelope) return reject("INVALID_REQUEST");
-          clearOwnGrant(actor);
+          grants.delete(grantScope(actor, provider));
           // No automatic retries: the writer may have committed before a disconnect.
-          const result = await ports.compareAndWrite({ actor, expectedVersion, nextVersion, envelope });
+          const result = await ports.compareAndWrite({ actor, provider, expectedVersion, nextVersion, envelope });
           if (result.status === "stale") return reject("STALE_VERSION");
           const rows = redact(actor, [result.row]);
-          if (!usable(actor, request.signal) || !rows || rows[0]?.version !== nextVersion ||
+          if (!usable(actor, request.signal) || !rows || rows[0]?.provider !== provider || rows[0].version !== nextVersion ||
               rows[0].status !== (envelope ? "stored-not-verified" : "not-stored")) return reject("UNAVAILABLE");
           return json({ schemaVersion: 1, ok: true, credential: rows[0] });
         }
@@ -157,33 +162,36 @@ export function createOrdinaryByokReview(ports?: OrdinaryByokReviewPorts) {
         if (version === null) return reject("INVALID_REQUEST");
         const rows = redact(actor, await ports.readMetadata(actor));
         if (!usable(actor, request.signal) || !rows ||
-            !rows.some(row => row.status === "stored-not-verified" && row.version === version)) return reject("STALE_VERSION");
-        const key: ScopedKey = { actor, selection: pair, version };
-        const session = sessionScope(actor);
+            !rows.some(row => row.provider === provider && row.status === "stored-not-verified" && row.version === version)) return reject("STALE_VERSION");
+        const selected = check?.success ? check.data.selection : send?.success ? send.data.selection : null;
+        if (!selected) return reject("INVALID_REQUEST");
+        const key: ScopedKey = { actor, selection: selected, version };
+        const session = grantScope(actor, provider);
         if (check?.success) {
-          clearOwnGrant(actor);
+          grants.delete(session);
           const checkSignal = AbortSignal.any([request.signal, AbortSignal.timeout(4_000)]);
           const permitted = await ports.checkExactRoute(key, checkSignal);
           if (!usable(actor, checkSignal) || !matchesForm(actor, check.data.accountStamp) || !permitted)
             return reject("NOT_READY");
           if (grants.size >= MAX_ENTRIES) return reject("UNAVAILABLE");
           const revision = randomBytes(32).toString("hex");
-          grants.set(session, { revision, stamp: check.data.accountStamp, version, expiresAt: Date.now() + GRANT_MS });
-          return json({ schemaVersion: 1, ok: true, revision, selection: pair, version });
+          grants.set(session, { revision, stamp: check.data.accountStamp, version, selection: selected, expiresAt: Date.now() + GRANT_MS });
+          return json({ schemaVersion: 1, ok: true, revision, selection: selected, version });
         }
         if (!send?.success) return reject("INVALID_REQUEST");
         const grant = grants.get(session);
         if (!grant || grant.expiresAt <= Date.now() || grant.stamp !== send.data.accountStamp ||
-            grant.version !== version || grant.revision !== send.data.revision) return reject("STALE_VERSION");
+            grant.version !== version || grant.revision !== send.data.revision ||
+            grant.selection.provider !== selected.provider || grant.selection.model !== selected.model) return reject("STALE_VERSION");
         // Consume before dispatch. A timeout, abort, or invalid result does not
         // restore this grant or automatically retry/fall back.
-        clearOwnGrant(actor);
+        grants.delete(session);
         if (!matchesForm(actor, grant.stamp) || !usable(actor, request.signal)) return reject("STALE_VERSION");
         const requestId = randomUUID();
         const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]);
-        const result = releaseResult.safeParse(await ports.dispatchOnce({ ...key, requestId, input: send.data.input, signal }));
+        const result = releaseResult.safeParse(await ports.dispatchOnce({ ...key, requestId, grantId: grant.revision, input: send.data.input, signal }));
         if (signal.aborted || !result.success || !result.data.ok || result.data.requestId !== requestId ||
-            result.data.generation.provider !== pair.provider || result.data.generation.model !== pair.model ||
+            result.data.generation.provider !== selected.provider || result.data.generation.model !== selected.model ||
             result.data.generation.mode !== "quick") return reject("INVALID_RESPONSE");
         return json(result.data);
       } finally {
