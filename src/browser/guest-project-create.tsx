@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ProviderKeyManager } from "@/app/settings/provider-settings";
+import dynamic from "next/dynamic";
 import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
+import type { BriefCrewState } from "./brief-crew-preview";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefGenerationDetails } from "@/browser/brief-generation-details";
@@ -66,14 +68,20 @@ function ReferenceStill({ blob }: { blob: Blob }) {
   return <canvas ref={canvas} className={styles.thumbnail} role="img" aria-label="Selected reference still" />;
 }
 
-export function GuestProjectCreate({ mayCheckAccess }: { mayCheckAccess: boolean }) {
+const BriefCrewPreview = dynamic(() => import("./brief-crew-preview").then(module => module.BriefCrewPreview));
+
+export function GuestProjectCreate({ mayCheckAccess, crewPreview = false }: {
+  mayCheckAccess: boolean;
+  crewPreview?: boolean;
+}) {
   const [release, setRelease] = useState(0);
-  return <GuestProjectComposer key={release} mayCheckAccess={mayCheckAccess}
+  return <GuestProjectComposer key={release} mayCheckAccess={mayCheckAccess} crewPreview={crewPreview}
     focusOnOpen={release > 0} startNewRelease={() => setRelease(previous => previous + 1)} />;
 }
 
-function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: {
+function GuestProjectComposer({ mayCheckAccess, crewPreview, focusOnOpen, startNewRelease }: {
   mayCheckAccess: boolean;
+  crewPreview: boolean;
   focusOnOpen: boolean;
   startNewRelease: () => void;
 }) {
@@ -89,6 +97,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     topic: quickTopic, usingSaved: quickUsingSaved,
   } = useQuickGeneration(mayCheckAccess);
   const [prompt, setPrompt] = useState("");
+  const [crewState, setCrewState] = useState<BriefCrewState>("idle");
   const [format, setFormat] = useState<NonNullable<GuestProject["type"]> | "">("");
   const [languageChoice, setLanguageChoice] = useState<"en" | "hi" | "">("");
   const language = languageChoice || requestedOutputLanguage(prompt);
@@ -247,6 +256,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
 
   async function chooseReferences(files: File[]) {
     if (!files.length || !ready || reading.current || busy.current) return;
+    if (crewPreview) setCrewState("dismissed");
     const version = ++selection.current;
     reading.current = true;
     setPreparing(true);
@@ -487,7 +497,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           if (busy.current || quickPending) event.preventDefault();
           else draftExit.guardExit(event, href);
         }}>
-        {stage === "brief" && <StudioHalftone />}
+        {stage === "brief" && !crewPreview && <StudioHalftone />}
         {draftExit.prompt}
         {stage === "brief" ? <>
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
@@ -500,7 +510,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
             <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={prompt} autoComplete="off"
               maxLength={promptLimit} readOnly={!ready} aria-describedby="studio-prompt-guidance"
-              onChange={event => { setPrompt(event.currentTarget.value); setError(""); }}
+              onFocus={crewPreview ? () => setCrewState(current => current === "idle" ? "still" : current) : undefined}
+              onChange={event => {
+                setPrompt(event.currentTarget.value);
+                if (crewPreview) setCrewState("dismissed");
+                setError("");
+              }}
               placeholder="Describe your release…" />
             <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
           </div>
@@ -637,6 +652,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           </ul>}
           {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
+        {crewPreview && <BriefCrewPreview state={prompt || references.length || preparing ? "dismissed" : crewState} />}
 
         </> : <BriefManualStage stage={stage} copy={manualCopy} saveOptions={manualSave}
           saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>

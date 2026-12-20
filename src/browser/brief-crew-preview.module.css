@@ -1,0 +1,65 @@
+/* The vignette lives inside the existing four-rem canvas padding. */
+.track {
+  position: relative;
+  inline-size: min(100%, 56rem);
+  block-size: 0;
+  margin-inline: auto;
+  color: var(--ink);
+  pointer-events: none;
+  user-select: none;
+  --crew-coat: #403831;
+  --crew-cream: #d7c5b4;
+  --crew-line: #524840;
+  --crew-light: #a28e7c;
+  --crew-floor: #8a7e71;
+}
+
+@supports (color: light-dark(white, black)) {
+  .track {
+    --crew-coat: light-dark(#403831, #66605a);
+    --crew-cream: light-dark(#d7c5b4, #f0e6d6);
+    --crew-line: light-dark(#524840, #bfb2a3);
+    --crew-light: light-dark(#a28e7c, #a89d8e);
+    --crew-floor: light-dark(#8a7e71, #71685e);
+  }
+}
+
+.art {
+  position: absolute;
+  display: block;
+  inset-block-start: .45rem;
+  inset-inline-end: 0;
+  inline-size: min(100%, 17rem);
+  block-size: 3.45rem;
+  visibility: visible;
+}
+
+.track[data-brief-crew-preview="dismissed"] .art { visibility: hidden; }
+
+.figure { stroke-linecap: round; stroke-linejoin: round; }
+.coat { fill: var(--crew-coat); stroke: var(--crew-line); stroke-width: .85; }
+.cream { fill: var(--crew-cream); stroke: var(--crew-line); stroke-width: .85; }
+.light { fill: var(--crew-light); stroke: var(--crew-line); stroke-width: .8; }
+.mark { fill: var(--crew-light); }
+.tally { fill: var(--action, #ec4e02); }
+.floor, .detail, .screenMark { fill: none; stroke: var(--crew-line); stroke-width: 1.25; }
+.floor { stroke: var(--crew-floor); stroke-width: .9; opacity: .75; }
+.screenMark { stroke: var(--crew-cream); stroke-width: .85; }
+
+@media (min-width: 56rem) and (hover: hover) and (pointer: fine) and
+       (prefers-reduced-motion: no-preference) and (update: fast) {
+  .track:is([data-brief-crew-preview="idle"], [data-brief-crew-preview="still"]) .art {
+    animation: take-position 6s cubic-bezier(.2, .72, .32, 1) both;
+  }
+
+  .track[data-brief-crew-preview="still"] .art { animation-play-state: paused; }
+}
+
+@keyframes take-position {
+  from { transform: translateX(.5rem); }
+  to { transform: translateX(0); }
+}
+
+@media (max-height: 39rem), (forced-colors: active) {
+  .art { display: none; }
+}
