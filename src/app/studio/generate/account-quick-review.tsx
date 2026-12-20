@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { saveApprovedCopyAsBrowserDraft } from "@/browser/guest-project-create-storage";
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
@@ -56,6 +56,7 @@ type InlineQuickReview = {
   stage: "copy" | "review";
   onStageChange: (stage: "copy" | "review", focus?: boolean) => void;
   onTitleSummary: (title: string) => void;
+  reference?: { id: string; artwork: ReactNode };
 };
 
 export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?: InlineQuickReview }) {
@@ -79,6 +80,8 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
   const [status, setStatus] = useState("");
   const copyToast = useStudioCopyToast();
   const [copyField, setCopyField] = useState<PublicCopyField>("kit");
+  const [visibleReference, setVisibleReference] = useState<string | null>(null);
+  const localReference = inline?.reference;
   const [manualCopy, setManualCopy] = useState<{ revision: string; field: PublicCopyField; text: string } | null>(null);
   const actionSequence = useRef(0);
   const saveOperation = useRef<string | null>(null);
@@ -211,7 +214,8 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
         </select>
       </label>
       <div className={inline ? presentation.exportButtons : styles.actions}>
-        <button type="button" disabled={!kitForExport} onClick={() => void copy()}>
+        <button type="button" className={inline ? "studio-primary " + presentation.copyPrimary : undefined}
+          disabled={!kitForExport} onClick={() => void copy()}>
           Copy {publicCopyFieldNames[copyField]}
         </button>
         <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
@@ -235,7 +239,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
       <StudioCopyToast field={copyToast.field} />
       {!inline && <ReleaseSteps steps={["copy", "preview", "review"]} current={stage} onChange={navigate} />}
       <div className={styles.reviewHeading}>
-        <h2 ref={heading} tabIndex={-1}>
+        <h2 ref={heading} tabIndex={-1} className={inline && stage === "copy" ? "sr-only" : undefined}>
           {stage === "copy" ? inline ? "Choose a title and refine your copy" : "Find the right words." : stage === "preview" ? "Preview" :
             kitForExport ? "Ready to export" : "Review your kit"}
         </h2>
@@ -305,7 +309,13 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
         {inline && (
           <section className={presentation.surface} hidden={stage !== "review"}
             aria-label={kitForExport ? "Release Passport" : "Review your release"}>
-            <ReleasePreview embedded title={selectedTitle} description={draft.description} hashtags={draft.hashtags} />
+            <ReleasePreview embedded title={selectedTitle} description={draft.description} hashtags={draft.hashtags}
+              artwork={localReference && localReference.id === visibleReference ? localReference.artwork : undefined}
+              controls={localReference && <label>
+                <input type="checkbox" checked={visibleReference === localReference.id}
+                  onChange={event => setVisibleReference(event.currentTarget.checked ? localReference.id : null)} />
+                Show local artwork in preview
+              </label>} />
             {exactFields && <details className={presentation.reference}>
               <summary>Exact export fields</summary>
               <PublicFields kit={exactFields} />

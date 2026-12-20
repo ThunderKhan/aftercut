@@ -578,15 +578,19 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               </div>
             </section>}
             {quickResult && <fieldset className={styles.generatedPane} hidden={!showGeneration} disabled={quickPending}>
-              <div className={styles.generationContext}>
-                {quickResultInput && <p className={styles.stageLead}>Generated for: <bdi>{quickResultInput.topic}</bdi></p>}
-                <BriefGenerationDetails receipt={quickResult.generation} theme={quickScheme} />
-              </div>
               <AccountQuickReview key={quickResult.requestId + ":" + quickResult.kit.id} kit={quickResult.kit} inline={{
                 stage: stage === "review" ? "review" : "copy",
                 onStageChange: moveToStage,
                 onTitleSummary: setGeneratedTitle,
+                ...(primaryImage ? { reference: { id: primaryImage.id, artwork: <ReferenceStill blob={primaryImage.prepared.resized} /> } } : {}),
               }} />
+              <div className={styles.generationContext}>
+                {quickResultInput && <details className={styles.submittedTopic}>
+                  <summary>Submitted topic</summary>
+                  <p dir="auto">{quickResultInput.topic}</p>
+                </details>}
+                <BriefGenerationDetails receipt={quickResult.generation} theme={quickScheme} />
+              </div>
               {hasManualEdits && !quickProblem && <button className="guest-quiet" type="button" onClick={openManualCopy}>
                 Back to titles &amp; copy
               </button>}

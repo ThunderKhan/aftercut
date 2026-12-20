@@ -314,3 +314,25 @@
     }
   }
 }
+
+/* The inline Studio uses one choice surface at a time. Pair comparison is
+   available without repeating the five choices or pushing the editor down. */
+.embeddedChoices { min-inline-size: 0; }
+.embeddedCompare > summary {
+  width: fit-content;
+  min-block-size: 2.75rem;
+  padding-block: .65rem;
+  color: var(--studio-link);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.embeddedCompare > summary:hover { text-decoration: underline; text-underline-offset: .15em; }
+.embeddedCompare[open] + .titleList { display: none; }
+.embeddedChoices > .titleList { margin-block: .25rem 0; gap: 0; }
+.embeddedChoices > .titleList li:last-child { border-block-end: 1px solid var(--studio-rule); }
+.embeddedChoices > .titleList small { letter-spacing: .045em; }
+.embeddedCompare[open] .selectors { margin-block: .2rem .65rem; }
+@container (min-width: 26rem) {
+  .embeddedCompare:not([open]) > summary { position: absolute; inset-block-start: 0; inset-inline-end: .25rem; }
+}
