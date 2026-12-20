@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { chooseQuickFixtureModel, mountQuickGeneration } from "./quick-generation-fixture";
 
-const privateBrief = "PRIVATE BRIEF: Do not reveal the third act.";
+const privateBrief = "PRIVATE BRIEF: Do not reveal the third act. Write in Hindi.";
 const privateNote = "PRIVATE NOTE: The radio gives away the ending.";
 const filename = "private-radio-notes.txt";
 const publicTopic = "A short film about a broken radio.";
@@ -63,9 +63,24 @@ for (const width of [390, 1440]) {
       expect(checks).toHaveLength(1);
       const send = button("Send to Groq and generate");
       await expect(send).toBeDisabled();
+      await expect(publicInput).toHaveValue("");
+      await expect(publicInput).toBeFocused();
+      await expect(brief).toHaveCount(0);
+      await expect(page.locator("textarea#release-prompt")).toHaveCount(1);
+      expect(await publicInput.evaluate((node, source) => node === source, sourcePrompt)).toBe(true);
+      await expect(page.getByText("Ready to send", { exact: true })).toHaveCount(0);
       await expect(active).toContainText("Brief");
       expect(sent).toEqual([]);
       await publicInput.fill(publicTopic);
+      await publicInput.press("Enter");
+      expect(sent).toEqual([]);
+      await button("Edit private brief").press("Enter");
+      await expect(brief).toHaveValue(privateBrief);
+      await expect(brief).toBeFocused();
+      await button("Choose model").press("Enter");
+      await page.getByRole("button", { name: "GPT-OSS 20B", exact: true }).press("Enter");
+      await expect(publicInput).toHaveValue(publicTopic);
+      expect(checks).toHaveLength(1);
       await send.click();
 
       await expect(active).toContainText("Titles & copy");
@@ -77,15 +92,17 @@ for (const width of [390, 1440]) {
       expect(sent[0]).toMatchObject({ consent: true, input: { topic: publicTopic }, selection: {
         provider: "groq", model: "openai/gpt-oss-20b",
       } });
+      expect((sent[0] as { input: unknown }).input).toEqual({ topic: publicTopic, language: "en" });
       for (const value of [privateBrief, filename, privateNote]) expect(JSON.stringify(sent[0])).not.toContain(value);
       if (width > 390) {
-        await expect(brief).toBeEditable();
-        expect((await brief.boundingBox())!.x).toBeLessThan((await pending.boundingBox())!.x);
+        await expect(publicInput).not.toBeEditable();
+        expect((await publicInput.boundingBox())!.x).toBeLessThan((await pending.boundingBox())!.x);
         copyBriefWidth = (await page.locator('[data-studio-tray="brief"]').boundingBox())!.width;
       } else {
         await expect(brief).toHaveCount(0);
         await step("Brief").click();
-        await expect(brief).toHaveValue(privateBrief);
+        await expect(publicInput).toHaveValue(publicTopic);
+        await expect(publicInput).not.toBeEditable();
         await step("Titles & copy").click();
         await expect(pending).toBeVisible();
       }

@@ -10,9 +10,7 @@ import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefExactBackdrop, BriefExactOutline } from "@/browser/brief-exact-shaders";
 import { BriefGenerationDetails } from "@/browser/brief-generation-details";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
-import { BriefInlineSend } from "@/browser/brief-inline-send";
 import { BriefModelPicker } from "@/browser/brief-model-picker";
-import { BriefPublicReferenceControls } from "@/browser/brief-public-reference-controls";
 import {
   briefReferenceAccept, prepareBriefReferenceFiles,
   type BriefReference, type BriefReferenceIssue,
@@ -24,7 +22,7 @@ import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
 import {
   AcceptedReferenceRing, studioReferenceFeedbackTarget, useAcceptedReferenceRing,
 } from "@/browser/studio-micro-feedback";
-import { byokPublicInput } from "@/services/generation/byok-quick";
+import { byokPublicInput, byokTopicLength } from "@/services/generation/byok-quick";
 import type { ManualCopyFields } from "@/services/editorial-kit";
 import { getProviderCapability, type NamedProviderSelection } from "@/services/generation/provider-catalog";
 import { requestedOutputLanguage } from "@/services/generation/quick-language";
@@ -94,6 +92,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     topic: quickTopic, usingSaved: quickUsingSaved,
   } = useQuickGeneration(mayCheckAccess, true, ordinaryByok);
   const [prompt, setPrompt] = useState("");
+  // One editor, two independent buffers. Neither mode initializes or changes the other.
+  const writingForModel = Boolean(quickSelected);
+  const editorValue = writingForModel ? quickTopic : prompt;
   const [shaderFocus, setShaderFocus] = useState(false);
   const shaderFocusPlayed = useRef(false);
 
@@ -162,7 +163,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     });
     observer.observe(node.parentElement);
     return () => observer.disconnect();
-  }, [prompt, stage]);
+  }, [editorValue, stage]);
   useEffect(() => {
     if (focusStep.current) {
       focusStep.current = false;
@@ -340,7 +341,15 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
       !quickAccess.selections.some(entry => entry.provider === selection.provider && entry.model === selection.model)) return;
     clearModelNotice();
     quickChoose({ providerId: selection.provider, modelId: selection.model });
-    closeModelPicker();
+    setModelsOpen(false);
+    briefInput.current?.focus({ preventScroll: true });
+  }
+
+  function usePrivateBrief() {
+    if (quickPending || busy.current || reading.current) return;
+    quickChoose(null);
+    setModelsOpen(false);
+    briefInput.current?.focus({ preventScroll: true });
   }
 
   function checkBriefModelAccess() {
@@ -378,7 +387,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const hasVerifiedModels = quickAccess.state === "ready" && quickAccess.selections.length > 0;
   const selectedModelLabel = getProviderCapability(quickSelected)?.displayName;
   const activeNotice = !quickSelected && modelNotice?.access === quickAccess ? modelNotice.text : "";
-  const publicInput = byokPublicInput.safeParse({ topic: quickTopic, ...(format ? { type: format } : {}), language });
+  const publicLanguage = requestedOutputLanguage(quickTopic);
+  const publicInput = byokPublicInput.safeParse({ topic: quickTopic, language: publicLanguage });
+  const invalidPublicPrompt = writingForModel && Boolean(quickTopic.trim()) && !publicInput.success;
   const sendLabel = quickSelected ? "Send to " + quickProviderName + " and generate" :
     quickResult ? "Review generated kit" : "Generate release kit";
   const compactResultShortcut = Boolean(quickResult && !quickSelected && stage !== "brief");
@@ -552,7 +563,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </>}
           </div>
           <div ref={briefTray} className={styles.briefPane} data-studio-tray="brief">
-            {stage !== "brief" && <p className={styles.flowLabel}>Brief · Private to this device</p>}
+            {stage !== "brief" && <p className={styles.flowLabel}>{writingForModel ? "Brief" : "Brief · Private to this device"}</p>}
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
           {activeNotice}
         </p>
@@ -562,15 +573,45 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           <BriefExactOutline focus={shaderFocus} pending={quickPending} onFocusEnd={setShaderFocus} />
           <h2 id="studio-brief-title" className="sr-only">Release brief</h2>
           <div className={styles.writing}>
-            <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
-            <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={prompt} autoComplete="off"
-              maxLength={promptLimit} readOnly={!ready} aria-describedby="studio-prompt-guidance"
+            <label className="sr-only" htmlFor="release-prompt">{writingForModel ? "Public topic" : "Release prompt"}</label>
+            <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={editorValue} autoComplete="off"
+              maxLength={writingForModel ? byokTopicLength : promptLimit}
+              readOnly={!ready || quickPending} aria-invalid={invalidPublicPrompt || undefined}
+              aria-describedby={writingForModel ? "studio-prompt-guidance studio-public-disclosure" : "studio-prompt-guidance"}
               onFocus={showBriefFocus} onBlur={() => setShaderFocus(false)}
-              onChange={event => { setPrompt(event.currentTarget.value); setError(""); }}
-              placeholder="Describe your release…" />
-            <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
+              onChange={event => {
+                if (writingForModel) { quickSetTopic(event.currentTarget.value); quickSetProblem(""); }
+                else { setPrompt(event.currentTarget.value); setError(""); }
+              }}
+              onKeyDown={event => {
+                if (writingForModel && event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+              }}
+              placeholder={writingForModel ? "Write a public prompt…" : "Describe your release…"} />
+            <p className={invalidPublicPrompt ? styles.publicGuidance : "sr-only"} id="studio-prompt-guidance">
+              {writingForModel ? "One line, up to " + byokTopicLength + " characters. Leave out links and keys." :
+                "Your brief and files stay on this device."}
+            </p>
+            {writingForModel && <p className={styles.publicGuidance} id="studio-public-disclosure">
+              Public topic goes to {quickProviderName} for {publicLanguage === "hi" ? "Hindi" : "English"} output.
+              {" "}Your brief and files stay here. Check pricing and data terms; failed attempts count.
+            </p>}
           </div>
-          <div className={styles.toolbar} data-inline-send={quickSelected && !quickPending ? "" : undefined}
+          {!ordinaryByok && writingForModel && !quickPending && <div className={styles.publicCredential}>
+            {quickSaved && <label className={styles.check}>
+              <input type="checkbox" checked={quickUsingSaved} onChange={event => {
+                quickClearCredential();
+                quickSetSingleUse(!event.currentTarget.checked);
+                quickSetProblem("");
+              }} />
+              <span>Use my saved {quickProviderName} key (fingerprint <code>{quickSaved.fingerprint}</code>)</span>
+            </label>}
+            {!quickUsingSaved && <label className={styles.field}>
+              <span>{quickProviderName} key for this request</span>
+              <input type="password" ref={quickConnectKeyInput} autoComplete="off" spellCheck={false}
+                autoCapitalize="none" maxLength={256} required onChange={() => quickSetProblem("")} />
+            </label>}
+          </div>}
+          <div className={styles.toolbar} data-public-prompt={writingForModel ? "" : undefined}
           data-compact-result={compactResultShortcut ? "" : undefined} onKeyDown={event => {
             if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement)) return;
             if (event.target !== modelTrigger.current && !event.target.closest("#" + modelPickerId)) return;
@@ -579,6 +620,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             closeModelPicker();
           }}>
             <div className={styles.generationControls}>
+              {writingForModel && <button type="button" className={styles.privateSwitch} onClick={usePrivateBrief}
+                disabled={quickPending || saving || preparing}>Edit private brief</button>}
               <button ref={modelTrigger} type="button" className={styles.modelButton} aria-expanded={modelsOpen}
                 aria-controls={modelPickerId} aria-label={selectedModelLabel ? `Choose model, selected ${selectedModelLabel}` : undefined}
                 disabled={!ready || preparing || quickPending || saving} onClick={toggleModelPicker}>
@@ -592,31 +635,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               state={quickAccess.state} theme={quickScheme} disabled={quickPending || saving || preparing}
               ordinaryAccess={ordinaryByok} accessMessage={quickModels.message}
               onCheckAccess={mayCheckAccess ? checkBriefModelAccess : undefined} />
-            {quickSelected && !quickPending && <div className={styles.inlineSend}>
-              <BriefInlineSend topic={quickTopic} onTopicChange={value => { quickSetTopic(value); quickSetProblem(""); }}
-                disabled={quickPending || saving} providerName={quickProviderName} modelId={quickSelected.model}
-                releaseOptions={releaseOptions}
-                referenceControls={<BriefPublicReferenceControls files={references} topic={quickTopic} disabled={quickPending || saving}
-                  onChange={value => { quickSetTopic(value); quickSetProblem(""); }} />}
-                credentialControls={!quickPending && <>
-                  {!ordinaryByok && quickSaved && <label className={styles.check}>
-                    <input type="checkbox" checked={quickUsingSaved} onChange={event => {
-                      quickClearCredential();
-                      quickSetSingleUse(!event.currentTarget.checked);
-                      quickSetProblem("");
-                    }} />
-                    <span>Use my saved {quickProviderName} key (fingerprint <code>{quickSaved.fingerprint}</code>)</span>
-                  </label>}
-                  {!ordinaryByok && !quickUsingSaved && <label className={styles.field}>
-                    <span>{quickProviderName} key for this request</span>
-                    <input type="password" ref={quickConnectKeyInput} autoComplete="off" spellCheck={false}
-                      autoCapitalize="none" maxLength={256} required onChange={() => quickSetProblem("")} />
-                  </label>}
-                </>} />
-            </div>}
             <button type="button" className={styles.generate}
               disabled={!ready || preparing || quickPending || saving || Boolean(quickSelected && !publicInput.success)}
-              aria-label={sendLabel} title={sendLabel} aria-describedby={quickSelected && !quickPending ? "studio-inline-send-approval" : undefined}
+              aria-label={sendLabel} title={sendLabel}
+              aria-describedby={writingForModel ? "studio-public-disclosure" : undefined}
               onClick={generateOrNotify}>
               {quickSelected ? <span>Send</span> : quickResult && <span>{compactResultShortcut ? "Generated kit" : "Review generated kit"}</span>}
               {!compactResultShortcut && <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
