@@ -20,6 +20,7 @@ import {
   type BriefReference, type BriefReferenceIssue,
 } from "@/browser/brief-reference-files";
 import { useGuestDraftExit } from "@/browser/guest-draft-exit";
+import { useStudioTrayMotion } from "@/browser/use-studio-tray-motion";
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
 import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
 import {
@@ -107,6 +108,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const [languageChoice, setLanguageChoice] = useState<"en" | "hi" | "">("");
   const language = languageChoice || requestedOutputLanguage(prompt);
   const [stage, setStage] = useState<ManualStage>("brief");
+  const { brief: briefTray, work: workTray, titles: titlesTray, capture: captureTrays } = useStudioTrayMotion(stage);
+  function openStage(next: ManualStage) {
+    captureTrays(next);
+    setStage(next);
+  }
   const [hasOpenedCopy, setHasOpenedCopy] = useState(false);
   const [showGeneration, setShowGeneration] = useState(false);
   const [generatedTitle, setGeneratedTitle] = useState("");
@@ -320,7 +326,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     setError("");
     focusStep.current = focus;
     if (next === "copy") setHasOpenedCopy(true);
-    setStage(next);
+    openStage(next);
   }
 
   function toggleModelPicker() {
@@ -391,7 +397,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     if (stage === "copy") requestAnimationFrame(() => heading.current?.focus());
     else {
       focusStep.current = true;
-      setStage("copy");
+      openStage("copy");
     }
   }
 
@@ -401,7 +407,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     if (stage === "copy") requestAnimationFrame(() => heading.current?.focus());
     else {
       focusStep.current = true;
-      setStage("copy");
+      openStage("copy");
     }
   }
 
@@ -484,7 +490,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
-        canvasBackdrop={stage === "brief" || quickPending ? <BriefExactBackdrop /> : undefined}
+        canvasBackdrop={<BriefExactBackdrop />}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
@@ -510,7 +516,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
         }}>
         {draftExit.prompt}
         <div className={styles.continuousFlow} data-stage={stage}>
-          <div className={styles.workPane} hidden={stage === "brief"}>
+          <div ref={workTray} className={styles.workPane} data-studio-tray="work" hidden={stage === "brief"}>
             {showGeneration && quickPending && <section className={styles.requestState} aria-label="Generation status">
               <p className={styles.muted} role="status">Waiting for {quickProviderName}…</p>
               {quickResult && <p>The previous copy is shown until a replacement succeeds.</p>}
@@ -551,7 +557,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                 onReview={() => moveToStage("review")} />
             </>}
           </div>
-          <div className={styles.briefPane}>
+          <div ref={briefTray} className={styles.briefPane} data-studio-tray="brief">
             {stage !== "brief" && <p className={styles.flowLabel}>Brief · Private to this device</p>}
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
           {activeNotice}
@@ -706,7 +712,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
         </section>
 
           </div>
-          {stage === "review" && <section className={styles.flowSummary} aria-label="Copy summary">
+          {stage === "review" && <section ref={titlesTray} className={styles.flowSummary} data-studio-tray="titles" aria-label="Copy summary">
             <h2>Titles &amp; copy</h2>
             <p className={styles.flowLabel}>Selected title</p>
             <p dir="auto">{(showGeneration ? generatedTitle : manualCopy.title).trim() || "No title selected yet."}</p>

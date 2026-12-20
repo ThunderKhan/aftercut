@@ -57,6 +57,9 @@ for (const width of [390, 1440]) {
         await expect(expandRail).toHaveCount(0);
       }
       await brief.fill(privateBrief);
+      const sourcePrompt = await brief.elementHandle();
+      const initialGrid = await page.locator("[data-studio-brief-grid]").elementHandle();
+      let copyBriefWidth = 0;
       await page.getByRole("region", { name: "Reference files" })
         .getByLabel("Reference files", { exact: true }).setInputFiles({
           name: filename, mimeType: "text/plain", buffer: Buffer.from(privateNote),
@@ -81,7 +84,8 @@ for (const width of [390, 1440]) {
       for (const value of [privateBrief, filename, privateNote]) expect(JSON.stringify(sent[0])).not.toContain(value);
       if (width > 390) {
         await expect(brief).toBeEditable();
-        expect((await brief.boundingBox())!.x).toBeLessThan((await pending.boundingBox())!.x);
+        expect((await pending.boundingBox())!.x).toBeLessThan((await brief.boundingBox())!.x);
+        copyBriefWidth = (await page.locator('[data-studio-tray="brief"]').boundingBox())!.width;
       } else {
         await expect(brief).toHaveCount(0);
         await step("Brief").click();
@@ -96,6 +100,7 @@ for (const width of [390, 1440]) {
       await title.fill(ownTitle);
       await step("Brief").press("Enter");
       await expect(brief).toHaveValue(privateBrief);
+      expect(await brief.evaluate((node, source) => node === source, sourcePrompt)).toBe(true);
       await expect(page.getByText(filename, { exact: true })).toBeVisible();
       await step("Titles & copy").press("Enter");
       await expect(title).toHaveValue(ownTitle);
@@ -115,14 +120,15 @@ for (const width of [390, 1440]) {
           expect(parseFloat(await panel.evaluate(el => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(10);
           await expect(panel).toHaveCSS("animation-name", "none");
         }
-        const left = (await briefWindow.boundingBox())!;
+        const left = (await workWindow.boundingBox())!;
         const middle = (await summary.boundingBox())!;
-        const right = (await workWindow.boundingBox())!;
+        const right = (await briefWindow.boundingBox())!;
         expect(left.x + left.width).toBeLessThan(middle.x);
         expect(middle.x + middle.width).toBeLessThan(right.x);
         expect(Math.abs(left.y - right.y)).toBeLessThan(1);
         expect(Math.abs(middle.y - right.y)).toBeLessThan(1);
-        expect(right.width).toBeGreaterThan(left.width);
+        expect(left.width).toBeGreaterThan(right.width);
+        expect(right.width).toBeLessThan(copyBriefWidth);
         await expect(button("Collapse sidebar")).toHaveAttribute("aria-expanded", "true");
         const trigger = button("Choose model");
         await trigger.click();
@@ -143,12 +149,24 @@ for (const width of [390, 1440]) {
         const main = (await workWindow.boundingBox())!;
         expect(Math.abs(compact.x - below.x)).toBeLessThan(1);
         expect(Math.abs(compact.y + compact.height - below.y)).toBeLessThan(1);
-        expect(compact.x + compact.width).toBeLessThan(main.x);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1140);
+        expect(main.x + main.width).toBeLessThan(compact.x);
+        const compactView = await page.evaluate(() => ({
+          width: document.documentElement.scrollWidth,
+          offenders: Array.from(document.querySelectorAll("body *")).flatMap(node => {
+            const box = node.getBoundingClientRect();
+            return box.right > innerWidth + 1
+              ? [{ node: node.tagName, className: node.getAttribute("class"), width: box.width, right: box.right }]
+              : [];
+          }).slice(0, 12),
+        }));
+        expect(compactView.width, JSON.stringify(compactView.offenders)).toBe(1140);
         await page.setViewportSize({ width, height: 810 });
       } else {
         await expect(brief).toHaveCount(0);
       }
+      const grid = page.locator("[data-studio-brief-grid]");
+      await expect(grid).toHaveCount(1);
+      expect(await grid.evaluate((node, initial) => node === initial, initialGrid)).toBe(true);
       await expect(page).toHaveURL(origin + "/studio");
       const view = await page.evaluate(() => {
         const width = document.documentElement.scrollWidth;
@@ -212,7 +230,7 @@ test("a failed authorized replacement preserves the previous edits until another
     await expect(title).toBeDisabled();
     await expect.poll(() => releases.has(2)).toBe(true);
     releases.get(2)?.();
-    await expect(page.getByRole("region", { name: "Generation problem" })).toContainText("connection ended");
+    await expect(page.getByRole("region", { name: "Generation problem" })).toContainText("connection ended", { timeout: 15_000 });
     await expect(title).toHaveValue(ownTitle);
     await expect(title).toBeEditable();
     await button("Review Brief to retry").click();

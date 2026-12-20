@@ -50,11 +50,14 @@ test("Brief uses the exact grid for both system themes without a glow or input c
   const input = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await input.fill("A film set in the hills.");
   await expect(input).toHaveValue("A film set in the hills.");
-  await page.getByRole("button", { name: "Titles & copy", exact: true }).click();
-  await expect(grid).toHaveCount(0);
+  const backdrop = await grid.elementHandle();
+  for (const stage of ["Titles & copy", "Review & export", "Brief"]) {
+    await page.getByRole("list", { name: "Release progress" }).getByRole("button", { name: stage, exact: true }).click();
+    await expect(grid).toHaveCount(1);
+    expect(await grid.evaluate((node, initial) => node === initial, backdrop)).toBe(true);
+    await expect.poll(() => rules(grid)).toEqual(light);
+  }
   await expect(page.locator("html")).not.toHaveAttribute("data-backdrop-force-loss", "true");
-  await page.getByRole("button", { name: "Brief", exact: true }).click();
-  await expect.poll(() => rules(grid)).toEqual(light);
   await expect(input).toHaveValue("A film set in the hills.");
   await page.emulateMedia({ forcedColors: "active" });
   await expect(grid).toBeHidden();

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { type BrowserContext } from "@playwright/test";
 import { build } from "vite";
+import { compile } from "tailwindcss";
 import type { ReleaseResult } from "@/services/release-contract";
 
 const origin = "https://aftercut-device-copy.invalid";
@@ -66,12 +67,13 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
   });
   if (!("output" in built)) throw new Error("Expected a single fixture bundle");
   const emitted = new Map(built.output.map(row => ["/" + row.fileName, row.type === "chunk" ? row.code : row.source]));
-  // The standalone Vite fixture has no Next/Tailwind plugin. Include the same
-  // pinned reset so its width and padding checks match the real Studio.
+  // The standalone Vite fixture has no Next/Tailwind plugin. Use the pinned
+  // reset and generated visually-hidden utility so geometry matches Studio.
   const preflight = await readFile(root + "/node_modules/tailwindcss/preflight.css", "utf-8");
+  const utilities = (await compile("@tailwind utilities;")).build(["sr-only"]);
   const css = [...emitted.keys()].filter(name => name.endsWith(".css")).map(name => '<link rel="stylesheet" href="' + name + '">').join("");
   const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    "<style>@layer base{" + preflight + "}</style>" + css + '<body><div id="fixture"></div><script type="module" src="/fixture.js"></script></body></html>';
+    "<style>@layer base{" + preflight + "}" + utilities + "</style>" + css + '<body><div id="fixture"></div><script type="module" src="/fixture.js"></script></body></html>';
 
   const posts: unknown[] = [];
   const denied: string[] = [];
