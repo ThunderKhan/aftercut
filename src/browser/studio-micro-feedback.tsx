@@ -69,6 +69,7 @@ export function AcceptedReferenceRing({ revision }: { revision: number }) {
 
 export function StudioHalftone() {
   return <div className={styles.halftone} aria-hidden="true" data-studio-halftone="">
-    <div className={styles.screen}><div className={styles.light} /></div>
+    <div className={styles.light} data-studio-light="" />
+    <div className={styles.screen} />
   </div>;
 }

@@ -66,7 +66,10 @@
   --screen-spacing: 7px 7px;
   --screen-offset: 3.5px 3.5px;
   --screen-base: #8c7e981e;
-  --screen-light: .27;
+  /* Reflected action orange, workspace plum, and a muted plum/blue blend from 08.DESIGN.MD. */
+  --edge-ember: #ec4e0216;
+  --edge-plum: #6d2f6d19;
+  --edge-blue: #3c488f12;
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
@@ -80,7 +83,9 @@
 @supports (color: light-dark(white, black)) {
   .halftone {
     --screen-base: light-dark(#3027400e, #d2d0dd19);
-    --screen-light: .32;
+    --edge-ember: light-dark(#ec4e0216, #ec4e0273);
+    --edge-plum: light-dark(#6d2f6d19, #6d2f6db8);
+    --edge-blue: light-dark(#3c488f12, #3c488f9e);
   }
 }
 
@@ -104,17 +109,19 @@
     mask-position: 0 0, var(--screen-offset);
     opacity: 1;
   }
+}
 
-  .light {
-    position: absolute;
-    inset: -14% -10%;
-    background:
-      radial-gradient(ellipse 26% 38% at 62% 44%, #d797a76b, transparent 100%),
-      radial-gradient(ellipse 36% 37% at 70% 62%, #5680c966, transparent 100%),
-      radial-gradient(ellipse 29% 37% at 79% 69%, #8cadad73, transparent 100%);
-    opacity: var(--screen-light);
-    transform: translate3d(13%, -5%, 0);
-  }
+/* Keep the moving illumination out of the stationary dot mask. */
+.light {
+  position: absolute;
+  inset: -8% -7%;
+  background:
+    radial-gradient(ellipse 22% 30% at 89% 21%, var(--edge-ember), transparent 100%),
+    radial-gradient(ellipse 30% 37% at 84% 42%, var(--edge-plum), transparent 100%),
+    radial-gradient(ellipse 25% 32% at 91% 57%, var(--edge-blue), transparent 100%),
+    radial-gradient(ellipse 25% 30% at 13% 65%, var(--edge-plum), transparent 100%);
+  opacity: .77;
+  transform: translate3d(3%, -1%, 0);
 }
 
 /* One gentle pass, then still. No animation loop or changing dot coordinates. */
@@ -123,8 +130,8 @@
 }
 
 @keyframes screen-pass {
-  from { transform: translate3d(-17%, 0, 0); }
-  to { transform: translate3d(13%, -5%, 0); }
+  from { transform: translate3d(-8%, 2%, 0); }
+  to { transform: translate3d(3%, -1%, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,10 +11,19 @@ test("the Brief light settles with reduced motion, and rejected reference files 
   const halftone = page.locator("[data-studio-halftone]");
   await expect(halftone).toHaveAttribute("aria-hidden", "true");
   await expect(halftone).toHaveCSS("pointer-events", "none");
-  const light = halftone.locator(":scope > div > div");
+  const light = halftone.locator(":scope > [data-studio-light]");
+  await expect(light).toHaveCSS("mask-image", "none");
   await expect(light).not.toHaveCSS("animation-name", "none");
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(light).toHaveCSS("animation-iteration-count", "1");
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await expect(light).toHaveCSS("animation-name", "none");
+  await expect(light).toHaveCSS("transform", /^matrix/);
+  const appearance = await light.evaluate(glow => ({
+    dotMask: getComputedStyle(glow.nextElementSibling!).maskImage,
+    hueBackdrop: getComputedStyle(glow).backgroundImage,
+  }));
+  expect(appearance.dotMask).toMatch(/radial-gradient\(circle/);
+  expect(appearance.hueBackdrop).toMatch(/radial-gradient/);
   const panel = page.getByRole("region", { name: "Reference files", exact: true });
   const chooser = panel.getByLabel("Reference files", { exact: true });
   await expect(chooser).toBeEnabled();

@@ -121,6 +121,8 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("heading", { name: "Review & export", level: 1 })).toBeFocused();
     await expect(currentStep).toHaveCount(1);
     await expect(currentStep).toContainText("Review & export");
+    await expect(button("Back to titles & copy")).toHaveCount(0);
+    await expect(button("Save draft on this device")).toBeVisible();
     await expect(page.getByText(content.title, { exact: true })).toBeVisible();
     await manual.press("Enter");
     await expect(page.getByRole("heading", { name: "Titles & copy", level: 1 })).toBeFocused();

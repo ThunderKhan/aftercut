@@ -638,12 +638,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
 
-        </> : <BriefManualStage stage={stage} copy={manualCopy} saving={saving} saveOptions={manualSave}
+        </> : <BriefManualStage stage={stage} copy={manualCopy} saveOptions={manualSave}
           saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>
             {saving ? "Saving draft…" : "Save draft on this device"}
           </button>}
           onFieldChange={(field, value) => setManualCopy(current => ({ ...current, [field]: value }))}
-          onBackToCopy={() => moveToStage("copy")} onReview={() => moveToStage("review")} />}
+          onReview={() => moveToStage("review")} />}
 
         <dialog ref={settings} className={styles.review} aria-labelledby="studio-provider-settings"
           onClose={() => {
