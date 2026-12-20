@@ -70,6 +70,7 @@
   background-color:color-mix(in srgb, var(--studio-raised,var(--studio-paper)) 87%, var(--ink));
   border:1px solid color-mix(in srgb, var(--ink) 14%, transparent);
 }
+.guestMark img { inline-size:100%; block-size:100%; object-fit:cover; }
 @media (forced-colors: active) {
   .guestMark > :global(.MuiAvatar-root) { color:CanvasText; background-color:Canvas; border-color:CanvasText; }
 }

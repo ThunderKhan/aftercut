@@ -103,7 +103,63 @@
   overflow-wrap: anywhere;
 }
 
-.picker:focus-visible, .row:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: -2px; }
+.modeField {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .375rem 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--studio-rule);
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .125rem;
+  padding: .125rem;
+  background: var(--studio-paper, var(--canvas));
+  border-radius: .55rem;
+}
+
+.mode { position: relative; display: grid; min-inline-size: 0; }
+
+.modeFace {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding: .1875rem .125rem;
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: .4rem;
+  font-size: .875rem;
+  font-weight: 580;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.modeFace svg { flex: none; inline-size: 1rem; block-size: 1rem; }
+
+.mode input:checked + .modeFace {
+  background: var(--studio-selection, var(--canvas));
+  border-color: var(--studio-field-border);
+}
+
+.mode input:disabled:not(:checked) + .modeFace {
+  flex-direction: column;
+  gap: .0625rem;
+  color: var(--secondary);
+}
+
+.modeStatus { color: var(--muted); font-size: .75rem; font-weight: 450; }
+
+.picker:focus-visible, .row:focus-visible, .mode input:focus-visible + .modeFace {
+  outline: 2px solid var(--studio-focus, var(--ink));
+  outline-offset: -2px;
+}
 
 @media (hover: hover) {
   button.row:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover {
@@ -112,7 +168,14 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .picker:not([hidden]) { animation: pickerReveal .16s cubic-bezier(.22, 1, .36, 1); }
+}
+
+@keyframes pickerReveal { from { opacity: .88; } to { opacity: 1; } }
+
 @media (forced-colors: active) {
-  .picker:focus-visible, .row:focus-visible { outline-color: Highlight; }
-  .row[aria-pressed="true"] { border-color: Highlight; }
+  .picker:focus-visible, .row:focus-visible, .mode input:focus-visible + .modeFace { outline-color: Highlight; }
+  .row[aria-pressed="true"], .mode input:checked + .modeFace { border-color: Highlight; }
+  .mode input:disabled:not(:checked) + .modeFace, .modeStatus { color: GrayText; }
 }

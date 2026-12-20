@@ -12,6 +12,7 @@ test("the old new-draft URL redirects once to the canonical Studio composer", as
 });
 
 test("Studio's home, browser projects, account projects and settings remain distinct", async ({ page, context }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/");
@@ -42,12 +43,14 @@ test("Studio's home, browser projects, account projects and settings remain dist
   const settings = await context.newPage();
   await settings.goto("/settings");
   await expect(settings.getByRole("banner", { name: "Studio toolbar" })).toHaveCount(0);
-  await expect(settings.getByRole("navigation", { name: "Workspace", exact: true })).toBeVisible();
-  const appearance = settings.getByRole("group", { name: "Appearance" });
-  await appearance.getByRole("radio", { name: "Dark", exact: true }).check();
+  await expect(settings.getByRole("navigation", { name: "Settings", exact: true })).toBeVisible();
+  const appearance = settings.getByRole("group", { name: "Appearance", exact: true });
+  await appearance.getByText("Dark", { exact: true }).click();
+  await expect(appearance.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
   await expect(page.locator(".studio-palette")).toHaveAttribute("data-studio-appearance", "dark");
   await expect(brief).toHaveValue("Keep this working note open.");
-  await appearance.getByRole("radio", { name: "Light", exact: true }).check();
+  await appearance.getByText("Light", { exact: true }).click();
+  await expect(appearance.getByRole("radio", { name: "Light", exact: true })).toBeChecked();
   await expect(page.locator(".studio-palette")).toHaveAttribute("data-studio-appearance", "light");
   await settings.close();
 

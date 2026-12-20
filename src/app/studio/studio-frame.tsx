@@ -4,7 +4,7 @@ import Image from "next/image";
 import { ThemeSwitch } from "./theme-switch";
 import { StudioRailToggle } from "./studio-rail-toggle";
 import { StudioNewReleaseShortcut } from "./studio-new-release-shortcut";
-import { StudioProfileMenu } from "./studio-profile-menu";
+import { StudioAccountProvider, StudioProfileMenu } from "./studio-profile-menu";
 import { StudioRailLucidePaths, type StudioRailLucideIcon } from "./studio-rail-icons";
 
 import styles from "./studio-workspace.module.css";
@@ -156,6 +156,7 @@ export function StudioFrame({
   return (
     <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined}
       data-studio-surface={surface} data-studio-chrome={usesBriefRail ? "brief-rail" : undefined}>
+      <StudioAccountProvider>
       <StudioNewReleaseShortcut onNewRelease={onNewReleaseShortcut} />
       <a className="studio-skip" href="#studio-main">Skip to content</a>
       {usesBriefRail ? (
@@ -198,6 +199,7 @@ export function StudioFrame({
       <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
         {contentClassName ? <div className={contentClassName}>{mainContent}</div> : mainContent}
       </main>
+      </StudioAccountProvider>
     </div>
   );
 }

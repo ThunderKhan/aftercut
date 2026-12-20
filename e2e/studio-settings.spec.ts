@@ -16,7 +16,7 @@ async function isolateSettings(page: Page, status: number, json = {}) {
   return unexpected;
 }
 
-test("Settings on desktop keeps the shared rail and browser theme without provider work", async ({ page }) => {
+test("Settings uses a dedicated rail and keeps the browser theme without provider work", async ({ page }) => {
   const unexpected = await isolateSettings(page, 401);
   await page.setViewportSize({ width: 1440, height: 850 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
@@ -24,17 +24,12 @@ test("Settings on desktop keeps the shared rail and browser theme without provid
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Settings", level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole("banner", { name: "Studio toolbar" })).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "Back to Studio", exact: true })).toHaveAttribute("href", "/studio");
-  const rail = page.getByRole("navigation", { name: "Workspace", exact: true });
-  const menu = rail.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });
-  for (const mode of ["Collapse", "Expand"] as const) {
-    await menu.click();
-    const current = rail.getByRole("link", { name: "Settings", exact: true });
-    await expect(current).toHaveAttribute("aria-current", "page");
-    await expect(current).not.toHaveAttribute("target", "_blank");
-    await menu.press("Escape");
-    await page.getByRole("button", { name: mode + " sidebar", exact: true }).click();
-  }
+  await expect(page.getByRole("link", { name: "Back to Studio", exact: true })).toHaveAttribute("href", "/studio");
+  const rail = page.getByRole("navigation", { name: "Settings", exact: true });
+  const current = rail.getByRole("link", { name: "Settings", exact: true });
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await expect(current).not.toHaveAttribute("target", "_blank");
+  await expect(rail.getByRole("link", { name: "Account", exact: true })).toHaveAttribute("href", "/settings?section=account");
   const options = main.getByRole("group", { name: "Appearance", exact: true });
   const system = options.getByRole("radio", { name: "System", exact: true });
   const light = options.getByRole("radio", { name: "Light", exact: true });
@@ -68,14 +63,12 @@ for (const { label, status, json, explanation } of [
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await page.evaluate(() => document.fonts.ready.then(() => true));
     const main = page.getByRole("main");
-    const back = main.getByRole("link", { name: "Back to Studio", exact: true });
+    const back = page.getByRole("link", { name: "Back to Studio", exact: true });
     await expect(back).toHaveAttribute("href", "/studio");
     await back.focus();
     await expect(back).toBeFocused();
     await expect(back).toBeInViewport({ ratio: 1 });
-    await page.locator("summary").filter({ hasText: "Workspace" }).click();
-    await expect(page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "Projects", exact: true })).toBeVisible();
-    await page.locator("summary").filter({ hasText: "Workspace" }).click();
+    await expect(page.getByRole("navigation", { name: "Settings", exact: true }).getByRole("link", { name: "Account", exact: true })).toBeVisible();
     const options = main.getByRole("group", { name: "Appearance", exact: true });
     await expect(options.getByRole("radio", { name: "System", exact: true })).toBeChecked();
     const keys = main.getByRole("region", { name: "Provider keys", exact: true });
@@ -128,4 +121,51 @@ test("configured Settings puts access first and keeps credential edits deliberat
   await cancel.press("Enter");
   await expect(manage).toBeFocused();
   expect(unexpected).toEqual([]);
+});
+
+test("Account keeps the email masked, edits both names, and protects unsaved changes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const email = "account@example.invalid";
+  const state = {
+    firstName: "Avery", lastName: "File", name: "Avery File", avatarUrl: null,
+    emailPreview: "••••••@••••••", revision: "a".repeat(64),
+  };
+  let reveals = 0;
+  let writes = 0;
+  await page.route("**/api/studio/account", route => {
+    const request = route.request();
+    if (request.method() === "PATCH") {
+      writes += 1;
+      expect(request.postDataJSON()).toEqual({ firstName: "River", lastName: "Slate", revision: state.revision });
+      return route.fulfill({ json: { ...state, firstName: "River", lastName: "Slate", name: "River Slate" } });
+    }
+    if (request.headers()["x-aftercut-reveal-email"] === "1") {
+      reveals += 1;
+      return route.fulfill({ json: { ...state, email } });
+    }
+    return route.fulfill({ json: state });
+  });
+  await page.goto("/settings?section=account");
+  await expect(page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Account" }))
+    .toHaveAttribute("aria-current", "page");
+  const first = page.getByRole("textbox", { name: "First name", exact: true });
+  const last = page.getByRole("textbox", { name: "Last name", exact: true });
+  await expect(first).toHaveValue("Avery");
+  await expect(last).toHaveValue("File");
+  await expect(page.getByText(email)).toHaveCount(0);
+  expect(reveals).toBe(0);
+  await page.getByRole("button", { name: "Show email" }).click();
+  await expect(page.getByText(email)).toBeVisible();
+  expect(reveals).toBe(1);
+  await page.getByRole("button", { name: "Hide email" }).click();
+  await expect(page.getByText(email)).toHaveCount(0);
+  await first.fill("River");
+  await last.fill("Slate");
+  await page.getByRole("link", { name: "Back to Studio" }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(first).toHaveValue("River");
+  expect(writes).toBe(0);
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("status")).toHaveText("Profile name saved.");
+  expect(writes).toBe(1);
 });

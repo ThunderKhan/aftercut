@@ -1,77 +1,180 @@
-.lane {
-  container: settings-workspace / inline-size;
+.workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(11rem, 15.5rem) minmax(0, 1fr);
+  min-block-size: 100dvh;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.rail {
+  min-inline-size: 0;
+  padding: clamp(1rem, 3vw, 1.75rem) clamp(.875rem, 2vw, 1.375rem);
+  border-inline-end: 1px solid var(--studio-rule);
+  background: var(--studio-paper);
+}
+
+.back, .navigation a {
+  display: flex;
   align-items: center;
-  column-gap: 1rem;
-  inline-size: min(100%, 64rem);
+  gap: .625rem;
+  min-block-size: 44px;
   min-inline-size: 0;
-  margin-inline: auto;
+  padding-inline: .625rem;
+  border-radius: .5rem;
+  text-decoration: none;
+  color: var(--secondary);
+  font-size: .875rem;
+  font-weight: 540;
+  overflow-wrap: anywhere;
 }
 
-.lane > :global(.studio-intro):has(:global(#studio-title)) {
-  min-inline-size: 0;
-  padding-block-end: 0;
+.back svg, .navigation svg { flex: none; }
+.back { margin-block-end: 1.75rem; margin-inline: -.25rem; }
+.navigation { display: grid; gap: .1875rem; }
+.navigation a[aria-current="page"] {
+  color: var(--ink);
+  background: var(--studio-selection);
+  font-weight: 650;
+  box-shadow: inset 2px 0 var(--studio-link);
 }
 
-.lane :global(.studio-title#studio-title) {
-  font-size: 2rem;
-  font-weight: 600;
+.back:hover, .navigation a:hover { background: var(--studio-selection); color: var(--ink); }
+.back:focus-visible, .navigation a:focus-visible, .notice :is(a,button):focus-visible,
+.controls :is(input,button):focus-visible, .feedback button:focus-visible {
+  outline: 2px solid var(--studio-focus, var(--ink));
+  outline-offset: 2px;
+}
+
+.content {
+  inline-size: min(100%, 55rem);
+  min-inline-size: 0;
+  padding: clamp(1.5rem, 5vw, 4.25rem) clamp(.875rem, 5vw, 4.5rem) 3rem;
+}
+
+.intro {
+  border-block-end: 1px solid var(--studio-rule);
+  padding-block-end: 1.25rem;
+  margin-block-end: 1.25rem;
+}
+
+.intro h1, .notice h2, .identity h2, .rowCopy h3, .rowCopy label {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.intro h1 {
+  font-size: clamp(1.625rem, 4vw, 2.125rem);
+  line-height: 1.15;
   letter-spacing: -.035em;
 }
 
-.back {
+.intro h1:focus { outline: none; }
+
+.intro p, .notice p, .status, .account p {
+  margin: .5rem 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.notice { max-inline-size: 35rem; }
+.notice h2, .identity h2 { font-size: 1.125rem; }
+.providerRow {
+  margin-block-start: 1.375rem;
+  padding-block-start: 1.375rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+.notice a {
   display: inline-flex;
   align-items: center;
-  justify-self: end;
-  gap: .5rem;
   min-block-size: 44px;
-  max-inline-size: 100%;
-  color: var(--secondary);
-  font-size: .875rem;
-  font-weight: 550;
-  overflow-wrap: anywhere;
+  color: var(--studio-link);
   text-underline-offset: .2em;
+  margin-block-start: .5rem;
+}
+.notice button, .account button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: .4rem .75rem;
+  border: 1px solid var(--studio-rule);
+  border-radius: .5rem;
+  background: var(--studio-paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.back svg { flex: none; }
-.back:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; }
-.back:focus-visible { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: 2px; }
+.notice button { margin-block-start: .5rem; }
+.account button:hover:not(:disabled), .notice button:hover { background: var(--studio-raised); }
+.account button:disabled { color: var(--muted); cursor: default; }
 
-.deck {
-  display: grid;
-  grid-column: 1 / -1;
-  align-items: start;
-  gap: 1.5rem;
+.identity {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
   min-inline-size: 0;
-  margin-block-start: 1.25rem;
-  padding-block-start: 1.25rem;
+  padding-block: .125rem 1.25rem;
+}
+
+.avatar {
+  flex-shrink: 0;
+  inline-size: 44px !important;
+  block-size: 44px !important;
+  background: var(--studio-raised) !important;
+  color: var(--secondary) !important;
+}
+
+.accountRow {
+  display: grid;
+  grid-template-columns: minmax(9rem, .8fr) minmax(11rem, 1fr);
+  align-items: start;
+  gap: .625rem 1.125rem;
   border-block-start: 1px solid var(--studio-rule);
+  padding-block: 1rem;
+  margin: 0;
 }
 
-.deck > * { min-inline-size: 0; }
-.deck > :nth-child(2) {
-  padding-block-start: 1.5rem;
-  border-block-start: 1px solid var(--studio-rule);
+.rowCopy :is(label,h3) { display: block; font-size: .9375rem; }
+.rowCopy p { margin-block-start: .25rem; }
+.nameFields { min-inline-size: 0; padding-block-end: .875rem; }
+.nameFields .accountRow + .accountRow { border-block-start: 0; padding-block-start: 0; }
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  min-inline-size: 0;
 }
 
-@container settings-workspace (min-width: 54rem) {
-  .deck {
-    grid-template-columns: minmax(0, 17.25rem) minmax(0, 1fr);
-    gap: 1.75rem;
-    padding-block-start: 1.5rem;
-  }
-
-  .deck > :nth-child(2) {
-    padding-block-start: 0;
-    padding-inline-start: 1.75rem;
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--studio-rule);
-  }
+.controls input {
+  flex: 1 1 9rem;
+  min-block-size: 44px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline: .625rem;
+  border: 1px solid var(--studio-field-border);
+  border-radius: .5rem;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
 }
 
-@media (max-width: 31rem) {
-  .lane { grid-template-columns: minmax(0, 1fr); }
-  .back { justify-self: start; }
-  .deck { margin-block-start: .5rem; }
+.email { font-size: .875rem; color: var(--secondary); overflow-wrap: anywhere; }
+.feedback { border-block-start: 1px solid var(--studio-rule); padding-block-start: .75rem; }
+.feedback button { margin-block-start: .5rem; }
+
+@media (max-width: 44rem) {
+  .workspace { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .rail { border-inline-end: 0; border-block-end: 1px solid var(--studio-rule); }
+  .back { margin-block-end: .5rem; inline-size: fit-content; max-inline-size: 100%; }
+  .navigation { display: flex; flex-wrap: wrap; }
+}
+
+@media (max-width: 34rem) {
+  .accountRow { grid-template-columns: minmax(0, 1fr); }
 }

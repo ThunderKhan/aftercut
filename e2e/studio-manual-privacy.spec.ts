@@ -70,7 +70,8 @@ test("manual stages send nothing and a failed save cannot leave an orphan draft 
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
   await page.getByRole("textbox", { name: "Description", exact: true }).fill(description);
   expect(await localDraftContents(page)).toEqual(before);
-  await page.getByRole("button", { name: "Review & export", exact: true }).click();
+  await page.getByRole("list", { name: "Release progress", exact: true })
+    .getByRole("button", { name: "Review & export", exact: true }).click();
   await expect(page.getByText(title, { exact: true })).toBeVisible();
   await expect(page.getByText(description, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Approve for export|Download as/ })).toHaveCount(0);

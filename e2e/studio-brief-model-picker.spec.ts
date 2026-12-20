@@ -129,15 +129,19 @@ for (const { width, theme } of [
 
     await trigger.press("Enter");
     await expect(picker).toBeVisible();
-    // Disabled models don't enter the tab order. On a constrained viewport,
-    // a scrollable panel itself may receive focus so it remains readable.
-    const overflows = await picker.evaluate(node => node.scrollHeight > node.clientHeight + 1);
+    // Disabled models and Deep never enter the tab order. A constrained
+    // panel can receive focus for scrolling before the checked Quick radio.
+    const quick = picker.getByRole("radio", { name: "Quick", exact: true });
+    const overflows = await picker.evaluate(node => node.scrollHeight > node.clientHeight);
     await page.keyboard.press("Tab");
     if (overflows) {
       await expect(picker).toBeFocused();
       await expect(picker).toBeVisible();
       await page.keyboard.press("Tab");
     }
+    await expect(quick).toBeFocused();
+    await expect(quick).toBeChecked();
+    await page.keyboard.press("Tab");
     await expect(picker).toBeHidden();
     await expect(arrow).toBeFocused();
 

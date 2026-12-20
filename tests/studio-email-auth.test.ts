@@ -206,7 +206,7 @@ test("ordinary password account cannot use owner features; sign-out leaves guest
   const signed = await send("login");
   const resource = (endpoint: string) => new NextRequest(origin + endpoint, { headers: { ...hdr, cookie: cookies(signed) } });
   expect(getPreviewAuth()).toBeNull();
-  expect(await (await status(resource("/auth/session-status"))).json()).toEqual({ signedIn: true, access: "studio" });
+  expect(await (await status(resource("/auth/session-status"))).json()).toEqual({ signedIn: true, access: "studio", account: { name: null, avatarUrl: null } });
   expect((await profile(resource("/api/profile"))).status).toBe(404);
   expect(await (await projects(resource("/api/projects"))).json()).toMatchObject({ available: false, projects: [] });
   expect(await (await credentials(resource("/api/credentials"))).json()).toMatchObject({ configured: false, credentials: [] });

@@ -8,11 +8,11 @@ const fieldLabels: Record<ManualCopyField, string> = {
   title: "Title", description: "Description", hashtags: "Hashtags", tags: "YouTube tags",
 };
 
-export function BriefManualStage({ stage, copy, onFieldChange, onBack, onReview, saveOptions, saveAction, saving }: {
+export function BriefManualStage({ stage, copy, onFieldChange, onBackToCopy, onReview, saveOptions, saveAction, saving }: {
   stage: "copy" | "review";
   copy: ManualCopyFields;
   onFieldChange: (field: ManualCopyField, value: string) => void;
-  onBack: () => void;
+  onBackToCopy: () => void;
   onReview: () => void;
   saveOptions: ReactNode;
   saveAction: ReactNode;
@@ -34,7 +34,6 @@ export function BriefManualStage({ stage, copy, onFieldChange, onBack, onReview,
         ))}
       </div>
       <div className={styles.stageActions}>
-        <button type="button" className={styles.quietLink} onClick={onBack}>Back to brief</button>
         <button type="button" className="studio-primary" onClick={onReview}>Review &amp; export</button>
       </div>
     </section>
@@ -54,7 +53,7 @@ export function BriefManualStage({ stage, copy, onFieldChange, onBack, onReview,
       </div>
       {saveOptions}
       <div className={styles.stageActions}>
-        <button type="button" className={styles.quietLink} disabled={saving} onClick={onBack}>Back to titles &amp; copy</button>
+        <button type="button" className={styles.quietLink} disabled={saving} onClick={onBackToCopy}>Back to titles &amp; copy</button>
         {saveAction}
       </div>
     </section>

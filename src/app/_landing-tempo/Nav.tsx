@@ -56,12 +56,13 @@ export function Nav({ publicSignup }: { publicSignup: boolean }) {
             }
           }}>How it works</a>
           <Link href="/docs" prefetch={false}>Docs</Link>
-          <LandingAccessLink href="/login" className="mobile-login">Log in</LandingAccessLink>
+          {!publicSignup && <LandingAccessLink href="/login" className="mobile-login">Log in</LandingAccessLink>}
         </nav>
         <div className="top-actions">
           <LandingAccessLink className="landing-nav-login" href="/login">Log in</LandingAccessLink>
-          {publicSignup && <LandingAccessLink className="landing-nav-signup" href="/signup">Sign up</LandingAccessLink>}
-          <Link className="btn" href="/studio" prefetch={false}>Open Studio</Link>
+          {publicSignup
+            ? <LandingAccessLink className="btn" href="/signup">Sign up</LandingAccessLink>
+            : <Link className="btn" href="/studio" prefetch={false}>Open Studio</Link>}
         </div>
       </div>
     </header>

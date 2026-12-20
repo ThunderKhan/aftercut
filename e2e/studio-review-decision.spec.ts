@@ -80,7 +80,9 @@ for (const width of [320, 1440]) {
     await expect(page.locator("[aria-current=step]")).toHaveText(/Brief/);
     await expect(page.getByRole("button", { name: "Continue to titles & copy", exact: true })).toHaveCount(0);
     await expect(page.getByText("Continue without sending or saving.", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Save draft|Review & export/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Save draft/ })).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Release progress", exact: true })
+      .getByRole("button", { name: "Review & export", exact: true })).toBeDisabled();
     await expect(page.locator(":modal")).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Public topic", exact: true })).toHaveCount(0);
     await expect(page).toHaveURL(/\/studio$/);

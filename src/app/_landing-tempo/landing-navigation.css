@@ -38,7 +38,7 @@
   text-decoration: none;
 }
 .tempo-landing .landing-nav nav a:is(:hover, :focus-visible),
-.tempo-landing :is(.landing-nav-login, .landing-nav-signup):is(:hover, :focus-visible),
+.tempo-landing .landing-nav-login:is(:hover, :focus-visible),
 .tempo-landing .landing-footer nav a:is(:hover, :focus-visible) {
   color: var(--landing-action-ink);
   text-decoration: underline;
@@ -51,7 +51,8 @@
   .tempo-landing .landing-nav .wordmark { font-size: clamp(1.125rem, 5.5vw, 1.5rem); gap: 4px; }
   .tempo-landing .wordmark img { width: 28px; height: 28px; }
   .tempo-landing .landing-nav .btn { padding-inline: 14px; font-size: .8125rem; }
-  .tempo-landing .landing-nav .top-actions .landing-nav-login { display: none; }
+  .tempo-landing .landing-nav:not([data-public-signup]) .top-actions .landing-nav-login { display: none; }
+  .tempo-landing .landing-nav[data-public-signup] .top-actions { gap: clamp(8px, 3vw, 16px); }
   .tempo-landing .nav-toggle {
     display: grid;
     place-items: center;
@@ -84,8 +85,8 @@
   .tempo-landing .landing-nav[data-public-signup] .top-actions {
     grid-column: 1 / -1;
     grid-row: 2;
-    justify-self: start;
-    gap: 16px;
+    justify-self: stretch;
+    justify-content: flex-end;
   }
 }
 

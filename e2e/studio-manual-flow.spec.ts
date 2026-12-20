@@ -76,7 +76,7 @@ for (const { width, height } of [{ width: 320, height: 430 }, { width: 1440, hei
 }
 
 for (const width of [390, 1440]) {
-  test(`the existing Titles & copy step opens local-only authoring and exports saved copy at ${width}px`, async ({ page, context }) => {
+  test(`the keyboard stepper preserves local-only authoring and export approval at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 820 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const requests: string[] = [];
@@ -88,7 +88,9 @@ for (const width of [390, 1440]) {
     const initial = await countRecords(page);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const field = (name: string) => page.getByRole("textbox", { name, exact: true });
-    const currentStep = page.getByRole("list", { name: "Release progress", exact: true }).locator('[aria-current="step"]');
+    const stepper = page.getByRole("list", { name: "Release progress", exact: true });
+    const step = (name: string) => stepper.getByRole("button", { name, exact: true });
+    const currentStep = stepper.locator('[aria-current="step"]');
     const content = {
       brief: "PRIVATE-BRIEF: Last frame is the old lighthouse",
       draftName: "Night watch rehearsal",
@@ -97,7 +99,8 @@ for (const width of [390, 1440]) {
     };
 
     await field("Release prompt").fill(content.brief);
-    const manual = button("Titles & copy");
+    await expect(step("Review & export")).toBeDisabled();
+    const manual = step("Titles & copy");
     await expect(manual).toHaveAccessibleDescription("Write your own release copy without a model");
     await manual.focus();
     await manual.press("Enter");
@@ -110,14 +113,20 @@ for (const width of [390, 1440]) {
     await field("YouTube tags").fill("short film\nlighthouse");
     expect(await countRecords(page)).toEqual(initial);
 
-    await button("Back to brief").press("Enter");
+    await expect(button("Back to brief")).toHaveCount(0);
+    await step("Brief").press("Enter");
     await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeFocused();
     await expect(field("Release prompt")).toHaveValue(content.brief);
-    await manual.press("Enter");
-    await expect(field("Title")).toHaveValue(content.title);
-    await button("Review & export").press("Enter");
+    await step("Review & export").press("Enter");
     await expect(page.getByRole("heading", { name: "Review & export", level: 1 })).toBeFocused();
+    await expect(currentStep).toHaveCount(1);
     await expect(currentStep).toContainText("Review & export");
+    await expect(page.getByText(content.title, { exact: true })).toBeVisible();
+    await manual.press("Enter");
+    await expect(page.getByRole("heading", { name: "Titles & copy", level: 1 })).toBeFocused();
+    await expect(field("Title")).toHaveValue(content.title);
+    await page.getByRole("region", { name: "Write your release copy", exact: true })
+      .getByRole("button", { name: "Review & export", exact: true }).press("Enter");
     const draftName = field("Draft name (optional)");
     await expect(draftName).toHaveValue("");
     await draftName.fill(content.draftName);
@@ -147,3 +156,33 @@ for (const width of [390, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+test("the three stage controls reflow at enlarged text and slide only when motion is allowed", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 650 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  await page.goto("/studio");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const steps = page.getByRole("list", { name: "Release progress", exact: true });
+  const titles = steps.getByRole("button", { name: "Titles & copy", exact: true });
+  const marker = () => steps.evaluate(node => {
+    const style = getComputedStyle(node, "::before");
+    return { translate: new DOMMatrixReadOnly(style.transform).m41, duration: style.transitionDuration };
+  });
+
+  await expect(titles).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect((await marker()).duration).toBe("0.17s");
+  const slot = (await titles.boundingBox())!.width;
+  await titles.press("Enter");
+  await expect(page.getByRole("heading", { name: "Titles & copy", level: 1 })).toBeFocused();
+  await expect.poll(async () => (await marker()).translate).toBeCloseTo(slot, 0);
+  await expect(titles).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(titles.locator('[aria-hidden="true"]')).toHaveCSS("background-color", "rgb(236, 78, 2)");
+  await expect(titles.locator('[aria-hidden="true"]')).toHaveCSS("color", "rgb(13, 13, 13)");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(async () => (await marker()).duration).toBe("0s");
+  await steps.getByRole("button", { name: "Review & export", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Review & export", level: 1 })).toBeFocused();
+  expect((await marker()).translate).toBeCloseTo(2 * slot, 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

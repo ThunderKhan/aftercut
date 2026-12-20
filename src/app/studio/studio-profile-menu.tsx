@@ -1,8 +1,12 @@
 "use client";
 
 import Avatar from "@mui/material/Avatar";
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import {
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode,
+} from "react";
+import { studioAccountHint, studioAvatarUrl } from "@/services/studio-account";
 import styles from "./studio-workspace.module.css";
 
 const profilePath = "M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM4.5 16a5.5 5.5 0 0 1 11 0";
@@ -18,60 +22,107 @@ function MenuIcon({ path }: { path: string }) {
 
 type UtilityNavigationEvent = Parameters<NonNullable<ComponentProps<typeof Link>["onNavigate"]>>[0];
 type AccountAccess = "guest" | "legacy" | "studio";
+type ProfileHref = "/profile" | "/settings?section=account";
+type UtilityHref = "/settings" | ProfileHref;
+type Account = { access: AccountAccess; profile: boolean; name: string | null; avatarUrl: string | null };
+const guestAccount: Account = { access: "guest", profile: false, name: null, avatarUrl: null };
+const AccountContext = createContext<{ account: Account; checking: boolean; refresh: () => void }>({
+  account: guestAccount, checking: false, refresh() {},
+});
 
-function readAccountAccess(state: unknown): AccountAccess {
-  if (!state || typeof state !== "object" || !("signedIn" in state) || state.signedIn !== true) return "guest";
-  if (!("access" in state)) return "legacy";
-  return state.access === "studio" ? "studio" : "guest";
+function readAccount(state: unknown): Account {
+  if (!state || typeof state !== "object" || !("signedIn" in state) || state.signedIn !== true) return guestAccount;
+  if (!("access" in state)) return { ...guestAccount, access: "legacy" };
+  if (state.access !== "studio") return guestAccount;
+  const presentation = "account" in state ? state.account : null;
+  if (!presentation || typeof presentation !== "object") return { ...guestAccount, access: "studio" };
+  if (!("name" in presentation) || !("avatarUrl" in presentation)) return { ...guestAccount, access: "studio" };
+  const name = studioAccountHint.shape.name.safeParse(presentation.name).data ?? null;
+  const avatarUrl = studioAvatarUrl.safeParse(presentation.avatarUrl).data ?? null;
+  return { access: "studio", profile: true, name, avatarUrl };
+}
+
+// One request and presentation state for the desktop rail and mobile disclosure.
+export function StudioAccountProvider({ children }: { children: ReactNode }) {
+  const active = useRef<AbortController | null>(null);
+  const [account, setAccount] = useState<Account>(guestAccount);
+  const [checking, setChecking] = useState(true);
+  const refresh = useCallback((replace = false) => {
+    if (active.current && !replace) return;
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    setChecking(true);
+    void (async () => {
+      try {
+        const response = await fetch("/auth/session-status", {
+          cache: "no-store", mode: "same-origin", credentials: "same-origin", redirect: "error", signal: controller.signal,
+        });
+        const state: unknown = response.ok ? await response.json() : null;
+        if (!controller.signal.aborted) setAccount(readAccount(state));
+      } catch {
+        if (!controller.signal.aborted) setAccount(guestAccount);
+      } finally {
+        if (active.current === controller) {
+          active.current = null;
+          if (!controller.signal.aborted) setChecking(false);
+        }
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const onFocus = () => refresh();
+    const onAccountUpdated = () => refresh(true);
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("aftercut:studio-account-updated", onAccountUpdated);
+    queueMicrotask(() => { if (mounted) refresh(); });
+    return () => {
+      mounted = false;
+      active.current?.abort();
+      active.current = null;
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("aftercut:studio-account-updated", onAccountUpdated);
+    };
+  }, [refresh]);
+
+  return <AccountContext.Provider value={{ account, checking, refresh }}>{children}</AccountContext.Provider>;
 }
 
 export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNavigate, onSignOutConfirmed }: {
   currentSettings: boolean;
   currentProfile: boolean;
-  onUtilityNavigate?: (event: UtilityNavigationEvent, href: "/settings" | "/profile") => void;
+  onUtilityNavigate?: (event: UtilityNavigationEvent, href: UtilityHref) => void;
   onSignOutConfirmed: (() => void) | undefined;
 }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [access, setAccess] = useState<AccountAccess>("guest");
-  const [checking, setChecking] = useState(false);
+  const { account, checking, refresh } = useContext(AccountContext);
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    const controller = new AbortController();
-    async function checkSession() {
-      try {
-        const response = await fetch("/auth/session-status", {
-          cache: "no-store", mode: "same-origin", credentials: "same-origin", redirect: "error", signal: controller.signal,
-        });
-        const state: unknown = response.ok ? await response.json() : null;
-        if (!controller.signal.aborted) {
-          setAccess(readAccountAccess(state));
-        }
-      } catch {
-        if (!controller.signal.aborted) setAccess("guest");
-      } finally {
-        if (!controller.signal.aborted) setChecking(false);
-      }
-    }
     function dismiss(event: PointerEvent) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
     }
     document.addEventListener("pointerdown", dismiss);
-    void checkSession();
-    return () => {
-      controller.abort();
-      document.removeEventListener("pointerdown", dismiss);
-    };
+    return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
 
-  const account = access !== "guest";
-  const name = account ? "Aftercut account" : "Guest Studio";
+  const signedIn = account.access !== "guest";
+  const name = account.name ?? (signedIn ? "Aftercut account" : "Guest Studio");
+  const avatarUrl = account.avatarUrl && account.avatarUrl !== failedAvatar ? account.avatarUrl : null;
+  const profileHref: ProfileHref | null = account.access === "legacy" ? "/profile"
+    : account.profile ? "/settings?section=account" : null;
   const action = `${styles.navigationLink} ${styles.profileAction}`;
 
-  function followUtility(event: UtilityNavigationEvent, href: "/settings" | "/profile", isCurrent: boolean) {
+  function followUtility(event: UtilityNavigationEvent, href: UtilityHref, isCurrent: boolean) {
     // If the existing draft guard opens, Cancel returns to the visible avatar.
     trigger.current?.focus();
     setOpen(false);
@@ -93,15 +144,18 @@ export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNa
       <button ref={trigger} type="button" className={styles.guestFoot}
         aria-label={name + " menu"} title={name} aria-expanded={open} aria-controls={id}
         onClick={() => {
-          if (!open) setChecking(true);
+          if (!open) refresh();
           setOpen(!open);
         }}>
         <span aria-hidden="true" className={styles.guestMark}>
-          <Avatar component="span" variant="circular" />
+          <Avatar component="span" variant="circular">
+            {avatarUrl && <Image src={avatarUrl} alt="" width={32} height={32} unoptimized
+              referrerPolicy="no-referrer" crossOrigin="anonymous" onError={() => setFailedAvatar(avatarUrl)} />}
+          </Avatar>
         </span>
         <span className={styles.guestLabel}>
-          <span>{name}</span>
-          <span className={styles.guestFootNote}>{account ? "Signed in" : "Browser drafts"}</span>
+          <span dir="auto">{name}</span>
+          <span className={styles.guestFootNote}>{signedIn ? "Signed in" : "Browser drafts"}</span>
         </span>
       </button>
       <div className={styles.profilePanel} id={id} hidden={!open}>
@@ -109,9 +163,10 @@ export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNa
           onNavigate={event => followUtility(event, "/settings", currentSettings)}>
           <MenuIcon path={settingsPath} /> Settings
         </Link>
-        {access === "legacy" && !checking && (
-          <Link className={action} href="/profile" prefetch={false} aria-current={currentProfile ? "page" : undefined}
-            onNavigate={event => followUtility(event, "/profile", currentProfile)}>
+        {profileHref && !checking && (
+          <Link className={action} href={profileHref} prefetch={false}
+            aria-current={profileHref === "/profile" && currentProfile ? "page" : undefined}
+            onNavigate={event => followUtility(event, profileHref, profileHref === "/profile" && currentProfile)}>
             <MenuIcon path={profilePath} /> Profile
           </Link>
         )}
@@ -121,7 +176,7 @@ export function StudioProfileMenu({ currentSettings, currentProfile, onUtilityNa
         </Link>
         {checking ? (
           <span className={action} role="status">Checking sign-in…</span>
-        ) : account ? (
+        ) : signedIn ? (
           <form method="post" action="/auth/signout" onSubmit={event => {
             if (!window.confirm("Sign out of this browser? Unsaved changes on this page may be lost.")) event.preventDefault();
             else onSignOutConfirmed?.();

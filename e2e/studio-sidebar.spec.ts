@@ -500,16 +500,16 @@ test("the profile has a local Material avatar with a visible forced-colors silho
     }
   });
   await page.route("**/auth/session-status", route => route.fulfill({ json: { signedIn: false } }));
+  const session = page.waitForRequest(request => new URL(request.url()).pathname === "/auth/session-status");
   await page.goto("/studio");
+  await session;
   await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   const avatar = page.getByRole("button", { name: "Guest Studio menu", exact: true });
   await expectProfilePortrait(avatar.locator(':scope > span[aria-hidden="true"]'));
   const target = (await avatar.boundingBox())!;
   expect(target.width).toBe(44);
   expect(target.height).toBe(44);
-  const session = page.waitForRequest(request => new URL(request.url()).pathname === "/auth/session-status");
   await avatar.press("Enter");
-  await session;
   await expect(page.getByRole("link", { name: "Sign in (opens in a new tab)", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(avatar).toBeFocused();
@@ -558,7 +558,7 @@ test("a restricted Google account can open Settings or sign out without a gated 
   await page.route("**/auth/signout", route => route.fulfill({ status: 204 }));
   await page.goto("/studio");
   const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
-  await nav.getByRole("button", { name: "Guest Studio menu", exact: true }).click();
+  await nav.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ }).click();
   await expect(nav.getByRole("button", { name: "Aftercut account menu", exact: true })).toHaveAttribute("aria-expanded", "true");
   await expect(nav.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);

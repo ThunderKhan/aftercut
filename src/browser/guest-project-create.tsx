@@ -20,6 +20,9 @@ import {
 import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { createGuestProject, guestStorageMessage } from "@/browser/guest-project-store";
 import { StudioRecentDrafts } from "@/browser/studio-recent-drafts";
+import {
+  AcceptedReferenceRing, studioReferenceFeedbackTarget, StudioHalftone, useAcceptedReferenceRing,
+} from "@/browser/studio-micro-feedback";
 import { byokPublicInput } from "@/services/generation/byok-quick";
 import type { ManualCopyFields } from "@/services/editorial-kit";
 import { getProviderCapability, type NamedProviderSelection } from "@/services/generation/provider-catalog";
@@ -29,10 +32,13 @@ import { asReleaseContextDraft, contextScalarFields, releaseContextDraft } from 
 
 import styles from "./guest-project-create.module.css";
 
-type ManualStage = "brief" | "copy" | "review";
-type ComposerPicker = "mode" | "model";
-
-const pickerIds = { mode: "studio-brief-mode-picker", model: "studio-brief-model-picker" } as const;
+const manualSteps = [
+  ["brief", "01", "Brief"],
+  ["copy", "02", "Titles & copy"],
+  ["review", "03", "Review & export"],
+] as const;
+type ManualStage = (typeof manualSteps)[number][0];
+const modelPickerId = "studio-brief-model-picker";
 
 const promptLimit = contextScalarFields[0][2];
 const subscribeReady = () => () => {};
@@ -87,6 +93,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const [languageChoice, setLanguageChoice] = useState<"en" | "hi" | "">("");
   const language = languageChoice || requestedOutputLanguage(prompt);
   const [stage, setStage] = useState<ManualStage>("brief");
+  const [hasOpenedCopy, setHasOpenedCopy] = useState(false);
   const [showManualAfterSend, setShowManualAfterSend] = useState(false);
   const [manualCopy, setManualCopy] = useState<ManualCopyFields>({ title: "", description: "", hashtags: "", tags: "" });
   const showQuickResult = Boolean(quickResult && !showManualAfterSend);
@@ -105,8 +112,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const images = references.filter(item => item.kind === "image");
   const textFiles = references.filter(item => item.kind === "text");
   const primaryImage = images.find(item => item.id === primaryId) ?? images[0];
-  const [openPicker, setOpenPicker] = useState<ComposerPicker | null>(null);
-  const modelsOpen = openPicker === "model";
+  const [modelsOpen, setModelsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [modelNotice, setModelNotice] = useState<{ access: typeof quickAccess; text: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -114,7 +120,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   const briefInput = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const attach = useRef<HTMLButtonElement>(null);
-  const modeTrigger = useRef<HTMLButtonElement>(null);
+  const acceptedRing = useAcceptedReferenceRing();
   const modelTrigger = useRef<HTMLButtonElement>(null);
   const settings = useRef<HTMLDialogElement>(null);
   const settingsOpener = useRef<HTMLButtonElement | null>(null);
@@ -152,10 +158,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     if (focusOnOpen && ready) briefInput.current?.focus();
   }, [focusOnOpen, ready]);
   useLayoutEffect(() => {
-    if (!openPicker) return;
-    const trigger = (openPicker === "model" ? modelTrigger : modeTrigger).current;
-    const picker = document.getElementById(pickerIds[openPicker]);
-    const preferredWidthRem = openPicker === "model" ? 14.5 : 11.5;
+    if (!modelsOpen) return;
+    const trigger = modelTrigger.current;
+    const picker = document.getElementById(modelPickerId);
+    const preferredWidthRem = 14.5;
     const composer = trigger?.closest("section");
     if (!trigger || !picker || !composer) return;
 
@@ -184,7 +190,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       const availableBelow = maxBottom - belowStart;
       const availableAbove = aboveEnd - minTop;
       const preferredHeight = picker.scrollHeight + picker.offsetHeight - picker.clientHeight;
-      const above = availableBelow < preferredHeight && availableAbove > availableBelow;
+      // Keep the menu below its anchor when only its tail needs to scroll.
+      const usefulBelow = Math.max(16 * rootFontSize, preferredHeight - 3 * rootFontSize);
+      const above = availableBelow < Math.min(preferredHeight, usefulBelow) && availableAbove > availableBelow;
       const panelHeight = above ? availableAbove : availableBelow;
       picker.style.maxBlockSize = panelHeight + "px";
       picker.style.top = (above ? aboveEnd - picker.getBoundingClientRect().height : belowStart) + "px";
@@ -200,7 +208,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     function dismissOutside(event: Event) {
       if (!(event.target instanceof Node) || settings.current?.open ||
         trigger?.contains(event.target) || picker?.contains(event.target)) return;
-      setOpenPicker(null);
+      setModelsOpen(false);
     }
 
     positionPicker();
@@ -224,7 +232,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       document.removeEventListener("pointerdown", dismissOutside);
       document.removeEventListener("focusin", dismissOutside);
     };
-  }, [openPicker]);
+  }, [modelsOpen]);
   const draftExit = useGuestDraftExit({
     dirty: Boolean(prompt.trim() || quickTopic.trim() || hasManualEdits || format || languageChoice || references.length || preparing || quickResult),
     heading, guardDocument: !showQuickResult || hasManualEdits,
@@ -246,6 +254,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       const { items, issues } = await prepareBriefReferenceFiles(files, references);
       if (selection.current !== version) return;
       setReferences(current => [...current, ...items]);
+      if (items.length) acceptedRing.play();
       setReferenceIssues(issues);
       if (items.some(item => item.kind === "text")) setKeepTextFiles(false);
     } catch {
@@ -286,24 +295,26 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
   }
 
   function moveToStage(next: ManualStage) {
-    if (!ready || next === stage || settings.current?.open || busy.current || reading.current || quickPending) return;
+    if (!ready || next === stage || (next === "review" && !hasOpenedCopy) ||
+      settings.current?.open || busy.current || reading.current || quickPending) return;
     clearModelNotice();
-    setOpenPicker(null);
+    setModelsOpen(false);
     if (next !== "brief") quickClearCredential();
     setError("");
     focusStep.current = true;
+    if (next === "copy") setHasOpenedCopy(true);
     setStage(next);
   }
 
-  function togglePicker(picker: ComposerPicker) {
+  function toggleModelPicker() {
     if (!ready || settings.current?.open || busy.current || reading.current || quickPending) return;
-    if (picker === "model") clearModelNotice();
-    setOpenPicker(open => open === picker ? null : picker);
+    clearModelNotice();
+    setModelsOpen(open => !open);
   }
 
-  function closePicker(picker: ComposerPicker) {
-    setOpenPicker(null);
-    (picker === "model" ? modelTrigger : modeTrigger).current?.focus({ preventScroll: true });
+  function closeModelPicker() {
+    setModelsOpen(false);
+    modelTrigger.current?.focus({ preventScroll: true });
   }
 
   function chooseBriefModel(selection: NamedProviderSelection) {
@@ -311,14 +322,14 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       !quickAccess.selections.some(entry => entry.provider === selection.provider && entry.model === selection.model)) return;
     clearModelNotice();
     quickChoose({ providerId: selection.provider, modelId: selection.model });
-    closePicker("model");
+    closeModelPicker();
   }
 
   function openProviderSettings(opener: HTMLButtonElement) {
     const next = settings.current;
     if (!ready || !next || next.open || quickPending || busy.current || reading.current) return;
     clearModelNotice();
-    setOpenPicker(null);
+    setModelsOpen(false);
     quickClearCredential();
     settingsOpener.current = opener;
     setSettingsOpen(true);
@@ -358,7 +369,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
 
   function generateOrNotify() {
     if (!ready || settings.current?.open || busy.current || reading.current || quickPending) return;
-    setOpenPicker(null);
+    setModelsOpen(false);
     if (quickResult) { setShowManualAfterSend(false); return; }
     if (!quickSelected) {
       const message = hasVerifiedModels ? "Choose a model first." :
@@ -454,19 +465,20 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
         beforeIntro={
-          <ol className={styles.steps} aria-label="Release progress" role="list">
-            <li aria-current={stage === "brief" ? "step" : undefined}><span aria-hidden="true">01</span>Brief</li>
-            <li aria-current={stage === "copy" ? "step" : undefined}>
-              {stage === "brief" ? (
-                <button type="button" className={styles.manualStep}
-                  aria-description="Write your own release copy without a model"
-                  disabled={!ready || saving || preparing || quickPending || settingsOpen}
-                  onClick={() => moveToStage("copy")}>
-                  <span aria-hidden="true">02</span>Titles &amp; copy
+          <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
+            {manualSteps.map(([step, number, label]) => (
+              <li key={step} aria-current={stage === step ? "step" : undefined}>
+                <button type="button" className={styles.manualStep} tabIndex={stage === step ? -1 : undefined}
+                  aria-description={step === "copy" && stage === "brief" ? "Write your own release copy without a model"
+                    : step === "review" && !hasOpenedCopy ? "Open Titles & copy first" : undefined}
+                  disabled={!ready || saving || preparing || quickPending || settingsOpen ||
+                    (step === "review" && !hasOpenedCopy)}
+                  onClick={() => moveToStage(step)}>
+                  <span className={styles.stepNumber} aria-hidden="true">{number}</span>
+                  <span className={styles.stepLabel}>{label}</span>
                 </button>
-              ) : <><span aria-hidden="true">02</span>Titles &amp; copy</>}
-            </li>
-            <li aria-current={stage === "review" ? "step" : undefined}><span aria-hidden="true">03</span>Review &amp; export</li>
+              </li>
+            ))}
           </ol>
         }
         title={stage === "brief" ? "What are you releasing?" : stage === "copy" ? "Titles & copy" : "Review & export"}
@@ -475,6 +487,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           if (busy.current || quickPending) event.preventDefault();
           else draftExit.guardExit(event, href);
         }}>
+        {stage === "brief" && <StudioHalftone />}
         {draftExit.prompt}
         {stage === "brief" ? <>
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
@@ -492,35 +505,16 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
           </div>
           <div className={styles.toolbar} data-inline-send={quickSelected && !quickResult ? "" : undefined} onKeyDown={event => {
-            if (event.key !== "Escape" || !openPicker || !(event.target instanceof HTMLElement)) return;
-            const trigger = (openPicker === "model" ? modelTrigger : modeTrigger).current;
-            if (event.target !== trigger && !event.target.closest("#" + pickerIds[openPicker])) return;
+            if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement)) return;
+            if (event.target !== modelTrigger.current && !event.target.closest("#" + modelPickerId)) return;
             event.preventDefault();
             event.stopPropagation();
-            closePicker(openPicker);
+            closeModelPicker();
           }}>
             <div className={styles.generationControls}>
-              <button ref={modeTrigger} type="button" className={styles.modeButton} aria-label="Generation mode: Quick"
-                aria-expanded={openPicker === "mode"} aria-controls={pickerIds.mode}
-                disabled={!ready || preparing || quickPending || saving || Boolean(quickResult)} onClick={() => togglePicker("mode")}>
-                Quick
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
-                  strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
-              </button>
-              <section id={pickerIds.mode} className={styles.modePicker} hidden={openPicker !== "mode"} aria-label="Generation mode">
-                <button type="button" className={styles.modeOption} aria-pressed="true" onClick={() => closePicker("mode")}>
-                  Quick
-                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor"
-                    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-7" /></svg>
-                </button>
-                <button type="button" className={styles.modeOption} aria-label="Deep" aria-describedby="studio-brief-mode-deep-status" disabled>
-                  <span>Deep</span>
-                  <span id="studio-brief-mode-deep-status">Not available yet</span>
-                </button>
-              </section>
               <button ref={modelTrigger} type="button" className={styles.modelButton} aria-expanded={modelsOpen}
-                aria-controls={pickerIds.model} aria-label={selectedModelLabel ? `Choose model, selected ${selectedModelLabel}` : undefined}
-                disabled={!ready || preparing || quickPending || saving || Boolean(quickResult)} onClick={() => togglePicker("model")}>
+                aria-controls={modelPickerId} aria-label={selectedModelLabel ? `Choose model, selected ${selectedModelLabel}` : undefined}
+                disabled={!ready || preparing || quickPending || saving || Boolean(quickResult)} onClick={toggleModelPicker}>
                 <span>{selectedModelLabel ?? "Choose model"}</span>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
                   strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
@@ -591,9 +585,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             accept={briefReferenceAccept} multiple disabled={!ready || preparing} aria-describedby="studio-reference-help"
             onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = "";
               void chooseReferences(files); }} />
-          <button ref={attach} type="button" className={styles.attachmentButton} onClick={() => fileInput.current?.click()}
-            disabled={!ready || preparing} aria-describedby="studio-reference-help">
+          <button ref={attach} type="button" className={styles.attachmentButton + " " + studioReferenceFeedbackTarget}
+            onClick={() => fileInput.current?.click()} disabled={!ready || preparing} aria-describedby="studio-reference-help">
             Attach files
+            <AcceptedReferenceRing revision={acceptedRing.revision} />
           </button>
           {references.length > 0 && <ul role="list" className={styles.referenceList} aria-label="Attached files">
             {references.map(item => {
@@ -648,7 +643,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
             {saving ? "Saving draft…" : "Save draft on this device"}
           </button>}
           onFieldChange={(field, value) => setManualCopy(current => ({ ...current, [field]: value }))}
-          onBack={() => moveToStage(stage === "review" ? "copy" : "brief")} onReview={() => moveToStage("review")} />}
+          onBackToCopy={() => moveToStage("copy")} onReview={() => moveToStage("review")} />}
 
         <dialog ref={settings} className={styles.review} aria-labelledby="studio-provider-settings"
           onClose={() => {

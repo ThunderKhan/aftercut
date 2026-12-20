@@ -94,6 +94,28 @@ export function BriefModelPicker({
           );
         })}
       </div>
+      <fieldset className={styles.modeField}>
+        <legend className="sr-only">Generation mode</legend>
+        <div className={styles.modes}>
+          <label className={styles.mode}>
+            <input className="sr-only" type="radio" name="studio-brief-generation-mode" value="quick"
+              defaultChecked disabled={disabled} />
+            <span className={styles.modeFace}>
+              <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"
+                strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-7" /></svg>
+              Quick
+            </span>
+          </label>
+          <label className={styles.mode}>
+            <input className="sr-only" type="radio" name="studio-brief-generation-mode" value="deep" disabled
+              aria-labelledby="studio-brief-deep-label" aria-describedby="studio-brief-deep-status" />
+            <span className={styles.modeFace}>
+              <span id="studio-brief-deep-label">Deep</span>
+              <span className={styles.modeStatus} id="studio-brief-deep-status">Not available yet</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
     </section>
   );
 }

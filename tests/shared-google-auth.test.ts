@@ -136,7 +136,7 @@ test("public Studio admits two independent verified Google accounts and preserve
     expect(payload).not.toContain(providerTokenSentinel);
     expect(payload).not.toContain(upstreamRefresh);
     expect(result.cookies.getAll().every(c => c.name.startsWith(prefix))).toBe(true);
-    expect(await (await restrictedStatus(cookieHeader(result))).json()).toEqual({ signedIn: true, access: "studio" });
+    expect(await (await restrictedStatus(cookieHeader(result))).json()).toEqual({ signedIn: true, access: "studio", account: { name: null, avatarUrl: null } });
   }
   expect(mockPaths().filter(path => path === "/auth/v1/token")).toHaveLength(3);
   expect(mockPaths().every(path => ["/auth/v1/token", "/auth/v1/user"].includes(path))).toBe(true);
@@ -180,7 +180,7 @@ test("narrowing to restricted Google immediately stops recognizing a public-only
   const r = await complete((await begin()).cookie);
   expect(r.headers.get("location")).toBe("/studio");
   const cookie = ownerAndGuestCookies + "; " + cookieHeader(r);
-  expect(await (await restrictedStatus(cookie)).json()).toEqual({ signedIn: true, access: "studio" });
+  expect(await (await restrictedStatus(cookie)).json()).toEqual({ signedIn: true, access: "studio", account: { name: null, avatarUrl: null } });
   vi.stubEnv("AFTERCUT_AUTH_PREVIEW", "restricted-google-v1");
   const status = await restrictedStatus(cookie);
   expect(await status.json()).toEqual({ signedIn: false });
@@ -280,7 +280,7 @@ test.each([
   expect(changes.every(c => c.name.startsWith(prefix + "-") && c.name.includes("code-verifier") && c.maxAge === 0)).toBe(true);
   expect(http).toHaveBeenCalledTimes(calls);
   const status = await restrictedStatus(active);
-  expect(await status.json()).toEqual({ signedIn: true, access: "studio" });
+  expect(await status.json()).toEqual({ signedIn: true, access: "studio", account: { name: null, avatarUrl: null } });
   expect(mockPaths().slice(calls)).toEqual(["/auth/v1/user"]);
 });
 
@@ -298,7 +298,7 @@ test("a provider exchange error does not promote or unset the existing browser s
   const changes = result.cookies.getAll();
   expect(changes.length).toBeGreaterThan(0);
   expect(changes.every(c => c.name.startsWith(prefix + "-") && c.name.includes("code-verifier") && c.maxAge === 0)).toBe(true);
-  expect(await (await restrictedStatus(active)).json()).toEqual({ signedIn: true, access: "studio" });
+  expect(await (await restrictedStatus(active)).json()).toEqual({ signedIn: true, access: "studio", account: { name: null, avatarUrl: null } });
 });
 
 test("session status refuses malformed browser storage without contacting the upstream", async () => {
@@ -371,7 +371,7 @@ test("Studio-only identity status revalidates the user, and sign-out preserves u
   const result = await sessionStatus(new NextRequest(previewOrigin + "/auth/session-status", {
     headers: { host: headers.host, "sec-fetch-site": "same-origin", cookie: header },
   }));
-  expect(await result.json()).toEqual({ signedIn: true, access: "studio" });
+  expect(await result.json()).toEqual({ signedIn: true, access: "studio", account: { name: null, avatarUrl: null } });
   expect(result.headers.get("cache-control")).toContain("no-store");
 
   const signedOut = await signout(new NextRequest(previewOrigin + "/auth/signout", {

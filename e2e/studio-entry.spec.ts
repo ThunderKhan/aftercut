@@ -54,7 +54,8 @@ for (const { width, height } of [
     await expect(steps.getByRole("listitem")).toHaveText(["01Brief", "02Titles & copy", "03Review & export"]);
     await expect(steps.locator("[aria-current=step]")).toHaveText(/Brief/);
     const manualStep = steps.getByRole("button", { name: "Titles & copy", exact: true });
-    await expect(steps.locator("button, a")).toHaveCount(1);
+    await expect(steps.getByRole("button")).toHaveCount(3);
+    await expect(steps.getByRole("button", { name: "Review & export", exact: true })).toBeDisabled();
     await expect(manualStep).toBeEnabled();
     await expect(manualStep).toHaveAccessibleDescription("Write your own release copy without a model");
     expect(await steps.locator("li").evaluateAll(items => items.map(item => getComputedStyle(item, "::before").content)))

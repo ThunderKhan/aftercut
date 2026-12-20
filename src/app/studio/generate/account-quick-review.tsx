@@ -7,6 +7,7 @@ import { saveApprovedCopyAsBrowserDraft } from "@/browser/guest-project-create-s
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleaseSteps, type KitStage } from "@/browser/release-steps";
 import { ReleasePreview } from "@/browser/release-preview";
+import { StudioCopyToast, useStudioCopyToast } from "@/browser/studio-micro-feedback";
 import { TitleAudition } from "@/browser/title-audition";
 import audition from "@/browser/title-audition.module.css";
 import workbench from "@/browser/release-workbench.module.css";
@@ -60,6 +61,7 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
   const [{ draft, hadApproval }, setReview] = useState(() => ({ draft: initialEditorialDraft(kit), hadApproval: false }));
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
+  const copyToast = useStudioCopyToast();
   const [copyField, setCopyField] = useState<PublicCopyField>("kit");
   const [manualCopy, setManualCopy] = useState<{ revision: string; field: PublicCopyField; text: string } | null>(null);
   const actionSequence = useRef(0);
@@ -94,6 +96,7 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
     actionSequence.current += 1;
     setStatus("");
     setManualCopy(null);
+    copyToast.clear();
   }
 
   function edit(patch: Partial<EditorialFields>) {
@@ -133,7 +136,9 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
     }
     try {
       await navigator.clipboard.writeText(text);
-      if (sequence === actionSequence.current) setStatus("Copied " + publicCopyFieldNames[field]);
+      if (sequence !== actionSequence.current) return;
+      if (field === "title" || field === "description") copyToast.show(field);
+      else setStatus("Copied " + publicCopyFieldNames[field]);
     } catch {
       if (sequence !== actionSequence.current) return;
       setManualCopy({ revision: draft.revision, field, text });
@@ -170,6 +175,7 @@ export function AccountQuickReview({ kit }: { kit: GeneratedKit }) {
 
   return (
     <section className={styles.review + " " + audition.review} aria-label="Edit and approve this release">
+      <StudioCopyToast field={copyToast.field} />
       <ReleaseSteps steps={["copy", "preview", "review"]} current={stage} onChange={navigate} />
       <div className={styles.reviewHeading}>
         <h2 ref={heading} tabIndex={-1}>

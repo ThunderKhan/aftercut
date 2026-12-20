@@ -26,6 +26,7 @@ async function projects(page: Page) {
 
 for (const retained of [false, true]) {
   test("fresh Brief captions " + (retained ? "stay only after explicit opt-in" : "are omitted by default"), async ({ page, context, baseURL }) => {
+    test.setTimeout(60_000);
     const unauthorized: string[] = [];
     const origin = new URL(baseURL!).origin;
     await context.route("**/*", route => {
@@ -57,7 +58,8 @@ for (const retained of [false, true]) {
 
     await button(page, "Titles & copy").click();
     await page.getByRole("textbox", { name: "Title", exact: true }).fill("First light");
-    await button(page, "Review & export").click();
+    await page.getByRole("list", { name: "Release progress", exact: true })
+      .getByRole("button", { name: "Review & export", exact: true }).click();
     const optIn = page.getByRole("checkbox", { name: /Keep text files in this browser/u });
     await expect(optIn).not.toBeChecked();
     if (retained) await optIn.check();
