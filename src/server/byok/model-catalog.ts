@@ -1,5 +1,7 @@
 import "server-only";
 
+import { reviewedOpenRouterRoute } from "@/services/generation/provider-catalog";
+
 import { readGroqCatalog } from "./groq-model-catalog";
 import { readBoundedJson } from "./json-body";
 
@@ -16,10 +18,58 @@ function zero(value: unknown) {
 }
 function pricedFree(value: unknown) {
   const item = object(value);
-  return !!item && zero(item.prompt) && zero(item.completion) && zero(item.request) && Object.values(item).every(zero);
+  // OpenRouter documents that an omitted per-request price is zero.
+  // Only its known non-charge discount metadata may be numeric zero.
+  if (!item || !zero(item.prompt) || !zero(item.completion)) return false;
+  return Object.entries(item).every(([field, value]) => {
+    if (field === "discount") return value === 0 || zero(value);
+    return ["prompt", "completion", "request", "image"].includes(field) && zero(value);
+  });
 }
 function includes(value: unknown, entry: string) {
   return Array.isArray(value) && value.includes(entry);
+}
+
+const openRouterEndpointUrl = "https://openrouter.ai/api/v1/models/" + reviewedOpenRouterRoute.model + "/endpoints";
+const openRouterZdrUrl = "https://openrouter.ai/api/v1/endpoints/zdr";
+
+async function openRouterCatalog(url: string, signal: AbortSignal, transport: typeof fetch, cap: number, key?: string) {
+  const response = await transport(url, { method: "GET", cache: "no-store", redirect: "error", credentials: "omit",
+    referrerPolicy: "no-referrer", signal, headers: { Accept: "application/json", ...(key ? { Authorization: "Bearer " + key } : {}) } });
+  if (!response.ok || response.redirected || signal.aborted) {
+    void response.body?.cancel().catch(() => {});
+    return undefined;
+  }
+  return object(await readBoundedJson(response, cap, signal))?.data;
+}
+
+function matchesOpenRouterEndpoint(raw: unknown, limit: number, strictZdr: boolean) {
+  if (!Array.isArray(raw) || raw.length > limit) return false;
+  const endpoint = reviewedOpenRouterRoute;
+  // The provider's routing slugs match prefixes. Do not issue an allowance if
+  // that prefix can address more than the single qualified variant.
+  const matches = raw.map(object).filter(row => row && typeof row.tag === "string" &&
+    row.tag.startsWith(endpoint.endpoint) &&
+    (!strictZdr || row.model_id === endpoint.model || typeof row.model_id !== "string"));
+  const row = matches.length === 1 ? matches[0] : undefined;
+  return row?.tag === endpoint.endpoint && row.model_id === endpoint.model &&
+    row.provider_name === endpoint.reportedProvider && row.status === 0 && (row.service_tier === null || row.service_tier === undefined) &&
+    (strictZdr ? row.safety_retention === false : (row.safety_retention === undefined || row.safety_retention === false)) &&
+    pricedFree(row.pricing) && ["structured_outputs", "response_format", "max_tokens", "reasoning", "include_reasoning"]
+      .every(parameter => includes(row.supported_parameters, parameter));
+}
+
+/** Public metadata only: no key, cost, generated content, or attested guardrail follows from it. */
+export async function openRouterHasExactStrictZdrRoute(caller: AbortSignal, transport: typeof fetch = fetch) {
+  if (caller.aborted) return false;
+  const signal = AbortSignal.any([caller, AbortSignal.timeout(3_000)]);
+  try {
+    // The current public multi-model catalog has over 1,100 entries.
+    const data = await openRouterCatalog(openRouterZdrUrl, signal, transport, 4 * 1024 * 1024);
+    return !signal.aborted && matchesOpenRouterEndpoint(data, 2_000, true);
+  } catch {
+    return false;
+  }
 }
 
 /** Metadata check only; caller must first bind the owner, credential and exact no-charge grant. */
@@ -77,25 +127,12 @@ export async function catalogListsQualifiedModel(
 ): Promise<boolean> {
   if (caller.aborted || !/^[!-~]{8,256}$/u.test(key)) return false;
   if (provider !== "openrouter") return (await readGroqOrGeminiModelIds(provider, key, caller, transport))?.includes(model) ?? false;
-  const signal = AbortSignal.any([caller, AbortSignal.timeout(4000)]);
-  const headers = { Accept: "application/json", Authorization: "Bearer " + key };
-  async function read(url: URL) {
-    const response = await transport(url, { method: "GET", cache: "no-store", redirect: "error", headers, signal });
-    if (!response.ok || response.redirected || signal.aborted) {
-      void response.body?.cancel().catch(() => {});
-      return undefined;
-    }
-    return object(await readBoundedJson(response, 1024 * 1024, signal));
-  }
+  if (model !== reviewedOpenRouterRoute.model || endpoint !== reviewedOpenRouterRoute.endpoint) return false;
+  const signal = AbortSignal.any([caller, AbortSignal.timeout(4_000)]);
   try {
-    if (!endpoint || !/^[a-z0-9_.-]+\/[a-z0-9_.-]+:free(?![\s\S])/u.test(model)) return false;
-    const url = new URL("https://openrouter.ai/api/v1/models/" + model + "/endpoints");
-    const data = object((await read(url))?.data);
-    if (!data || data.id !== model || !Array.isArray(data.endpoints) || data.endpoints.length > 128 || signal.aborted) return false;
-    const rows = data.endpoints.map(object).filter(row => row?.tag === endpoint);
-    const row = rows[0];
-    return rows.length === 1 && !!row && row.model_id === model && pricedFree(row.pricing) &&
-      includes(row.supported_parameters, "structured_outputs");
+    const data = object(await openRouterCatalog(openRouterEndpointUrl, signal, transport, 1024 * 1024, key));
+    return !signal.aborted && data?.id === model && matchesOpenRouterEndpoint(data.endpoints, 128, false) &&
+      await openRouterHasExactStrictZdrRoute(signal, transport);
   } catch {
     return false;
   }

@@ -238,7 +238,8 @@ function configuredPorts(cfg: Configuration): OrdinaryByokReviewPorts {
       // begin() resolves after commit. A timeout, failed COMMIT, or provider
       // ambiguity is never retried and never refunds an admission.
       if (!key || attempt.signal.aborted || JSON.stringify(permitFor(attempt)) !== JSON.stringify(policy)) return null;
-      const received = await callPreparedProviderOnce(prepared, key, attempt.signal);
+      const received = await callPreparedProviderOnce(prepared, key, attempt.signal,
+        () => !attempt.signal.aborted && JSON.stringify(permitFor(attempt)) === JSON.stringify(policy));
       if (received.state !== "valid" || received.adapter.provider !== attempt.selection.provider ||
           received.adapter.model !== attempt.selection.model) return null;
       const account = { scope: "account", id: attempt.actor.accountId } as const;

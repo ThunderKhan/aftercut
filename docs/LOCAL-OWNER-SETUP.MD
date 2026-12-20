@@ -121,10 +121,10 @@ files. Do not enable cloud asset upload, deletion, publishing or Relay from here
 Choose just one pair from the [account provider guide](BYOK-OWNER-PREVIEW.MD)
 and [adapter evidence](evidence/providers/MULTI-PROVIDER-QUICK.MD). The configured
 runner can consider Groq `openai/gpt-oss-20b`, Google Gemini
-`gemini-3.8-flash` or OpenRouter `openai/gpt-oss-20b:free` only with the
+`gemini-3.8-flash` or OpenRouter `z-ai/glm-5.3:free` only with the
 matching owner grant. The exact model, key binding, account-specific zero-charge
 eligibility and data terms must be verified; OpenRouter additionally requires
-the exact approved free route and matching receipt. xAI/Grok is not eligible for
+the exact Decart `decart/fp4` route, an operator-attested strict-ZDR-only account/key, and a matching free receipt. xAI/Grok is not eligible for
 this no-charge dispatch. Direct OpenAI, Anthropic, NVIDIA and Custom are not
 active connectors. A catalog row, a saved key, a displayed logo or a `:free`
 suffix is not qualification.

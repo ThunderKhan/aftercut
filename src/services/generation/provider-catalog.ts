@@ -4,11 +4,14 @@ export const providerIds = ["xai", "google", "groq", "openrouter", "openai", "an
 export type ProviderId = (typeof providerIds)[number];
 
 const quick = "quick-text-json";
+export const reviewedOpenRouterRoute = {
+  model: "z-ai/glm-5.3:free", endpoint: "decart/fp4", reportedProvider: "Decart",
+} as const;
 export const namedModels = {
   xai: { id: "grok-4.7", displayName: "Grok 4.7", developer: "xai", capability: quick },
   google: { id: "gemini-3.8-flash", displayName: "Gemini 3.8 Flash", developer: "google", capability: quick },
   groq: { id: "openai/gpt-oss-20b", displayName: "GPT-OSS 20B", developer: "openai", capability: quick },
-  openrouter: { id: "openai/gpt-oss-20b:free", displayName: "GPT-OSS 20B (free variant)", developer: "openai", capability: quick },
+  openrouter: { id: reviewedOpenRouterRoute.model, displayName: "GLM 5.3 (free)", developer: "z-ai", capability: quick },
 } as const;
 
 export const providerSelection = z.discriminatedUnion("provider", [

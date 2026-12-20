@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { providerSelection } from "@/services/generation/provider-catalog";
+import { providerSelection, reviewedOpenRouterRoute } from "@/services/generation/provider-catalog";
 
 export const providerLimits = {
   keyFingerprint: z.string().regex(/^[a-f0-9]{64}$/u),
@@ -20,9 +20,11 @@ export const providerGrant = z.strictObject({
   ...providerLimits,
   openRouter: z.strictObject({
     sharedFreeRoutingOnly: z.literal(true),
-    // An independently reviewed provider slug, never a URL or browser field.
-    endpoint: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,47}(?:\/[a-z0-9][a-z0-9_-]{0,47})?$/u),
-    reportedProvider: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ()_./-]{0,79}$/u),
+    // Operator attestation for this key: the All other models privacy scope
+    // is ZDR only, not the self-serve Allow Safety Retention default.
+    strictZdrOnly: z.literal(true),
+    endpoint: z.literal(reviewedOpenRouterRoute.endpoint),
+    reportedProvider: z.literal(reviewedOpenRouterRoute.reportedProvider),
   }).optional(),
 }).refine(policy => policy.maxPromptTokens + policy.maxCompletionTokens <= policy.maxCombinedTokens)
   .refine(policy => {

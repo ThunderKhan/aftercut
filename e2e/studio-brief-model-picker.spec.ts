@@ -76,9 +76,9 @@ for (const { width, theme } of [
     expect(await layout()).toEqual(before);
     await expect(review).toBeHidden();
     const statusText = "No models available";
-    const availabilityNotice = picker.getByRole("status").filter({ hasText: statusText });
+    const availabilityNotice = page.locator("#studio-brief-model-status");
     await expect(availabilityNotice).toHaveCount(1);
-    await expect(availabilityNotice).toBeVisible();
+    await expect(availabilityNotice).toHaveClass("sr-only");
     await expect(availabilityNotice).toHaveText(statusText);
     await expect(picker).toHaveAccessibleDescription(statusText);
     await expect(picker.getByRole("textbox")).toHaveCount(0);
@@ -93,7 +93,7 @@ for (const { width, theme } of [
       { provider: "Google Gemini", model: "Gemini 3.8 Flash", id: "gemini-3.8-flash", mark: "brief-gemini.svg" },
       { provider: "Groq", model: "GPT-OSS 20B", id: "openai/gpt-oss-20b", mark: "brief-groq.svg" },
       {
-        provider: "OpenRouter", model: "GPT-OSS 20B (free variant)", id: "openai/gpt-oss-20b:free",
+        provider: "OpenRouter", model: "GLM 5.3 (free)", id: "z-ai/glm-5.3:free",
         mark: theme === "light" ? "openrouter-grape.svg" : "openrouter-volt.svg",
       },
     ] as const;
@@ -106,7 +106,7 @@ for (const { width, theme } of [
       await expect(group.getByRole("button")).toHaveCount(1);
       await expect(option).toBeVisible();
       await expect(option).toBeDisabled();
-      await expect(option).toHaveAccessibleDescription(id + " Unavailable");
+      await expect(option).toHaveAccessibleDescription(provider + " " + id + " Unavailable");
       await expect(option.getByText("Unavailable", { exact: true })).toHaveClass("sr-only");
       await expect(group.getByText(id, { exact: true })).toBeVisible();
       const logo = heading.locator("img");
@@ -213,14 +213,14 @@ test("the narrow Studio model picker preserves full labels at 200% text zoom", a
   expect(windowFit.fitsContents).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(documentWidth);
 
-  for (const [name, id] of [
-    ["Gemini 3.8 Flash", "gemini-3.8-flash"],
-    ["GPT-OSS 20B", "openai/gpt-oss-20b"],
-    ["GPT-OSS 20B (free variant)", "openai/gpt-oss-20b:free"],
+  for (const [provider, name, id] of [
+    ["Google Gemini", "Gemini 3.8 Flash", "gemini-3.8-flash"],
+    ["Groq", "GPT-OSS 20B", "openai/gpt-oss-20b"],
+    ["OpenRouter", "GLM 5.3 (free)", "z-ai/glm-5.3:free"],
   ] as const) {
     const option = picker.getByRole("button", { name, exact: true });
     await expect(option).toBeDisabled();
-    await expect(option).toHaveAccessibleDescription(id + " Unavailable");
+    await expect(option).toHaveAccessibleDescription(provider + " " + id + " Unavailable");
     expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     for (const value of [name, id]) {
       const text = option.getByText(value, { exact: true });
@@ -290,7 +290,7 @@ test("a missing local provider mark does not replace its identity or break picke
   const option = group.getByRole("button", { name: "GPT-OSS 20B", exact: true });
   await expect(option).toBeVisible();
   await expect(option).toBeDisabled();
-  await expect(option).toHaveAccessibleDescription("openai/gpt-oss-20b Unavailable");
+  await expect(option).toHaveAccessibleDescription("Groq openai/gpt-oss-20b Unavailable");
   await expect(group.getByText("openai/gpt-oss-20b", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Release prompt", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");

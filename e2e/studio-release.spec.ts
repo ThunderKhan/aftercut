@@ -108,7 +108,7 @@ test("Settings refresh distinguishes grants, discovered models and missing keys 
   const checked: string[] = [];
   const attempts: string[] = [];
   const grant = { provider: "groq", model: "openai/gpt-oss-20b" };
-  const other = { provider: "openrouter", model: "openai/gpt-oss-20b:free" };
+  const other = { provider: "openrouter", model: "z-ai/glm-5.3:free" };
   const ids = ["groq", "openrouter"];
   const bindings = ids.map(provider => ({
     provider, status: "configured", version: 1, fingerprint: "1".repeat(16), updatedAt: "2026-06-01T12:00:00Z",
