@@ -1,0 +1,24 @@
+.page {
+  color: var(--ink, CanvasText);
+  background: var(--canvas, Canvas);
+  min-block-size: 100svh;
+  padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 5vw, 3rem);
+}
+.content { inline-size: min(100%, 32rem); margin: 0 auto; }
+.content > * + * { margin-block-start: 1rem; }
+.content h1 { font-size: clamp(1.875rem, 4vw, 2.5rem); line-height: 1.1; }
+.content h2 { font-size: 1.125rem; }
+.content form { display: grid; gap: .75rem; margin-block-start: .875rem; }
+.content section { border-block-start: 1px solid var(--studio-rule, GrayText); padding-block-start: 1.125rem; }
+.content label { display: grid; gap: .375rem; }
+.content input {
+  inline-size: 100%; min-block-size: 2.75rem; font: inherit; color: inherit;
+  background: transparent; border: 1px solid var(--studio-rule, GrayText); border-radius: .5rem; padding: .5rem .75rem;
+}
+.content button {
+  min-block-size: 2.75rem; justify-self: start; padding: .5rem 1rem;
+  border-radius: .5rem; border: 1px solid currentColor; font: inherit; font-weight: 600;
+}
+.content a { text-decoration: underline; text-underline-offset: .22em; }
+.content input:focus-visible, .content a:focus-visible, .content button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.hint { color: var(--muted, GrayText); font-size: .875rem; }
