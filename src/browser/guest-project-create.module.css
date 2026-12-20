@@ -167,25 +167,6 @@
 
 }
 
-.generationContext {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .1rem .9rem;
-  padding-block-start: .25rem;
-  border-block-start: 1px solid var(--studio-rule);
-}
-.generationContext > details { min-inline-size: 0; margin-block-end: 0; }
-.generationContext > details[open] { flex-basis: 100%; }
-.submittedTopic { color: var(--secondary); font-size: .875rem; }
-.submittedTopic summary {
-  min-block-size: 2.75rem;
-  padding-block: .6rem;
-  cursor: pointer;
-}
-.submittedTopic summary:hover { text-decoration: underline; text-underline-offset: .18em; }
-.submittedTopic p { overflow-wrap: anywhere; padding-block-end: .55rem; }
-
 .steps {
   --step-inset: .25rem;
   --step-position: 0%;

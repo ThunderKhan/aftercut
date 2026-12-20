@@ -8,7 +8,6 @@ import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefExactBackdrop, BriefExactOutline } from "@/browser/brief-exact-shaders";
-import { BriefGenerationDetails } from "@/browser/brief-generation-details";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
 import { BriefModelPicker, studioModelAccessCardId } from "@/browser/brief-model-picker";
 import {
@@ -90,7 +89,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
     pending: quickPending, problem: quickProblem, providerName: quickProviderName,
     refreshingSelectedAccess: quickRefreshingAccess,
-    result: quickResult, resultInput: quickResultInput, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
+    result: quickResult, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
     sendFromStudio: quickSendFromStudio, setProblem: quickSetProblem, setSingleUse: quickSetSingleUse,
     setTopic: quickSetTopic, stopWaiting: quickStopWaiting,
     topic: quickTopic, usingSaved: quickUsingSaved,
@@ -585,13 +584,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                 onTitleSummary: setGeneratedTitle,
                 ...(primaryImage ? { reference: { id: primaryImage.id, artwork: <ReferenceStill blob={primaryImage.prepared.resized} /> } } : {}),
               }} />
-              <div className={styles.generationContext}>
-                {quickResultInput && <details className={styles.submittedTopic}>
-                  <summary>Submitted topic</summary>
-                  <p dir="auto">{quickResultInput.topic}</p>
-                </details>}
-                <BriefGenerationDetails receipt={quickResult.generation} theme={quickScheme} />
-              </div>
               {hasManualEdits && !quickProblem && <button className="guest-quiet" type="button" onClick={openManualCopy}>
                 Back to titles &amp; copy
               </button>}

@@ -63,20 +63,9 @@ test("approved generated copy can become an independent unapproved browser draft
   expect(posts).toHaveLength(1);
   expect(JSON.stringify(posts)).not.toContain(privateBrief);
   expect(JSON.stringify(posts)).not.toContain(privateFile);
-  const summary = page.getByText("Generation details", { exact: true });
-  await expect(summary).toBeVisible();
-  const disclosure = page.locator("details").filter({ has: summary });
-  await expect(disclosure).toHaveJSProperty("open", false);
-  await summary.press("Enter");
-  await expect(summary).toBeFocused();
-  await expect(disclosure).toHaveJSProperty("open", true);
-  for (const value of ["Inference host", "Groq", "Model developer", "OpenAI", grant.model, "137 ms", "Input tokens", "Output tokens", "0", "44"]) {
-    await expect(disclosure.getByText(value, { exact: true })).toBeVisible();
+  for (const omitted of ["Submitted topic", "Generation details", "137 ms", "Input tokens", "Output tokens"]) {
+    await expect(page.getByText(omitted, { exact: true })).toHaveCount(0);
   }
-  for (const forbidden of [privateBrief, privateFile, publicTopic, fixture.generation.id, accountStamp]) {
-    await expect(disclosure).not.toContainText(forbidden);
-  }
-  await summary.press("Enter");
 
   await page.getByLabel("Selected title", { exact: true }).fill(selectedTitle);
   await page.getByLabel("Description", { exact: true }).fill(editedDescription);
@@ -125,20 +114,31 @@ test("approved generated copy can become an independent unapproved browser draft
   expect(denied).toEqual([]);
 });
 
-test("generation details omit missing receipt metrics", async ({ page, context }) => {
+test("returned copy keeps submitted topics and generation receipts out of the editor", async ({ page, context }) => {
   test.setTimeout(90_000);
-  const { origin, posts, denied, grant } = await mountQuickGeneration(context);
+  const { origin, posts, denied, grant } = await mountQuickGeneration(context, undefined, { ordinary: true });
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(origin + "/studio");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await chooseQuickFixtureModel(page);
-  await page.getByRole("textbox", { name: "Public topic", exact: true }).fill(publicTopic);
+  await button("Choose model").click();
+  const picker = page.getByRole("region", { name: "Choose a model", exact: true });
+  await picker.getByRole("button", { name: "GPT-OSS 20B", exact: true }).click();
+  const editor = page.getByRole("textbox", { name: "Public topic", exact: true });
+  await editor.fill(publicTopic);
   await button("Send to Groq and generate").click();
-  const summary = page.getByText("Generation details", { exact: true });
-  await summary.press("Enter");
-  const disclosure = page.locator("details").filter({ has: summary });
-  await expect(disclosure.getByText(grant.model, { exact: true })).toBeVisible();
-  await expect(disclosure.getByText(/Recorded duration|Input tokens|Output tokens/u)).toHaveCount(0);
+  const generated = page.getByRole("region", { name: "Edit and approve this release" });
+  await expect(generated.getByRole("textbox", { name: "Selected title", exact: true })).toBeEditable();
+  await generated.getByRole("button", { name: "Review & export", exact: true }).click();
+  await expect(generated.getByRole("button", { name: "Approve for export", exact: true })).toBeVisible();
+  for (const omitted of ["Submitted topic", "Generation details"]) {
+    await expect(page.getByText(omitted, { exact: true })).toHaveCount(0);
+  }
+  await expect(page.getByText(/^Generated for\b/i)).toHaveCount(0);
+  for (const internal of [grant.model, publicTopic]) {
+    await expect(generated.getByText(internal, { exact: true })).toHaveCount(0);
+  }
+  await page.getByRole("list", { name: "Release progress" }).getByRole("button", { name: "Brief", exact: true }).click();
+  await expect(editor).toHaveValue(publicTopic);
   expect(posts).toHaveLength(1);
   expect(denied).toEqual([]);
 });
