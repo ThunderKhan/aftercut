@@ -2,21 +2,33 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ThemeSwitch } from "./theme-switch";
+import { StudioRailToggle } from "./studio-rail-toggle";
+import { StudioNewReleaseShortcut } from "./studio-new-release-shortcut";
+import { StudioAccountProvider, StudioProfileMenu } from "./studio-profile-menu";
+import { StudioRailLucidePaths, type StudioRailLucideIcon } from "./studio-rail-icons";
 
 import styles from "./studio-workspace.module.css";
 
-type Surface = "projects" | "new" | "project" | "account" | "generate" | "settings";
-type Destination = "projects" | "account" | "generate" | "settings" | "help" | "login";
-type ProjectExit = ComponentProps<typeof Link>["onNavigate"];
+type Surface = "projects" | "new" | "project" | "account" | "generate" | "settings" | "profile";
+type NavigationEvent = Parameters<NonNullable<ComponentProps<typeof Link>["onNavigate"]>>[0];
+type ProjectExit = (event: NavigationEvent, href: string) => void;
 
-const destinations = {
-  projects: { label: "Projects", href: "/studio", icon: "M3 5.5h4.5l1.7 2H17v8H3z" },
-  account: { label: "Account projects", href: "/studio/account", icon: "M6.5 9V7a3.5 3.5 0 0 1 7 0v2M5 9h10v7.5H5z" },
-  generate: { label: "Generation", href: "/studio/generate", icon: "M4 6h12M4 10h7M4 14h4m5-2 2 2-2 2" },
-  settings: { label: "Settings", href: "/settings", icon: "M3 6h14M3 10h14M3 14h14M7 4v4m6 0v4m-4 0v4" },
-  help: { label: "Help and docs", href: "/docs", icon: "M4 4.5h5.5l1 2H16v9H4zm3.5 5h5m-5 3h5" },
-  login: { label: "Sign in", href: "/login", icon: "M11.5 4.5H16v11h-4.5m-8-5.5h8m-3-3 3 3-3 3" },
-} satisfies Record<Destination, { label: string; href: string; icon: string }>;
+type WorkspaceLinks = {
+  label: string;
+  items: readonly { href: string; label: string; icon: string; current?: boolean }[];
+};
+
+const projectsHref = "/studio/projects";
+const projectsLabel = "Saved releases";
+
+function WorkspaceIcon({ path, railIcon }: { path: string; railIcon?: StudioRailLucideIcon | undefined }) {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      {railIcon ? <StudioRailLucidePaths icon={railIcon} /> : <path d={path} />}
+    </svg>
+  );
+}
 
 const labels: Record<Surface, string> = {
   projects: "This browser",
@@ -25,6 +37,7 @@ const labels: Record<Surface, string> = {
   account: "Account projects",
   generate: "Account generation",
   settings: "Settings",
+  profile: "Profile",
 };
 
 export function StudioGuideLink({ children }: { children: ReactNode }) {
@@ -36,113 +49,184 @@ export function StudioGuideLink({ children }: { children: ReactNode }) {
   );
 }
 
-function WorkspaceNavigation({ surface, hideSettings, onProjectExit }: {
+function WorkspaceNavigation({ surface, onProjectExit, onSettingsExit, onSignOutConfirmed, newRail = false, recentDrafts, navigation }: {
   surface: Surface;
-  hideSettings: boolean;
-  onProjectExit?: ProjectExit;
+  onProjectExit: ProjectExit | undefined;
+  onSettingsExit: ProjectExit | undefined;
+  onSignOutConfirmed: (() => void) | undefined;
+  newRail?: boolean;
+  recentDrafts?: ReactNode;
+  navigation?: WorkspaceLinks | undefined;
 }) {
-  function entry(key: Destination) {
-    if (hideSettings && surface !== "settings" && key === "settings") return null;
-    const target = destinations[key];
-    const current = key === surface ? "page" : key === "projects" && (surface === "new" || surface === "project") ? "location" : undefined;
-    const keepDraftOpen = (surface === "new" || surface === "project") && (key === "account" || key === "generate");
-    const separate = !current && (keepDraftOpen || key === "settings" || key === "help" || key === "login");
-    return (
-      <li key={key}>
-        <Link
-          href={target.href}
-          className={key === "login" ? styles.signIn : styles.navigationLink}
-          aria-current={current}
-          prefetch={false}
-          {...(key === "projects" && onProjectExit ? { onNavigate: onProjectExit } : {})}
-          target={separate ? "_blank" : undefined}
-          rel={separate ? "noopener noreferrer" : undefined}
-        >
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.45"
-            strokeLinecap="round" strokeLinejoin="round"><path d={target.icon} /></svg>
-          {target.label}{separate && <span className="sr-only"> (opens in a new tab)</span>}
-        </Link>
-      </li>
-    );
-  }
+  const newRelease = <>
+    <svg data-studio-pencil="" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none"
+      stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <StudioRailLucidePaths icon="square-pen" />
+    </svg>
+    <span className={newRail ? styles.railLabel : undefined}>New release</span>
+  </>;
 
   return (
-    <nav className={styles.navigation} aria-label="Workspace">
-      <div className={styles.navigationGroup}>
-        <p aria-hidden="true" className={styles.navigationLabel}>Workspace</p>
-        <ul role="list">{(["projects", "account", "generate"] as const).map(entry)}</ul>
+    <nav className={`${styles.navigation}${newRail ? " " + styles.newNavigation : ""}`} aria-label={navigation?.label ?? "Workspace"}>
+      <div className={newRail ? styles.newNavigationTop : undefined}>
+        <div className={styles.navigationGroup}>
+          {!newRail && !navigation && <p aria-hidden="true" className={styles.navigationLabel}>Workspace</p>}
+          <ul role="list">
+            {navigation ? navigation.items.map(item => (
+              <li key={item.href}>
+                <Link href={item.href} className={styles.navigationLink} prefetch={false}
+                  aria-current={item.current ? "page" : undefined}
+                  aria-label={newRail ? item.label : undefined} title={newRail ? item.label : undefined}
+                  onNavigate={event => {
+                    if (item.current) event.preventDefault();
+                    else onProjectExit?.(event, item.href);
+                  }}>
+                  <WorkspaceIcon path={item.icon} />
+                  <span className={newRail ? styles.railLabel : undefined}>{item.label}</span>
+                </Link>
+              </li>
+            )) : <>
+              <li>
+                {surface === "new"
+                  ? <span className={styles.navigationLink} aria-current="page">{newRelease}</span>
+                  : <Link className={styles.navigationLink} href="/studio" prefetch={false} data-studio-new-release=""
+                    {...(onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
+                    {newRelease}
+                  </Link>}
+              </li>
+              <li>
+                <Link href={projectsHref} className={styles.navigationLink} prefetch={false}
+                  aria-current={surface === "projects" ? "page" : surface === "project" ? "location" : undefined}
+                  aria-label={newRail ? projectsLabel : undefined} title={newRail ? projectsLabel : undefined}
+                  {...(onProjectExit ? { onNavigate: event => onProjectExit(event, projectsHref) } : {})}>
+                  <WorkspaceIcon path="M3 5.5h4.5l1.7 2H17v8H3z" railIcon={newRail ? "folder" : undefined} />
+                  <span className={newRail ? styles.railLabel : undefined}>{projectsLabel}</span>
+                </Link>
+              </li>
+            </>}
+          </ul>
+        </div>
+        {!navigation && newRail && recentDrafts && <div className={styles.recentSection}>{recentDrafts}</div>}
       </div>
-      <div className={styles.navigationGroup}>
-        <p aria-hidden="true" className={styles.navigationLabel}>Studio</p>
-        <ul role="list">{(["settings", "help", "login"] as const).map(entry)}</ul>
-      </div>
+      {!navigation && <StudioProfileMenu currentSettings={surface === "settings"} currentProfile={surface === "profile"}
+        onSignOutConfirmed={onSignOutConfirmed}
+        {...(onSettingsExit ? { onUtilityNavigate: onSettingsExit } : {})} />}
     </nav>
   );
 }
 
 export function StudioFrame({
-  title, lead, actionHref, actionLabel, children, compact = false, hideSettings = false, headingRef, surface = "project", onProjectExit,
+  title, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit, onSettingsExit = onProjectExit,
+  beforeIntro, afterIntro, canvasBackdrop, contentClassName, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut, navigation,
 }: {
   title: string;
-  lead: string;
-  actionHref: string;
-  actionLabel: string;
+  lead?: string;
+  actionHref?: string;
+  actionLabel?: string;
   children: ReactNode;
   compact?: boolean;
-  hideSettings?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   surface?: Surface;
   onProjectExit?: ProjectExit;
+  onSettingsExit?: ProjectExit;
+  beforeIntro?: ReactNode;
+  afterIntro?: ReactNode;
+  canvasBackdrop?: ReactNode;
+  contentClassName?: string | undefined;
+  recentDrafts?: ReactNode;
+  onSignOutConfirmed?: () => void;
+  onNewReleaseShortcut?: () => boolean;
+  navigation?: WorkspaceLinks;
 }) {
-  return (
-    <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined} data-studio-surface={surface}>
+  const usesCompactToolbar = surface === "new" || surface === "projects" || surface === "settings" || surface === "profile";
+  const brand = (
+    <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio home" prefetch={false}
+      {...((surface === "project" || surface === "profile" || navigation) && onProjectExit ? { onNavigate: event => onProjectExit(event, "/studio") } : {})}>
+      <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
+      {usesCompactToolbar
+        ? <span className={styles.newBrandLabel}>Aftercut<span className={styles.newBrandSubtitle}>Studio</span></span>
+        : <span>Aftercut</span>}
+    </Link>
+  );
+  const mobileNavigation = (
+    <details className={styles.mobileNavigation}>
+      <summary>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"
+          strokeLinecap="round"><path d="M4 6h12M4 10h12M4 14h12" /></svg>
+        Workspace
+        <svg className={styles.disclosureChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
+          fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 6 4 4 4-4" /></svg>
+      </summary>
+      <WorkspaceNavigation surface={surface} navigation={navigation} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit} onSignOutConfirmed={onSignOutConfirmed} />
+    </details>
+  );
+
+  const mainContent = (
+    <>
+    {beforeIntro}
+    {surface === "projects" ? (
+      <h1 dir="auto" className="sr-only" id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+    ) : (
+      <div className={`studio-intro ${styles.intro}`}>
+        <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+        {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
+      </div>
+    )}
+    {afterIntro}
+    {children}
+    </>
+  );
+
+  const chrome = (
+    <>
+      {!navigation && <StudioNewReleaseShortcut onNewRelease={onNewReleaseShortcut} />}
       <a className="studio-skip" href="#studio-main">Skip to content</a>
-      <header className={styles.appBar} aria-label="Studio toolbar">
-        <Link className={styles.brand} href="/studio" aria-label="Aftercut Studio projects" prefetch={false}
-          {...(onProjectExit ? { onNavigate: onProjectExit } : {})}>
-          <Image src="/landing-tempo/aftercut-icon.svg" alt="" width={32} height={32} unoptimized />
-          <span>Aftercut</span>
-        </Link>
-        <div className={styles.toolbar}>
-          <div className={styles.breadcrumbs}>
-            <ol role="list" aria-label="Current workspace location">
-              <li><span>Studio</span></li>
-              <li><span aria-hidden="true">›</span><span aria-current="page">{labels[surface]}</span></li>
-            </ol>
+      {usesCompactToolbar ? (
+        <div className={styles.composerMobileNav}>{brand}{mobileNavigation}</div>
+      ) : (
+        <header className={styles.appBar} aria-label="Studio toolbar">
+          {brand}
+          <div className={styles.toolbar}>
+            <div className={styles.breadcrumbs}>
+              <ol role="list" aria-label="Current workspace location">
+                <li><span>Studio</span></li>
+                <li><span aria-hidden="true">›</span><span aria-current="page">{labels[surface]}</span></li>
+              </ol>
+            </div>
+            {actionHref && actionLabel && (
+              <Link className={`guest-quiet ${styles.secondaryAction}`} href={actionHref} prefetch={false}
+                {...(actionHref === projectsHref && onProjectExit ? { onNavigate: event => onProjectExit(event, actionHref) } : {})}>
+                <span aria-hidden="true">←</span> {actionLabel}
+              </Link>
+            )}
+            <ThemeSwitch />
           </div>
-          {surface !== "projects" && <Link className={`guest-quiet ${styles.secondaryAction}`}
-            href={actionHref} prefetch={false}
-            {...(actionHref === destinations.projects.href && onProjectExit ? { onNavigate: onProjectExit } : {})}>
-            <span aria-hidden="true">←</span> {actionLabel}</Link>}
-          <ThemeSwitch />
-        </div>
-        <details className={styles.mobileNavigation}>
-          <summary>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"
-              strokeLinecap="round"><path d="M4 6h12M4 10h12M4 14h12" /></svg>
-            Workspace
-            <svg className={styles.disclosureChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
-              fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg>
-          </summary>
-          <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />
-        </details>
-      </header>
+          {mobileNavigation}
+        </header>
+      )}
       <aside className={styles.rail}>
-        <WorkspaceNavigation surface={surface} hideSettings={hideSettings} onProjectExit={onProjectExit} />
-      </aside>
-      <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
-        <div className={`studio-intro ${styles.intro}`}>
-          <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
-          {surface === "projects" && <Link className="studio-primary" href={actionHref} prefetch={false}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-              <path d="M8 2v12M2 8h12" />
-            </svg>
-            {actionLabel}
-          </Link>}
-          {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
+        <div className={styles.newRailContent}>
+          <div className={styles.composerRailHeader}>
+            {brand}
+            <StudioRailToggle controls="studio-primary-rail" />
+          </div>
+          <div id="studio-primary-rail">
+            <WorkspaceNavigation surface={surface} navigation={navigation} onProjectExit={onProjectExit} onSettingsExit={onSettingsExit}
+              newRail recentDrafts={recentDrafts} onSignOutConfirmed={onSignOutConfirmed} />
+          </div>
         </div>
-        {children}
+      </aside>
+      {canvasBackdrop}
+      <main className={`studio-main ${styles.canvas}`} id="studio-main" tabIndex={-1} aria-labelledby="studio-title">
+        {contentClassName ? <div className={contentClassName}>{mainContent}</div> : mainContent}
       </main>
+    </>
+  );
+
+  return (
+    <div className={`studio-entry guest-studio ${styles.shell}`} data-compact={compact || undefined}
+      data-studio-surface={surface} data-studio-chrome="brief-rail">
+      {navigation ? chrome : <StudioAccountProvider>{chrome}</StudioAccountProvider>}
     </div>
   );
 }

@@ -1,0 +1,83 @@
+/* The exact supplied WebGL material and the fixed 20px/40px grid are separate
+   layers. The original engine is opaque, so only its wrapper is blended. */
+:global(.studio-entry):has(> .grid) { position: relative; isolation: isolate; }
+:global(.studio-entry):has(> .grid) > :global(.studio-main) { position: relative; z-index: 1; }
+
+.grid {
+  grid-area: canvas;
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background: white;
+  --pewter-opacity: .29;
+  --mark-images:
+    linear-gradient(to right, rgba(71,85,105,0.15) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(71,85,105,0.15) 1px, transparent 1px),
+    radial-gradient(circle at 50% 60%, rgba(236,72,153,0.15) 0%, rgba(168,85,247,0.05) 40%, transparent 70%);
+  --mark-size: 40px 40px, 40px 40px, 100% 100%;
+}
+
+:global([data-studio-appearance="dark"]) .grid {
+  background: #000000;
+  --pewter-opacity: .48;
+  --mark-images:
+    linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px),
+    radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1px);
+  --mark-size: 20px 20px, 20px 20px, 20px 20px;
+  --mark-position: 0 0, 0 0, 0 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global([data-studio-appearance="system"]) .grid {
+    background: #000000;
+    --pewter-opacity: .48;
+    --mark-images:
+      linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px),
+      radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1px);
+    --mark-size: 20px 20px, 20px 20px, 20px 20px;
+    --mark-position: 0 0, 0 0, 0 0;
+  }
+}
+
+.pewter, .marks {
+  position: absolute;
+  inset: 0;
+}
+
+.pewter {
+  overflow: hidden;
+  contain: paint;
+  opacity: var(--pewter-opacity);
+  mask-image: linear-gradient(to bottom, transparent 12%, #000 63%);
+}
+
+.pewter canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.pewter canvas:not([data-shader-ready="true"]) { visibility: hidden; }
+
+/* Begin at first successful draw, not when the lazy canvas mounts. */
+@media (prefers-reduced-motion: no-preference) {
+  .pewter canvas[data-shader-ready="true"] {
+    animation: revealPewter 260ms ease-out;
+  }
+}
+
+@keyframes revealPewter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.marks {
+  background-image: var(--mark-images);
+  background-size: var(--mark-size);
+  background-position: var(--mark-position, 0 0);
+}
+
+@media (forced-colors: active) { .grid { display: none; } }

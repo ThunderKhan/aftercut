@@ -3,6 +3,9 @@ import { z } from "zod";
 export const MAX_ARTWORK_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_EDGE = 8192;
 const MAX_IMAGE_PIXELS = 12_000_000;
+export const briefArtworkLimits = { maxBytes: 20 * 1024 * 1024, maxPixels: 24_000_000 } as const;
+export const standardArtworkLimits = { maxBytes: MAX_ARTWORK_BYTES, maxPixels: MAX_IMAGE_PIXELS } as const;
+export type ArtworkLimits = Readonly<{ maxBytes: number; maxPixels: number }>;
 export const NORMALIZED_EDGE = 640;
 export const MAX_NORMALIZED_BYTES = 2 * 1024 * 1024;
 
@@ -38,8 +41,8 @@ export function artworkErrorMessage(error: unknown): string {
   }
 }
 
-export function checkedDimensions(width: number, height: number) {
-  if (width < 1 || height < 1 || width > MAX_IMAGE_EDGE || height > MAX_IMAGE_EDGE || width * height > MAX_IMAGE_PIXELS) {
+export function checkedDimensions(width: number, height: number, limits: ArtworkLimits = standardArtworkLimits) {
+  if (width < 1 || height < 1 || width > MAX_IMAGE_EDGE || height > MAX_IMAGE_EDGE || width * height > limits.maxPixels) {
     throw new LocalArtworkError("dimensions");
   }
   return { width, height };
@@ -47,7 +50,7 @@ export function checkedDimensions(width: number, height: number) {
 
 const pngHeader = [137, 80, 78, 71, 13, 10, 26, 10] as const;
 
-function sniffPng(view: DataView) {
+function sniffPng(view: DataView, limits: ArtworkLimits) {
   let dimensions: ReturnType<typeof checkedDimensions> | undefined;
   let imageData = false;
   for (let at = 8; at + 12 <= view.byteLength;) {
@@ -57,7 +60,7 @@ function sniffPng(view: DataView) {
     if (end > view.byteLength) break;
     if (at === 8) {
       if (type !== 0x49484452 || length !== 13) break; // IHDR
-      dimensions = checkedDimensions(view.getUint32(at + 8), view.getUint32(at + 12));
+      dimensions = checkedDimensions(view.getUint32(at + 8), view.getUint32(at + 12), limits);
     } else if (type === 0x49484452) {
       break;
     } else if ([0x6163544c, 0x6663544c, 0x66644154].includes(type)) {
@@ -73,7 +76,7 @@ function sniffPng(view: DataView) {
   throw new LocalArtworkError("corrupt");
 }
 
-function sniffJpeg(bytes: Uint8Array, view: DataView) {
+function sniffJpeg(bytes: Uint8Array, view: DataView, limits: ArtworkLimits) {
   let at = 2;
   let inScan = false;
   let sawScan = false;
@@ -102,7 +105,7 @@ function sniffJpeg(bytes: Uint8Array, view: DataView) {
       const components = bytes[at + 7];
       if (bytes[at + 2] !== 8 || (components !== 1 && components !== 3)) throw new LocalArtworkError("type");
       if (length !== 8 + 3 * components) break;
-      dimensions = checkedDimensions(view.getUint16(at + 5), view.getUint16(at + 3));
+      dimensions = checkedDimensions(view.getUint16(at + 5), view.getUint16(at + 3), limits);
     } else if (marker === 0xda) {
       if (!dimensions) break;
       inScan = true;
@@ -115,14 +118,14 @@ function sniffJpeg(bytes: Uint8Array, view: DataView) {
   throw new LocalArtworkError("corrupt");
 }
 
-export function inspectArtwork(bytes: ArrayBuffer, declaredMime: string) {
-  if (!bytes.byteLength || bytes.byteLength > MAX_ARTWORK_BYTES) throw new LocalArtworkError("size");
+export function inspectArtwork(bytes: ArrayBuffer, declaredMime: string, limits: ArtworkLimits = standardArtworkLimits) {
+  if (!bytes.byteLength || bytes.byteLength > limits.maxBytes) throw new LocalArtworkError("size");
   const raw = new Uint8Array(bytes);
   const view = new DataView(bytes);
   const mime: Mime | null = pngHeader.every((byte, index) => raw[index] === byte) ? "image/png" :
     (raw[0] === 0xff && raw[1] === 0xd8) ? "image/jpeg" : null;
   if (!mime || (declaredMime && mime !== declaredMime)) throw new LocalArtworkError("type");
-  return { mime, ...(mime === "image/png" ? sniffPng(view) : sniffJpeg(raw, view)) };
+  return { mime, ...(mime === "image/png" ? sniffPng(view, limits) : sniffJpeg(raw, view, limits)) };
 }
 
 export function paletteFromPixels(rgba: Uint8ClampedArray): ArtworkMetadata["palette"] {

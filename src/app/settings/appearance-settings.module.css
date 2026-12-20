@@ -1,56 +1,142 @@
-.appearance {
-  min-inline-size: 0;
-  max-inline-size: 66rem;
-  margin-block-end: clamp(1.5rem, 4vw, 2.5rem);
-  padding-block-end: 1.25rem;
-  border: 0;
-  border-block-end: 1px solid var(--studio-rule);
-}
-
+.appearance { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .appearance legend {
-  color: var(--ink);
-  font-size: 1.625rem;
-  font-weight: 560;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
+.appearance h2 { margin: 0; color: var(--ink); font-size: 1.125rem; font-weight: 650; }
+.appearance p { margin: .375rem 0 0; color: var(--muted); font-size: .875rem; line-height: 1.5; }
 
-.appearance p { margin-block-start: .5rem; color: var(--muted); font-size: .875rem; line-height: 1.55; }
-
-.options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-  max-inline-size: 32rem;
-  gap: .5rem;
-  margin-block-start: .875rem;
-}
-
+.options { container: theme-choices / inline-size; margin-block: 1rem .75rem; }
+.segments { display: grid; gap: .625rem; grid-template-columns: minmax(0, 1fr); }
 .option {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(4rem, 35%) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: .125rem .625rem;
   align-items: center;
-  gap: .625rem;
-  min-block-size: 3rem;
   min-inline-size: 0;
-  padding: .5rem .75rem;
+  min-block-size: 44px;
+  padding: .5rem;
   border: 1px solid var(--studio-field-border);
-  border-radius: .5rem;
+  border-radius: .625rem;
   background: var(--studio-paper);
   color: var(--ink);
   cursor: pointer;
-  font-size: .875rem;
-  font-weight: 600;
 }
 
-.option input { flex: none; accent-color: var(--studio-link); }
-.option span { overflow-wrap: anywhere; }
-.option small { display: block; color: var(--muted); font-size: .75rem; font-weight: 450; }
-.option:has(input:checked) { border-color: var(--studio-link); }
+.option:has(input:checked) { border-color: var(--studio-link); box-shadow: inset 0 0 0 1px var(--studio-link); }
+.option:hover:not(:has(input:checked)) { background: var(--studio-selection); }
+.option input {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: .75rem;
+  inset-inline-end: .75rem;
+  inline-size: .875rem;
+  block-size: .875rem;
+  margin: 0;
+  accent-color: var(--studio-link);
+}
+
+.optionName {
+  align-self: end;
+  padding-inline-end: 1.5rem;
+  font-size: .875rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.optionDetail { align-self: start; color: var(--muted); font-size: .75rem; line-height: 1.4; overflow-wrap: anywhere; }
+.preview {
+  --mini-background: #f4f4f4;
+  --mini-rail: #e4e4e4;
+  --mini-panel: #fff;
+  --mini-lines: #b8b8b8;
+  display: grid;
+  grid-template-columns: 22% minmax(0, 1fr);
+  align-items: center;
+  gap: 12%;
+  grid-row: span 2;
+  inline-size: 100%;
+  block-size: 3.25rem;
+  border-radius: .375rem;
+  overflow: hidden;
+  background: var(--mini-background);
+  pointer-events: none;
+}
+
+.preview[data-preview="dark"] {
+  --mini-background: #101010;
+  --mini-rail: #242424;
+  --mini-panel: #2b2b2b;
+  --mini-lines: #8b8b8b;
+}
+.preview[data-preview="system"] {
+  --mini-background: linear-gradient(90deg, #f4f4f4 50%, #101010 50%);
+  --mini-panel: linear-gradient(90deg, #fff 22%, #2b2b2b 22%);
+}
+.sampleRail { block-size: 100%; background: var(--mini-rail); }
+.sampleComposer {
+  display: grid;
+  gap: .23rem;
+  min-block-size: 44%;
+  margin-inline-end: 16%;
+  padding: .28rem;
+  border-radius: .23rem;
+  background: var(--mini-panel);
+}
+.sampleComposer i { inline-size: 68%; block-size: 2px; background: var(--mini-lines); }
+.sampleComposer i + i { inline-size: 38%; background: #ec4e02; }
+.option:has(input:focus-visible) { outline: 2px solid var(--studio-focus, var(--ink)); outline-offset: 2px; }
+.option input:focus-visible { outline: none; }
 .appearance .notSaved { color: var(--studio-error); }
 
-@media (hover: hover) and (pointer: fine) {
-  .option:hover { background: var(--canvas); }
+@container theme-choices (min-width: 24rem) {
+  .segments { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .option { display: block; padding: .5rem; }
+  .preview { block-size: clamp(3.5rem, 14cqw, 5.75rem); margin-block-end: .5rem; }
+  .optionName, .optionDetail { display: block; }
+}
+@media (forced-colors: active) {
+  .option input { accent-color: auto; }
+  .option:has(input:checked) { border: 2px solid Highlight; }
+  .option:has(input:focus-visible) { outline-color: Highlight; }
 }
 
+.motion {
+  display: grid;
+  gap: .25rem;
+  margin-block-start: 1.25rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+
+.motion h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+.motion p { margin: 0; }
+.motionOption {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-block-size: 2.75rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.motionOption input {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  accent-color: var(--studio-link);
+}
+.motionOption span { min-inline-size: 0; overflow-wrap: anywhere; }
+.motionOption:has(input:focus-visible) {
+  outline: 2px solid var(--studio-focus, var(--ink));
+  outline-offset: 2px;
+  border-radius: .25rem;
+}
 @media (forced-colors: active) {
-  .option:has(input:checked) { border-color: Highlight; }
+  .motionOption input { accent-color: auto; }
+  .motionOption:has(input:focus-visible) { outline-color: Highlight; }
 }

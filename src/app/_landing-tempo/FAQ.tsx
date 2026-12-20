@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { FaqCardSwap } from "./FaqCardSwap";
+
 import "./landing-faq.css";
 
 const questions: readonly {
@@ -36,7 +38,10 @@ export function FAQ() {
   return (
     <section className="landing-faq" id="faq" aria-labelledby="landing-faq-title" tabIndex={-1}>
       <div className="wrap landing-faq-layout">
-        <h2 id="landing-faq-title">Frequently asked questions</h2>
+        <div className="landing-faq-intro">
+          <h2 id="landing-faq-title">Frequently asked questions</h2>
+          <FaqCardSwap />
+        </div>
         <div className="landing-faq-list">
           {questions.map(({ question, answer, link }) => (
             <details className="landing-faq-item" name="release-questions" key={question}>

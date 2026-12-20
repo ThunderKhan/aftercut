@@ -249,7 +249,7 @@ export function GuestDraftCopy({ id }: { id: string }) {
     }
   }
 
-  const back = guestProjectId.safeParse(id).success ? "/studio/project/" + id : "/studio";
+  const back = guestProjectId.safeParse(id).success ? "/studio/project/" + id : "/studio/projects";
   const busy = copy.kind === "checking" || copy.kind === "copying";
 
   return (

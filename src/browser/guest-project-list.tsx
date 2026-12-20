@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import styles from "./release-shelf.module.css";
 
 import {
@@ -15,7 +15,7 @@ type Outcome =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "loaded"; projects: ShelfEntry[] };
-type Selection = { kind: "rename" | "delete"; project: GuestProject };
+type Selection = { kind: "rename" | "delete"; project: GuestProject; opener: HTMLElement };
 type DeleteReviewState =
   | { kind: "loading" }
   | { kind: "ready"; review: GuestDeleteReview }
@@ -75,16 +75,16 @@ function EditProjectDialog({
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    const previous = document.activeElement;
+    const opener = selection.opener;
     const fallback = fallbackFocus.current;
     element.showModal();
     (renaming ? firstField.current : cancel.current)?.focus();
     return () => {
       element.close();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-      else fallback?.focus();
+      if (opener.isConnected) opener.focus();
+      if (document.activeElement !== opener) fallback?.focus();
     };
-  }, [renaming, fallbackFocus]);
+  }, [renaming, fallbackFocus, selection.opener]);
 
   useEffect(() => {
     if (review || (!renaming && deletion.kind === "unavailable")) cancel.current?.focus();
@@ -232,17 +232,6 @@ function EditProjectDialog({
   );
 }
 
-const art = {
-  song: "/landing-tempo/media/velocity.webp",
-  film: "/landing/proof/blue-hour.webp",
-  "music-video": "/landing-tempo/media/pulse.webp",
-  trailer: "/landing-tempo/media/wave.webp",
-};
-
-function illustration(project: GuestProject) {
-  return project.type ? art[project.type] : "/landing-tempo/media/peak.webp";
-}
-
 function format(project: GuestProject) {
   return [guestFormatLabel(project.type), project.language === "hi" ? "Hindi" : "English"].join(" · ");
 }
@@ -254,6 +243,18 @@ export function GuestProjectList() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [notice, setNotice] = useState("");
   const listHeading = useRef<HTMLHeadingElement>(null);
+  const shelf = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return;
+      const open = shelf.current?.querySelector<HTMLDetailsElement>('details[name="aftercut-saved-release-actions"][open]');
+      if (open && !open.contains(event.target)) open.open = false;
+    }
+
+    document.addEventListener("pointerdown", closeOutside, true);
+    return () => document.removeEventListener("pointerdown", closeOutside, true);
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -288,20 +289,15 @@ export function GuestProjectList() {
   const all = outcome.kind === "loaded" ? outcome.projects : [];
   const search = query.trim().normalize("NFC").toLowerCase();
   const matches = all.filter(({ project }) => project.topic.normalize("NFC").toLowerCase().includes(search));
-  const featured = search ? undefined : matches[0];
-  const others = featured ? matches.slice(1) : matches;
-
-  function actions(project: GuestProject) {
-    return (
-      <div className={styles.manage}>
-        <button type="button" aria-label={"Rename " + project.topic} onClick={() => setSelection({ kind: "rename", project })}>Rename</button>
-        <button type="button" aria-label={"Delete " + project.topic} onClick={() => setSelection({ kind: "delete", project })}>Delete</button>
-      </div>
-    );
+  function manage(kind: Selection["kind"], project: GuestProject, button: HTMLButtonElement) {
+    const disclosure = button.closest("details");
+    const opener = disclosure?.querySelector("summary") ?? button;
+    if (disclosure) disclosure.open = false;
+    setSelection({ kind, project, opener });
   }
 
   return (
-    <section className={styles.shelf} aria-labelledby="guest-list-title">
+    <section ref={shelf} className={styles.shelf} aria-labelledby="guest-list-title">
       <h2 className={styles.listHeading} id="guest-list-title" ref={listHeading} tabIndex={-1}>Your projects</h2>
       <p className="guest-message" role="status">{notice || (outcome.kind === "loading"
         ? (attempt > 0 ? "Refreshing projects…" : "Opening browser storage…") : "")}</p>
@@ -313,53 +309,97 @@ export function GuestProjectList() {
       )}
       {outcome.kind === "loaded" && <>
         {all.length === 0 && (
-          <div className={styles.empty}>
-            <Image loading="eager" alt="" src="/landing-tempo/media/form.webp" width={440} height={248} unoptimized />
-            <div>
-              <h3>No local drafts yet.</h3>
-              <p>Choose New draft and start with a working title. Write, preview and export your YouTube copy in this browser without signing in.</p>
-              <Link href="/studio/generate" prefetch={false}>Explore account generation <span aria-hidden="true">→</span></Link>
+          <div className={styles.empty} data-empty-release-layout>
+            <div className={styles.emptyCopy}>
+              <h3>Start your first release</h3>
+              <Link className="studio-primary" href="/studio" prefetch={false}>New release</Link>
+            </div>
+            <div className={styles.emptyHero} data-empty-release-hero>
+              <Image loading="eager" alt="" src="/landing-tempo/media/form.webp" width={1152} height={648} unoptimized />
             </div>
           </div>
         )}
-        {featured && <article className={styles.feature}>
-          <Image loading="eager" src={illustration(featured.project)} alt="" width={960} height={540} unoptimized />
-          <details className={styles.more}>
-            <summary aria-label={"Manage " + featured.project.topic}>•••</summary>
-            {actions(featured.project)}
-          </details>
-          <div className={styles.featureText}>
-            <p>{featured.next === "Approved" ? "Approved in this browser" : "Continue working"}</p>
-            <h3 dir="auto">{featured.project.topic}</h3>
-            <p>{format(featured.project)}</p>
-            <div className={styles.featureActions}>
-              <Link aria-label={featured.project.topic} href={"/studio/project/" + featured.project.id + (featured.next === "Approved" ? "?view=review" : "")} prefetch={false}>
-                {featured.next === "Approved" ? "Open approved kit" : featured.next} <span aria-hidden="true">→</span>
-              </Link>
-              <Link href={"/studio/project/" + featured.project.id + "?view=brief"} prefetch={false}>Open brief</Link>
+        {all.length > 0 && <div className={styles.populated}>
+          <div className={styles.banner} data-populated-release-banner>
+            <Image loading="eager" alt="" src="/landing-tempo/media/form.webp" width={1152} height={648} unoptimized />
+          </div>
+          <div className={styles.toolbar}>
+            <h3>Saved releases</h3>
+            <div className={styles.controls}>
+              <input type="search" aria-label="Find a release" placeholder="Find a release" value={query}
+                onChange={event => setQuery(event.target.value)} />
+              <button type="button" onClick={refresh}>Refresh list</button>
+              <Link className="studio-primary" href="/studio" prefetch={false}>New release</Link>
             </div>
           </div>
-        </article>}
-        <div className={styles.controls}>
-          <span>This browser</span>
-          {all.length > 0 && <input type="search" aria-label="Find a release" placeholder="Find a release" value={query}
-            onChange={event => setQuery(event.target.value)} />}
-          <button type="button" onClick={refresh}>Refresh list</button>
-        </div>
-        {search && !matches.length && <p className="guest-message">No releases match this search.</p>}
-        {others.length > 0 && <ul className={styles.list} aria-label={search ? "Search results" : "Other releases"}>
-          {others.map(({ project, next }) => (
-            <li key={project.id}>
-              <Link aria-label={project.topic} href={"/studio/project/" + project.id + (next === "Approved" ? "?view=review" : "")} prefetch={false}>
-                <Image alt="" width={96} height={54} src={illustration(project)} unoptimized />
-                <div><h3 dir="auto">{project.topic}</h3><span>{format(project)}</span></div>
-                <span>{next}</span>
-              </Link>
-              <time dateTime={project.updatedAt}>Brief updated {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(project.updatedAt))}</time>
-              {actions(project)}
-            </li>
-          ))}
-        </ul>}
+          {matches.length ? <ul className={styles.list} role="list" aria-label={search ? "Search results" : "Saved releases"}>
+            {matches.map(({ project, next }) => {
+              const route = "/studio/project/" + project.id;
+              const titleId = "shelf-title-" + project.id;
+              const nextId = "shelf-next-" + project.id;
+              return (
+                <li key={project.id} className={styles.releaseRow}>
+                  <Link className={styles.releaseOpen} href={route + (next === "Approved" ? "?view=review" : "")}
+                    aria-labelledby={titleId} aria-describedby={nextId} prefetch={false}>
+                    <span className={styles.releaseMark} aria-hidden="true">
+                      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.35"
+                        strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 3.5h6l4 4v9H5z"/><path d="M11 3.5v4h4M7.5 10.5h5m-5 2.5H11"/>
+                      </svg>
+                    </span>
+                    <span className={styles.releaseInfo}>
+                      <strong id={titleId} dir="auto">{project.topic}</strong>
+                      <span className={styles.releaseMeta}>
+                        <span>{format(project)}</span>
+                        <time dateTime={project.updatedAt}>Brief updated {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(project.updatedAt))}</time>
+                      </span>
+                    </span>
+                    <span className={styles.releaseNext} id={nextId}>
+                      {next === "Approved" ? "Open approved kit" : next}
+                      <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
+                        strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3.5 8h8m-3.25-3.25L11.5 8l-3.25 3.25"/>
+                      </svg>
+                    </span>
+                  </Link>
+                  <div className={styles.rowActions}>
+                    <Link className={styles.rowAction} href={route + "?view=brief"} aria-describedby={titleId} prefetch={false}>Open brief</Link>
+                    <details className={styles.manage} name="aftercut-saved-release-actions"
+                      onBlur={event => {
+                        const disclosure = event.currentTarget;
+                        // Preserve Tab's destination, and don't interfere with
+                        // browsers that keep click focus outside buttons.
+                        if (disclosure.open && event.relatedTarget instanceof Node &&
+                          !disclosure.contains(event.relatedTarget)) disclosure.open = false;
+                      }}
+                      onKeyDown={event => {
+                        const disclosure = event.currentTarget;
+                        if (!disclosure.open || event.key !== "Escape") return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        disclosure.open = false;
+                        disclosure.querySelector("summary")?.focus();
+                      }}>
+                      <summary className={styles.rowAction} aria-label={"Manage " + project.topic}>
+                        Manage
+                        <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
+                          strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>
+                        </svg>
+                      </summary>
+                      <div className={styles.managePanel}>
+                        <button type="button" aria-label={"Rename " + project.topic}
+                          onClick={event => manage("rename", project, event.currentTarget)}>Rename</button>
+                        <button type="button" aria-label={"Delete " + project.topic}
+                          onClick={event => manage("delete", project, event.currentTarget)}>Delete</button>
+                      </div>
+                    </details>
+                  </div>
+                </li>
+              );
+            })}
+          </ul> : <p className="guest-message" role="status">No releases match this search.</p>}
+        </div>}
       </>}
       {selection && <EditProjectDialog selection={selection} fallbackFocus={listHeading} onClose={() => setSelection(null)} onSave={accept} />}
     </section>

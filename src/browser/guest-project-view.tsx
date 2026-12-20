@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { GuestArtworkPanel } from "@/browser/guest-artwork-panel";
 import { GuestContextEditor } from "@/browser/guest-context-editor";
+import { useGuestDraftExit } from "@/browser/guest-draft-exit";
 import { GuestEvidenceLens } from "@/browser/guest-evidence-lens";
-import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestReleaseContext } from "@/browser/guest-project-store";
+import { attachGuestTextSource, getGuestProject, guestStorageMessage, removeGuestTextSource, saveGuestPrivateReviewPhrases, saveGuestProjectPreferences, saveGuestReleaseContext } from "@/browser/guest-project-store";
+import { GuestPrivateReviewPhrases } from "@/browser/guest-private-review-phrases";
+import { GuestProjectPreferences } from "@/browser/guest-project-preferences";
 import { GuestTextSources } from "@/browser/guest-text-sources";
 import { GuestReleaseWorkspace } from "@/browser/quick-kit";
 import { releaseLanguage } from "@/browser/guest-release-language";
@@ -25,18 +27,23 @@ type Outcome =
 export function GuestProjectView({ id, initialStage }: { id: string; initialStage: GuestStage }) {
   const [stage, setStage] = useState(initialStage);
   const [busy, setBusy] = useState(false);
-  const router = useRouter();
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const privateInputs = useRef<HTMLDetailsElement>(null);
-  const exitDialog = useRef<HTMLDialogElement>(null);
-  const keepEditing = useRef<HTMLButtonElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
   const [inputNotice, setInputNotice] = useState("");
   const [manualDirty, setManualDirty] = useState(false);
   const [legacyDirty, setLegacyDirty] = useState(false);
-  const draftDirty = manualDirty || legacyDirty;
+  const [preferencesDirty, setPreferencesDirty] = useState(false);
+  const [phrasesDirty, setPhrasesDirty] = useState(false);
+  const revisionInputsDirty = preferencesDirty || phrasesDirty;
+  const copyDirty = manualDirty || legacyDirty;
+  const draftExit = useGuestDraftExit({
+    dirty: copyDirty || revisionInputsDirty, heading,
+    description: phrasesDirty ? "Your unsaved private phrase changes will be lost. Save them before leaving." :
+      preferencesDirty ? "Your unsaved preference changes will be lost. Save them before leaving." :
+      "Your unsaved release copy will be lost. Keep editing to save your draft before leaving.",
+  });
   const project = outcome.kind === "loaded" ? outcome.project : null;
   const projectId = project?.id;
 
@@ -58,15 +65,24 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
     if (stage === "brief" && privateInputs.current) privateInputs.current.open = true;
   }, [stage, projectId]);
 
+  // Focus the destination on commit. A queued animation frame can otherwise
+  // steal focus back after the user has already followed a readiness finding.
+  const focusDestination = useRef<GuestStage | null>(null);
+  useLayoutEffect(() => {
+    if (focusDestination.current !== stage) return;
+    focusDestination.current = null;
+    document.getElementById(stage === "brief" ? "studio-private-inputs" : "studio-release-copy")?.focus();
+  }, [stage]);
+
   function navigate(value: GuestStage) {
-    if (busy) return;
+    if (busy || revisionInputsDirty) return;
+    focusDestination.current = value === stage ? null : value;
     setStage(value);
-    requestAnimationFrame(() => document.getElementById(value === "brief" ? "studio-private-inputs" : "studio-release-copy")?.focus());
   }
 
   if (!project) {
     return (
-      <StudioFrame title="Release project" lead="Drafts are stored in this browser." actionHref="/studio" actionLabel="All projects" compact>
+      <StudioFrame title="Release project" lead="Drafts are stored in this browser." actionHref="/studio/projects" actionLabel="View saved releases" compact>
         {outcome.kind === "loading" ? (
           <p className="guest-message" role="status">Opening this browser’s draft…</p>
         ) : outcome.kind === "error" ? (
@@ -80,7 +96,7 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
           <section className="guest-empty" aria-labelledby="guest-missing-title">
             <h2 id="guest-missing-title">Draft not found</h2>
             <p>Use the browser where you created it, or head back to your projects.</p>
-            <Link href="/studio" className="studio-primary">Back to projects</Link>
+            <Link href="/studio/projects" className="studio-primary">Back to saved releases</Link>
           </section>
         )}
       </StudioFrame>
@@ -94,44 +110,11 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
     setOutcome({ kind: "loaded", project: updated });
   }
 
-  function protectProjectExit(event: { preventDefault: () => void }) {
-    const dialog = exitDialog.current;
-    if (!draftDirty || !dialog) return;
-    event.preventDefault();
-    if (dialog.open) return;
-    const active = document.activeElement;
-    previousFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
-    dialog.returnValue = "";
-    dialog.showModal();
-    keepEditing.current?.focus();
-  }
-
-  function returnFromExit(dialog: HTMLDialogElement) {
-    const active = previousFocus.current;
-    previousFocus.current = null;
-    if (dialog.returnValue !== "discard") {
-      if (active?.isConnected) active.focus();
-      // The mobile navigation can collapse while this dialog is open.
-      if (document.activeElement !== active) heading.current?.focus();
-    }
-  }
-
   return (
     <StudioFrame title={project.topic} lead={releaseLanguage(project.type).desk}
-      actionHref="/studio" actionLabel="All projects" compact headingRef={heading} onProjectExit={protectProjectExit}>
-      <dialog ref={exitDialog} className="guest-dialog" aria-labelledby="guest-exit-title" aria-describedby="guest-exit-help"
-        onClose={event => returnFromExit(event.currentTarget)}>
-        <h2 id="guest-exit-title">Leave without saving?</h2>
-        <p id="guest-exit-help" className="guest-detail-meta">Your unsaved release copy will be lost. Keep editing to save your draft before leaving.</p>
-        <div className="guest-actions">
-          <button ref={keepEditing} type="button" className="studio-primary" onClick={() => exitDialog.current?.close()}>Keep editing</button>
-          <button type="button" className="guest-quiet guest-delete-trigger" onClick={() => {
-            exitDialog.current?.close("discard");
-            router.push("/studio");
-          }}>Discard and leave</button>
-        </div>
-      </dialog>
-      <ReleaseSteps steps={["brief", "copy", "preview", "review"]} current={stage} onChange={navigate} disabled={busy} />
+      actionHref="/studio/projects" actionLabel="View saved releases" compact headingRef={heading} onProjectExit={draftExit.guardExit}>
+      {draftExit.prompt}
+      <ReleaseSteps steps={["brief", "copy", "preview", "review"]} current={stage} onChange={navigate} disabled={busy || revisionInputsDirty} />
       <p role="status" className={inputNotice && stage === "brief" ? "guest-message" : "sr-only"}>{stage === "brief" && inputNotice}</p>
       <div hidden={stage === "brief"}>
         <GuestReleaseWorkspace project={project} stage={stage} setStage={setStage} onBusyChange={setBusy}
@@ -147,8 +130,8 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
               <p className="guest-context-note">
                 Notes and artwork stay in this browser. Saving changes keeps your copy and requires a new review before export.
               </p>
-              {draftDirty && <p className="guest-context-note">Save your unsaved release copy before changing the brief.</p>}
-              <fieldset className={styles.inputs} disabled={draftDirty || busy}>
+              {copyDirty && <p className="guest-context-note">Save your unsaved release copy before changing the brief.</p>}
+              <fieldset className={styles.inputs} disabled={copyDirty || revisionInputsDirty || busy}>
                 <legend className="sr-only">Edit private release inputs</legend>
                 <GuestContextEditor
                   key={"context:" + project.id}
@@ -205,17 +188,43 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
                 />
                 <GuestEvidenceLens key={"evidence:" + project.id} project={project} />
               </fieldset>
+              <GuestPrivateReviewPhrases key={project.id} phrases={project.protectedFacts ?? []}
+                disabled={copyDirty || preferencesDirty || busy} onDirtyChange={setPhrasesDirty}
+                onSave={async phrases => {
+                  setBusy(true);
+                  try {
+                    const updated = await saveGuestPrivateReviewPhrases(project, phrases);
+                    setOutcome({ kind: "loaded", project: updated });
+                    return { ok: true, phrases: updated.protectedFacts ?? [] };
+                  } catch (error) {
+                    return { ok: false, message: guestStorageMessage(error) };
+                  } finally {
+                    setBusy(false);
+                  }
+                }} />
             </details>
           </div>
           <aside className={styles.rail} aria-labelledby="studio-project-details">
-            <button type="button" className="studio-primary" disabled={busy} onClick={() => navigate("copy")}>Edit release copy →</button>
+            <button type="button" className="studio-primary" disabled={busy || revisionInputsDirty} onClick={() => navigate("copy")}>Edit release copy →</button>
             <h2 id="studio-project-details" tabIndex={-1}>Project details</h2>
             <dl>
               <div><dt>Draft storage</dt><dd>This browser</dd></div>
-              <div><dt>Draft language</dt><dd>{project.language === "en" ? "English" : project.language === "hi" ? "Hindi" : project.language}</dd></div>
               <div><dt>Private text files</dt><dd>{project.textSources?.length ?? 0}</dd></div>
               <div><dt>Artwork</dt><dd>{project.artwork ? "Saved details" : "None"}</dd></div>
             </dl>
+            <GuestProjectPreferences key={project.id} preferences={{ language: project.language, type: project.type }} disabled={copyDirty || phrasesDirty || busy}
+              onDirtyChange={setPreferencesDirty} onSave={async values => {
+                setBusy(true);
+                try {
+                  const updated = await saveGuestProjectPreferences(project, values);
+                  setOutcome({ kind: "loaded", project: updated });
+                  return { ok: true };
+                } catch (error) {
+                  return { ok: false, message: guestStorageMessage(error) };
+                } finally {
+                  setBusy(false);
+                }
+              }} />
             <h2>Account Studio</h2>
             <p>Use your provider after setup. You can also review and copy only the topic, format and language to your account. Nothing moves automatically.</p>
             <div className={styles.railLinks}>

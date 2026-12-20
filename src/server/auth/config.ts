@@ -18,23 +18,71 @@ export function normalizeEmail(value: string | undefined) {
   return email && email.length <= 254 && emailPattern.test(email) ? email : undefined;
 }
 
-export function getPreviewAuth(): PreviewAuth | null {
-  // This source slice intentionally has no production capability.
-  if (process.env.NODE_ENV !== "development" || process.env.AFTERCUT_AUTH_PREVIEW !== "local" ||
-      process.env.AFTERCUT_AUTH_ORIGIN !== previewOrigin) return null;
+// This connection can only be used in one explicitly selected local mode.
+type StudioGoogleMode = "restricted-google-v1" | "public-google-v1" | "public-google-password-v1";
 
+function localConnection(mode: "local" | StudioGoogleMode) {
+  const env = process.env;
+  if (env.NODE_ENV !== "development" || env.AFTERCUT_AUTH_PREVIEW !== mode ||
+      env.AFTERCUT_AUTH_ORIGIN !== previewOrigin) return null;
+  const { NEXT_PUBLIC_SUPABASE_URL: supabaseUrl = "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key = "" } = env;
+  return hostedProject.test(supabaseUrl) && publishableKey.test(key) ? { origin: previewOrigin, supabaseUrl, key } as const : null;
+}
+
+export function getPreviewAuth(): PreviewAuth | null {
+  const connection = localConnection("local");
+  if (!connection) return null;
   const google = process.env.AFTERCUT_AUTH_GOOGLE ?? "off";
   const email = process.env.AFTERCUT_AUTH_EMAIL ?? "off";
   if ((google !== "on" && google !== "off") || (email !== "on" && email !== "off") ||
       (google === "off" && email === "off")) return null;
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
-  if (!hostedProject.test(supabaseUrl) || !publishableKey.test(key)) return null;
-
   const emailRecipient = email === "on" ? normalizeEmail(process.env.AFTERCUT_AUTH_EMAIL_RECIPIENT) : undefined;
-  if (email === "on" && !emailRecipient) return null;
-  return { origin: previewOrigin, supabaseUrl, key, google: google === "on", emailRecipient };
+  return email === "on" && !emailRecipient ? null : { ...connection, google: google === "on", emailRecipient };
+}
+
+export type RestrictedGoogleAuth = PreviewAuth & Readonly<{
+  restricted: Readonly<{ subject: string; email: string }>;
+}>;
+
+export type PublicGoogleAuth = PreviewAuth & Readonly<{ publicGoogle: true }>;
+export type PublicGooglePasswordAuth = PublicGoogleAuth & Readonly<{ publicPassword: true }>;
+export type StudioGoogleAuth = RestrictedGoogleAuth | PublicGoogleAuth | PublicGooglePasswordAuth;
+
+function studioGoogleConnection(mode: Exclude<StudioGoogleMode, "public-google-password-v1">) {
+  const connection = localConnection(mode);
+  const env = process.env;
+  // An explicit URL binding records operator qualification; the publishable
+  // key cannot read the hosted enrollment policy. The app is not that policy.
+  const project = mode === "public-google-v1" ? env.AFTERCUT_PUBLIC_GOOGLE_PROJECT : env.AFTERCUT_RESTRICTED_GOOGLE_PROJECT;
+  return connection && project === connection.supabaseUrl &&
+      env.AFTERCUT_AUTH_GOOGLE === "on" && (env.AFTERCUT_AUTH_EMAIL ?? "off") === "off"
+    ? { ...connection, google: true, emailRecipient: undefined }
+    : null;
+}
+
+export function getRestrictedGoogleAuth(): RestrictedGoogleAuth | null {
+  const connection = studioGoogleConnection("restricted-google-v1");
+  if (!connection) return null;
+  const subject = process.env.AFTERCUT_RESTRICTED_GOOGLE_SUBJECT ?? "";
+  const email = normalizeEmail(process.env.AFTERCUT_RESTRICTED_GOOGLE_EMAIL);
+  return email && /^[0-9]{6,64}$/u.test(subject) ? { ...connection, restricted: { subject, email } } : null;
+}
+
+export function getPublicGoogleAuth(): PublicGoogleAuth | null {
+  const connection = studioGoogleConnection("public-google-v1");
+  return connection ? { ...connection, publicGoogle: true } : null;
+}
+
+export function getPublicGooglePasswordAuth(): PublicGooglePasswordAuth | null {
+  const connection = localConnection("public-google-password-v1");
+  const env = process.env;
+  if (!connection || env.AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT !== connection.supabaseUrl ||
+      env.AFTERCUT_AUTH_GOOGLE !== "on" || env.AFTERCUT_AUTH_EMAIL !== "on") return null;
+  return { ...connection, google: true, emailRecipient: undefined, publicGoogle: true, publicPassword: true };
+}
+
+export function getStudioGoogleAuth(): StudioGoogleAuth | null {
+  return getPublicGooglePasswordAuth() ?? getPublicGoogleAuth() ?? getRestrictedGoogleAuth();
 }
 
 // Registration can create an identity before a callback. Require a separate,

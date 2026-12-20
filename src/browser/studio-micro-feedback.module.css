@@ -1,0 +1,151 @@
+.toastRegion {
+  position: fixed;
+  z-index: 8;
+  inset-inline-end: max(1rem, env(safe-area-inset-right, 0px));
+  inset-inline-start: max(1rem, env(safe-area-inset-left, 0px));
+  inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: end;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: .6rem .8rem;
+  border-radius: .7rem;
+  background: var(--studio-paper, var(--canvas));
+  color: var(--ink);
+  border: 1px solid var(--studio-field-border);
+  font-size: .875rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.toast svg { flex: none; color: var(--studio-link, var(--ink)); }
+
+.referenceTarget { position: relative; }
+.ring {
+  position: absolute;
+  inset: -2px;
+  border: 1px solid var(--studio-link, var(--ink));
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: reference-accepted 550ms cubic-bezier(.16, 1, .3, 1) both;
+}
+
+@supports (mask-composite: exclude) {
+  .ring {
+    padding: 1px;
+    border: 0;
+    background: conic-gradient(from 65deg, #d69a66, #e6ba9d, #8b819b, #89a6a6, #d69a66);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+}
+
+@keyframes reference-accepted {
+  0% { opacity: 0; }
+  23% { opacity: .9; }
+  68% { opacity: .73; }
+  100% { opacity: 0; }
+}
+
+.toast { animation: toast-in 190ms cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(.28rem); } to { opacity: 1; transform: none; } }
+
+/* Scope the stacking context to the main canvas only when this layer is mounted. */
+:global(.studio-main):has(> .halftone) { position: relative; isolation: isolate; }
+
+.halftone {
+  --screen-dot: radial-gradient(circle, #000 0 .8px, transparent 1.2px);
+  --screen-spacing: 7px 7px;
+  --screen-offset: 3.5px 3.5px;
+  --screen-base: #8c7e981e;
+  /* Reflected action orange, workspace plum, and a muted plum/blue blend from 08.DESIGN.MD. */
+  --edge-ember: #ec4e0216;
+  --edge-plum: #6d2f6d19;
+  --edge-blue: #3c488f12;
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  block-size: min(38rem, 78svh);
+  overflow: clip;
+  pointer-events: none;
+  user-select: none;
+  mask-image: radial-gradient(ellipse 83% 105% at 54% 3%, #000 10%, #000a 50%, transparent 87%);
+}
+
+@supports (color: light-dark(white, black)) {
+  .halftone {
+    --screen-base: light-dark(#3027400e, #d2d0dd19);
+    --edge-ember: light-dark(#ec4e0216, #ec4e0273);
+    --edge-plum: light-dark(#6d2f6d19, #6d2f6db8);
+    --edge-blue: light-dark(#3c488f12, #3c488f9e);
+  }
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  background-image: radial-gradient(circle, currentColor 0 .8px, transparent 1.2px),
+                    radial-gradient(circle, currentColor 0 .8px, transparent 1.2px);
+  background-size: var(--screen-spacing);
+  background-position: 0 0, var(--screen-offset);
+  opacity: .10;
+}
+
+@supports (mask-image: radial-gradient(black, transparent)) {
+  .screen {
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+    background: var(--screen-base);
+    mask-image: var(--screen-dot), var(--screen-dot);
+    mask-size: var(--screen-spacing);
+    mask-position: 0 0, var(--screen-offset);
+    opacity: 1;
+  }
+}
+
+/* Keep the moving illumination out of the stationary dot mask. */
+.light {
+  position: absolute;
+  inset: -8% -7%;
+  background:
+    radial-gradient(ellipse 22% 30% at 89% 21%, var(--edge-ember), transparent 100%),
+    radial-gradient(ellipse 30% 37% at 84% 42%, var(--edge-plum), transparent 100%),
+    radial-gradient(ellipse 25% 32% at 91% 57%, var(--edge-blue), transparent 100%),
+    radial-gradient(ellipse 25% 30% at 13% 65%, var(--edge-plum), transparent 100%);
+  opacity: .77;
+  transform: translate3d(3%, -1%, 0);
+}
+
+/* One gentle pass, then still. No animation loop or changing dot coordinates. */
+@media (prefers-reduced-motion: no-preference) and (update: fast) {
+  .light { animation: screen-pass 4600ms ease-in-out both; }
+}
+
+@keyframes screen-pass {
+  from { transform: translate3d(-8%, 2%, 0); }
+  to { transform: translate3d(3%, -1%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+  .ring { animation-duration: 420ms; }
+}
+
+@media (prefers-reduced-data: reduce) {
+  .light { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .halftone { display: none; }
+  .ring { border: 1px solid Highlight; background: none; padding: 0; mask: none; }
+  .toast { border-color: CanvasText; }
+  .toast svg { color: CanvasText; }
+}

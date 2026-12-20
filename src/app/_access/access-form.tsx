@@ -7,12 +7,17 @@ import styles from "./access.module.css";
 
 const signupAutofillHint = "new-password";
 const signinAutofillHint = "current-password";
+const signupNames = [
+  ["firstName", "First name", "given-name"],
+  ["lastName", "Last name", "family-name"],
+] as const;
 
 type AccessFormProps = {
   mode: "signup" | "login";
   google: boolean;
   password: boolean;
   emailLink?: boolean;
+  studioPassword?: boolean;
 };
 
 // Keep native required/type checks until React hydrates the form.
@@ -27,12 +32,27 @@ function fieldError(input: HTMLInputElement) {
     case "email": return !input.value ? "Enter your email address."
       : input.validity.typeMismatch ? "Enter a valid email address." : "";
     case "password": return !input.value ? "Enter your password."
-      : input.value.length < input.minLength ? "Use at least 8 characters." : "";
+      : input.value.length < input.minLength ? `Use at least ${input.minLength} characters.`
+      : input.dataset.byteLimit && new TextEncoder().encode(input.value).length > Number(input.dataset.byteLimit)
+        ? "Use a shorter password." : "";
     default: return "";
   }
 }
 
-export function AccessForm({ mode, google, password, emailLink }: AccessFormProps) {
+export function StudioGoogleForm({ publicSignup }: { publicSignup: boolean }) {
+  const hint = useId();
+  return (
+    <div className={styles.actions}>
+      <GoogleForm action="/auth/google" label="Continue with Google" description={hint} />
+      <p id={hint} className={styles.notice}>
+        {publicSignup ? "Use your Google account to sign in or create an account."
+          : "Use an approved Google account to sign in or create an account."}
+      </p>
+    </div>
+  );
+}
+
+export function AccessForm({ mode, google, password, emailLink, studioPassword }: AccessFormProps) {
   const [visible, setVisible] = useState(false);
   const [useLink, setUseLink] = useState(false);
   const [message, setMessage] = useState("");
@@ -42,7 +62,8 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
   const signUp = mode === "signup";
   const action = signUp ? "Sign up" : "Sign in";
   const linkOnly = !signUp && emailLink && useLink;
-  const destination = linkOnly ? "/auth/email" : password ? "/auth/password" : undefined;
+  const destination = studioPassword ? "/auth/studio-password"
+    : linkOnly ? "/auth/email" : password ? "/auth/password" : undefined;
 
   function errorId(field: string) {
     return prefix + "-" + field + "-error";
@@ -105,18 +126,11 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
 
   return (
     <div className={styles.actions}>
-      <form method="post" action={signUp ? "/auth/signup" : "/auth/google"}>
-        <button
-          className={styles.google}
-          type={google ? "submit" : "button"}
-          onClick={google ? undefined : () => setMessage(password || emailLink
-            ? "Use your email to continue."
-            : "Continue as a guest to open Studio.")}
-        >
-          <GoogleIcon />
-          {action} with Google
-        </button>
-      </form>
+      <GoogleForm action={signUp && !studioPassword ? "/auth/signup" : "/auth/google"}
+        label={action + " with Google"}
+        fallback={google ? undefined : () => setMessage(password || emailLink
+          ? "Use your email to continue."
+          : "Continue as a guest to open Studio.")} />
 
       <div className={styles.divider}>or</div>
 
@@ -127,22 +141,16 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
         {password && !linkOnly && <input name="mode" type="hidden" value={mode} />}
         {signUp && (
           <div className={styles.names}>
-            <div>
-              <label className={styles.field}>
-                <input {...fieldState("firstName")} name={password ? "firstName" : undefined} autoComplete="given-name"
-                  type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
-                <span>First name</span>
-              </label>
-              {renderError("firstName")}
-            </div>
-            <div>
-              <label className={styles.field}>
-                <input {...fieldState("lastName")} name={password ? "lastName" : undefined} autoComplete="family-name"
-                  type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
-                <span>Last name</span>
-              </label>
-              {renderError("lastName")}
-            </div>
+            {signupNames.map(([field, label, autoComplete]) => (
+              <div key={field}>
+                <label className={styles.field}>
+                  <input {...fieldState(field)} name={password ? field : undefined} autoComplete={autoComplete}
+                    type="text" placeholder=" " required maxLength={80} pattern=".*\S.*" />
+                  <span>{label}</span>
+                </label>
+                {renderError(field)}
+              </div>
+            ))}
           </div>
         )}
         <div>
@@ -161,7 +169,8 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
               <label className={styles.field}>
                 <input {...fieldState("password")} name={password ? "password" : undefined} type={visible ? "text" : "password"}
                   autoComplete={signUp ? signupAutofillHint : signinAutofillHint} autoCapitalize="none"
-                  spellCheck={false} placeholder=" " required minLength={signUp ? 8 : 1} maxLength={256} />
+                  spellCheck={false} placeholder=" " required minLength={signUp ? (studioPassword ? 12 : 8) : 1}
+                  maxLength={256} data-byte-limit={studioPassword ? 72 : undefined} />
                 <span>Password</span>
               </label>
               <button type="button" className={styles.reveal} aria-label={visible ? "Hide password" : "Show password"}
@@ -195,6 +204,23 @@ export function AccessForm({ mode, google, password, emailLink }: AccessFormProp
         </button>
       )}
     </div>
+  );
+}
+
+function GoogleForm({ action, label, description, fallback }: {
+  action: "/auth/google" | "/auth/signup";
+  label: string;
+  description?: string;
+  fallback?: (() => void) | undefined;
+}) {
+  return (
+    <form method="post" action={action}>
+      <button className={styles.google} type={fallback ? "button" : "submit"}
+        aria-describedby={description} onClick={fallback}>
+        <GoogleIcon />
+        {label}
+      </button>
+    </form>
   );
 }
 

@@ -159,3 +159,36 @@
 @media (max-width:45rem) {
   .disclosure .groups { position:static; margin-top:.375rem; }
 }
+
+.picker[data-compact="true"] {
+  --picker-surface: var(--studio-paper, var(--canvas));
+  --picker-quiet: var(--studio-selection, var(--canvas));
+  --picker-ink: var(--ink);
+  --picker-detail: var(--muted);
+  --picker-line: var(--studio-rule);
+  --picker-control: var(--studio-focus);
+  display: block;
+  font-size: .83rem;
+}
+.picker[data-compact="true"] .disclosure { position: static; }
+.picker[data-compact="true"] .providerName { display: none; }
+.picker[data-compact="true"] .trigger {
+  gap: .375rem;
+  padding: .375rem .5rem;
+  background: transparent;
+  border-color: transparent;
+  font-size: .83rem;
+  font-weight: 560;
+}
+.picker[data-compact="true"] .trigger:hover { background: var(--picker-quiet); }
+.picker[data-compact="true"] .trigger > span:first-of-type {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.picker[data-compact="true"] .disclosure .groups {
+  position: absolute;
+  inset: calc(100% + .25rem) .625rem auto auto;
+  inline-size: min(23rem, calc(100% - 1.25rem));
+  margin: 0;
+}

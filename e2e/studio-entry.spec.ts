@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { seedBrowserDraft } from "./local-release";
 
 async function contrast(
   label: Locator,
@@ -20,11 +21,11 @@ async function contrast(
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-for (const { width, height, size } of [
-  { width: 1440, height: 900, size: "36px" },
-  { width: 768, height: 1024, size: "28px" },
-  { width: 390, height: 844, size: "28px" },
-  { width: 320, height: 800, size: "28px" },
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 320, height: 800 },
 ]) {
   test(`studio entry is readable and keyboard-accessible at ${width}px`, async ({ page, baseURL }, testInfo) => {
     await page.setViewportSize({ width, height });
@@ -40,20 +41,39 @@ for (const { width, height, size } of [
       return route.continue();
     });
 
-    await page.goto("/studio/new");
+    await page.goto("/studio");
     const heading = page.getByRole("heading", { level: 1 });
-    const input = page.getByRole("textbox", { name: "Release topic" });
-    const action = page.getByRole("link", { name: "Back to projects" });
+    const input = page.getByRole("textbox", { name: "Release prompt" });
+    const steps = page.getByRole("list", { name: "Release progress", exact: true });
     const skip = page.getByRole("link", { name: "Skip to content" });
-    const brand = page.getByRole("link", { name: "Aftercut Studio projects" });
+    const brand = page.getByRole("link", { name: "Aftercut Studio home" });
     const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
-    await expect(heading).toHaveText("New browser draft");
-    await expect(heading).toHaveCSS("font-size", size);
+    await expect(heading).toHaveText("What are you releasing?");
+    expect(parseFloat(await heading.evaluate(node => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(32);
+    await expect(steps.locator("li")).toHaveCount(3);
+    await expect(steps.getByRole("listitem")).toHaveText(["01Brief", "02Titles & copy", "03Review & export"]);
+    await expect(steps.locator("[aria-current=step]")).toHaveText(/Brief/);
+    const manualStep = steps.getByRole("button", { name: "Titles & copy", exact: true });
+    await expect(steps.getByRole("button")).toHaveCount(3);
+    await expect(steps.getByRole("button", { name: "Review & export", exact: true })).toBeDisabled();
+    await expect(manualStep).toBeEnabled();
+    await expect(manualStep).toHaveAccessibleDescription("Write your own release copy without a model");
+    expect(await steps.locator("li").evaluateAll(items => items.map(item => getComputedStyle(item, "::before").content)))
+      .toEqual(["none", "none", "none"]);
+    await expect(page.getByRole("banner", { name: "Studio toolbar" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Back to saved releases", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Switch to .* mode/ })).toHaveCount(0);
+    await expect(page.getByText("Not yet saved", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Start with a working title. Add a private brief if you like.", { exact: true })).toHaveCount(0);
+    const progressBox = (await steps.getByRole("listitem").first().boundingBox())!;
+    expect(progressBox.y + progressBox.height).toBeLessThan((await heading.boundingBox())!.y);
+    if (width >= 896) {
+      expect(progressBox.y).toBeGreaterThanOrEqual(36);
+      expect(progressBox.y).toBeLessThan(84);
+    }
     await expect(heading).toBeVisible();
-    await expect(input).toHaveCSS("font-size", "16px");
-    await expect(action).toHaveCSS("transition-duration", "0s");
-    await expect(action).toHaveCSS("min-block-size", "44px");
-    await expect(page.getByRole("button", { name: "Create local draft" })).toHaveCSS("transition-duration", "0s");
+    expect(parseFloat(await input.evaluate(node => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
+    await expect(page.getByRole("button", { name: "Generate release kit" })).toHaveCSS("transition-duration", "0s");
 
     const fonts = await page.evaluate(async () => {
       await document.fonts.ready;
@@ -66,35 +86,45 @@ for (const { width, height, size } of [
     await page.keyboard.press("Tab");
     await expect(skip).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(brand).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(action).toBeFocused();
-    await expect(action).toHaveAttribute("href", "/studio");
     if (width < 896) {
+      await expect(brand).toBeFocused();
       const disclosure = page.locator("details > summary").filter({ hasText: /^Workspace$/ });
       await page.keyboard.press("Tab");
       await expect(disclosure).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(navigation).toBeVisible();
-      const account = navigation.getByRole("link", { name: "Account projects (opens in a new tab)", exact: true });
-      await expect(account).toHaveAttribute("href", "/studio/account");
-      await expect(account).toHaveAttribute("target", "_blank");
-      await expect(account).toHaveAttribute("rel", "noopener noreferrer");
+      const projects = navigation.getByRole("link", { name: "Saved releases", exact: true });
+      await expect(projects).toHaveAttribute("href", "/studio/projects");
+      await expect(navigation.locator('a[href="/studio/account"], a[href="/studio/generate"]')).toHaveCount(0);
+      await expect(navigation.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ })).toBeVisible();
       await page.keyboard.press("Enter");
       await expect(navigation).not.toBeVisible();
     } else {
+      await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeFocused();
       await expect(navigation).toBeVisible();
-      await expect(navigation.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
-      await expect(navigation.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "location");
+      const projects = navigation.getByRole("link", { name: "Saved releases", exact: true });
+      await expect(projects).toHaveAttribute("href", "/studio/projects");
+      await expect(projects).toHaveCSS("block-size", "44px");
+      const accountMenu = navigation.getByRole("button", { name: /^(Guest Studio|Aftercut account) menu$/ });
+      const signIn = navigation.getByRole("link", { name: /^Sign in/ });
+      await expect(signIn).toBeHidden();
+      await accountMenu.press("Enter");
+      await expect(signIn).toHaveAttribute("href", "/login");
+      await page.keyboard.press("Escape");
+      await expect(navigation.locator('[aria-current="page"]')).toHaveText("New release");
     }
     await skip.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("main")).toBeFocused();
     await page.keyboard.press("Tab");
+    await expect(manualStep).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(input).toBeFocused();
-    await expect(input).toHaveCSS("outline-style", "solid");
-    await expect(input).toHaveCSS("outline-width", "3px");
-    await expect(input).toHaveCSS("outline-offset", "3px");
+    // Brief uses a single focus ring on the composer rather than two nested outlines.
+    await expect(input).toHaveCSS("outline-style", "none");
+    const focusedComposer = page.getByRole("region", { name: "Release brief", exact: true });
+    await expect(focusedComposer).toHaveCSS("outline-style", "solid");
+    await expect(focusedComposer).toHaveCSS("outline-width", "2px");
     const inputBox = await input.boundingBox();
     expect(inputBox).not.toBeNull();
     expect(inputBox!.x).toBeGreaterThan(6);
@@ -102,40 +132,27 @@ for (const { width, height, size } of [
 
     await input.fill("Night Ferry");
     await expect(input).toHaveValue("Night Ferry");
-    await page.reload();
+    const exitPrompt = page.waitForEvent("dialog");
+    const reload = page.reload();
+    const confirmation = await exitPrompt;
+    expect(confirmation.type()).toBe("beforeunload");
+    await confirmation.accept();
+    await reload;
     await expect(input).toHaveValue("");
 
     const shell = page.locator(".studio-entry");
     const brief = page.getByRole("region", { name: "Release brief" });
-    const summary = page.getByRole("complementary", { name: "Draft details" });
-    const song = brief.getByRole("radio", { name: "Song" });
-    const film = brief.getByRole("radio", { name: "Film", exact: true });
     for (const [label, surface, pseudo] of [
       [heading, shell],
-      [page.locator(".studio-lead"), shell],
-      [brief.getByRole("heading", { name: "Release brief" }), brief],
-      [brief.getByText("Release topic", { exact: true }), brief],
-      [brief.locator("#studio-topic-help"), brief],
-      [brief.getByText("Release format", { exact: false }), brief],
-      [input, input, "::placeholder"],
-      [action, action],
-      [summary.getByText("This browser", { exact: true }), summary],
+      [input, brief, "::placeholder"],
     ] as Array<[Locator, Locator, string?]>) {
       expect(await contrast(label, surface, pseudo)).toBeGreaterThanOrEqual(4.5);
     }
-    await action.hover();
-    expect(await contrast(action)).toBeGreaterThanOrEqual(4.5);
 
-    const undecided = brief.getByRole("radio", { name: "Still deciding" });
-    await expect(undecided).toBeChecked();
-    await undecided.press("ArrowRight");
-    await expect(song).toBeChecked();
-    await expect(input).toHaveAttribute("placeholder", "Song title or short premise");
-    await expect(summary.getByText("Song", { exact: true })).toBeVisible();
-    await song.press("ArrowRight");
-    await expect(film).toBeChecked();
-    await expect(input).toHaveAttribute("placeholder", "Film title or short synopsis");
-    await expect(summary.getByText("Film", { exact: true })).toBeVisible();
+    await expect(input).toHaveAttribute("placeholder", "Describe your release…");
+    await expect(brief.getByRole("textbox")).toHaveCount(1);
+    await expect(brief.getByRole("combobox")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Optional reference" })).toHaveCount(0);
 
     if (width === 390 || width === 1440) {
       await page.mouse.move(width - 1, height - 1);
@@ -150,25 +167,12 @@ for (const { width, height, size } of [
 
 
 for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film", "Night Ferry", 1440]] as const) {
-  test(`a guest can create a ${format.toLowerCase()} draft and reopen their written release copy`, async ({ page }) => {
+  test(`a guest can open a saved ${format.toLowerCase()} draft and reopen their written release copy`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/studio/new");
-    const input = page.getByRole("textbox", { name: "Release topic" });
-    const create = page.getByRole("button", { name: "Create local draft" });
+    await page.goto("/studio");
+    await seedBrowserDraft(page, { title: topic, prompt: "An offline creative note.", format: format.toLowerCase() });
 
-    await create.press("Enter");
-    await expect(input).toHaveAttribute("aria-invalid", "true");
-    await expect(input).toBeFocused();
-    const validation = page.locator("#guest-create-error");
-    await expect(validation).toHaveAttribute("role", "alert");
-    await expect(validation).toHaveText("Enter a release topic.");
-    await input.fill(topic);
-    await expect(input).not.toHaveAttribute("aria-invalid", "true");
-    await page.getByRole("radio", { name: format, exact: true }).press("Space");
-    await create.press("Enter");
-
-    await expect(page).toHaveURL(/\/studio\/project\/[\da-f-]+$/i);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(topic);
     await expect(page.getByText(`${format} release`, { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Release copy", exact: true })).toBeVisible();
@@ -192,3 +196,23 @@ for (const [format, topic, width] of [["Song", "Paper Satellites", 390], ["Film"
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+test("a guest brief cannot be sent as an HTML form before the app is ready", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL: baseURL ?? "http://127.0.0.1:3100", javaScriptEnabled: false });
+  const page = await context.newPage();
+  const navigation: string[] = [];
+  page.on("request", request => {
+    if (request.isNavigationRequest()) navigation.push(request.method() + " " + new URL(request.url()).pathname);
+  });
+  try {
+    await page.goto("/studio");
+    const prompt = page.getByRole("textbox", { name: "Release prompt" });
+    await expect(prompt).toHaveAttribute("readonly", "");
+    await expect(page.getByRole("button", { name: "Generate release kit" })).toBeDisabled();
+    await prompt.press("Enter");
+    await expect(page).toHaveURL(/\/studio$/);
+    expect(navigation).toEqual(["GET /studio"]);
+  } finally {
+    await context.close();
+  }
+});

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { AccessForm } from "@/app/_access/access-form";
+import { AccessForm, StudioGoogleForm } from "@/app/_access/access-form";
 import { AccessPage } from "@/app/_access/access-page";
 import styles from "@/app/_access/access.module.css";
-import { getPasswordAuth, getPreviewAuth } from "@/server/auth/config";
+import { getPasswordAuth, getPreviewAuth, getStudioGoogleAuth } from "@/server/auth/config";
 import { type LoginNotice, loginNotices } from "@/server/auth/http";
 import { getLocalMfaConfig } from "@/server/auth/mfa-local";
 
@@ -20,7 +20,8 @@ export const metadata: Metadata = {
 type LoginPageProps = { searchParams: Promise<{ result?: string | string[] }> };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const config = getPreviewAuth();
+  const studioGoogle = getStudioGoogleAuth();
+  const config = studioGoogle ? null : getPreviewAuth();
   const result = (await searchParams).result;
   const notice = typeof result === "string" && Object.hasOwn(loginNotices, result)
     ? loginNotices[result as LoginNotice]
@@ -29,8 +30,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <AccessPage mode="login">
       {notice && <p className={styles.notice} role="status">{notice}</p>}
-      <AccessForm mode="login" google={Boolean(config?.google)} password={Boolean(getPasswordAuth())}
-        emailLink={Boolean(config?.emailRecipient)} />
+      {studioGoogle && "publicPassword" in studioGoogle
+        ? <AccessForm mode="login" google password studioPassword />
+        : studioGoogle ? <StudioGoogleForm publicSignup={"publicGoogle" in studioGoogle} /> : (
+        <AccessForm mode="login" google={Boolean(config?.google)} password={Boolean(getPasswordAuth())}
+          emailLink={Boolean(config?.emailRecipient)} />
+      )}
       {config && (
         <div className={styles.utility}>
           {getLocalMfaConfig() && <Link href="/login/mfa" prefetch={false}>Verify with authenticator</Link>}

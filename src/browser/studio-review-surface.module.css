@@ -1,0 +1,85 @@
+.surface {
+  display: grid;
+  min-inline-size: 0;
+  gap: .55rem;
+}
+.surface[hidden] { display: none; }
+
+.reference, .metadata {
+  min-inline-size: 0;
+  color: var(--secondary);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.reference summary {
+  min-block-size: 2.75rem;
+  padding-block: .65rem;
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 560;
+}
+.reference summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+.reference ul { padding-inline-start: 1.25rem; list-style: disc; }
+.reference li + li { margin-block-start: .375rem; }
+.check {
+  padding-inline-start: .65rem;
+  border-inline-start: 2px solid var(--studio-link);
+  color: var(--ink);
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.metadata dt { font-weight: 600; }
+.metadata dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding-block-start: .6rem;
+  border-block-start: 1px solid var(--studio-rule);
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.decision > :not(p, .actions), .decision[data-kind="manual"] > * { grid-column: 1 / -1; }
+.decision[data-kind="manual"] { grid-template-columns: minmax(0, 1fr); }
+.decision p[role="status"] { color: var(--ink); font-weight: 600; }
+
+.actions, .exportButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem .625rem;
+}
+.actions { justify-content: flex-end; }
+.exportControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .55rem;
+  min-inline-size: 0;
+}
+.exportControls label {
+  flex: 0 1 11rem;
+  max-inline-size: 100%;
+}
+.exportButtons { flex: 1 1 min(100%, 18rem); min-inline-size: 0; }
+.exportButtons button:not(.copyPrimary) {
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: .75rem;
+  border: 1px solid var(--studio-field-border);
+  border-radius: .5rem;
+  color: var(--ink);
+}
+.exportButtons button:not(.copyPrimary):hover { background: var(--studio-selection); }
+
+@media (max-width: 34rem) {
+  .decision { grid-template-columns: minmax(0, 1fr); }
+  .actions { justify-content: flex-start; }
+}

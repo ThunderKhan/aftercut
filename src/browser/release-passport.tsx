@@ -43,7 +43,7 @@ export function ReleasePassport({ kit, state, actions, transient = false }: Prop
         <>
           <PublicFields kit={kit} />
           <p className={styles.note}>
-            Only these four fields leave Studio. Check any private text, credits or links you pasted into them.
+            Copy and downloads include these four fields. Check them for private details before sharing.
           </p>
         </>
       )}

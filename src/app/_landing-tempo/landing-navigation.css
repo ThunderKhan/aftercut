@@ -46,11 +46,13 @@
 .tempo-landing .landing-nav nav a.mobile-login, .tempo-landing .nav-toggle { display: none; }
 
 @media (max-width: 47.999rem) {
+  .tempo-landing .landing-nav { container: landing-header / inline-size; }
   .tempo-landing .nav-inner { grid-template-columns: 1fr auto auto; min-height: 72px; gap: 8px; }
   .tempo-landing .landing-nav .wordmark { font-size: clamp(1.125rem, 5.5vw, 1.5rem); gap: 4px; }
   .tempo-landing .wordmark img { width: 28px; height: 28px; }
   .tempo-landing .landing-nav .btn { padding-inline: 14px; font-size: .8125rem; }
-  .tempo-landing .landing-nav .top-actions .landing-nav-login { display: none; }
+  .tempo-landing .landing-nav:not([data-public-signup]) .top-actions .landing-nav-login { display: none; }
+  .tempo-landing .landing-nav[data-public-signup] .top-actions { gap: clamp(8px, 3vw, 16px); }
   .tempo-landing .nav-toggle {
     display: grid;
     place-items: center;
@@ -71,6 +73,36 @@
   }
   .tempo-landing .landing-nav nav[data-open=true] { display: grid; gap: 4px; }
   .tempo-landing .landing-nav nav a.mobile-login { display: flex; }
+}
+
+/* Keep both entry actions visible when the public-preview header is narrow. */
+@container landing-header (max-width: 25rem) {
+  .tempo-landing .landing-nav[data-public-signup] .nav-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 8px;
+  }
+  .tempo-landing .landing-nav[data-public-signup] .nav-toggle { grid-column: 2; }
+  .tempo-landing .landing-nav[data-public-signup] .top-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    justify-content: flex-end;
+  }
+}
+
+/* A narrow text measure (including larger browser text) cannot fit all
+   three header controls on a single line. Keep the menu on the brand row. */
+@container landing-header (max-width: 11rem) {
+  .tempo-landing .nav-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 8px;
+  }
+  .tempo-landing .nav-toggle { grid-column: 2; }
+  .tempo-landing .top-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
 }
 
 .tempo-landing .landing-footer {

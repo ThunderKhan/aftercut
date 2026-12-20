@@ -95,7 +95,8 @@ export async function POST(request: NextRequest) {
     return owner.apply(failure("UNAVAILABLE", "The allowance was reserved, but expired or was interrupted before dispatch.", 409));
   }
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(Math.min(grant.deadlineMs, remaining))]);
-  const received = await callPreparedProviderOnce(attempt, key, signal);
+  const received = await callPreparedProviderOnce(attempt, key, signal,
+    async () => !signal.aborted && (await getByokProfile())?.revision === profileRevision);
   if (received.state === "unavailable") {
     const message = received.reason === "permission" ? "The key or model access was declined." :
       received.reason === "allowance" ? "The provider or local allowance is unavailable." :

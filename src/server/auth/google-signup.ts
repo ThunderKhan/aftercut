@@ -6,6 +6,7 @@ import type { User } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getPreviewAuth, type PreviewAuth } from "./config";
+import { isGooglePkceDestination, singleGoogleIdentity } from "./google-oauth";
 
 export const signupCallback = "/auth/signup/callback";
 const cookie = "aftercut-google-signup";
@@ -39,15 +40,9 @@ export function getSignupConfig(): SignupConfig | null {
 }
 
 export function approvedGoogleUser(user: User, config: SignupConfig) {
-  const identities = user.identities;
-  const identity = identities?.[0];
-  const providers = user.app_metadata?.providers;
   return Boolean(user.is_anonymous === false && user.confirmed_at && user.email_confirmed_at &&
     uuid.safeParse(user.id).success && (!config.ownerId || user.id === config.ownerId) &&
-    user.app_metadata?.provider === "google" && Array.isArray(providers) &&
-    providers.length === 1 && providers[0] === "google" &&
-    identities?.length === 1 && identity?.provider === "google" && identity.user_id === user.id &&
-    identity.id === config.subject && identity.identity_data?.sub === config.subject);
+    singleGoogleIdentity(user, config.subject));
 }
 
 const claims = z.object({
@@ -67,13 +62,7 @@ export function matchesSignupClaims(input: unknown, auth: PreviewAuth, ownerId: 
 }
 
 export function validGoogleDestination(url: URL, auth: PreviewAuth) {
-  const query = url.searchParams;
-  return url.origin === auth.supabaseUrl && url.pathname === "/auth/v1/authorize" &&
-    !url.username && !url.password && !url.hash &&
-    query.size === 4 && query.get("provider") === "google" &&
-    query.get("redirect_to") === auth.origin + signupCallback &&
-    query.get("code_challenge_method") === "s256" &&
-    /^[A-Za-z0-9_-]{43}$/u.test(query.get("code_challenge") ?? "");
+  return isGooglePkceDestination(url, auth, signupCallback);
 }
 
 type Intent = {

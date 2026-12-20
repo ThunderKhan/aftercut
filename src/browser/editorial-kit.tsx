@@ -15,6 +15,7 @@ import {
 import { describeReleaseDownload, downloadApprovedRelease, ReleaseDownloads } from "@/browser/release-downloads";
 import { ReleaseLens } from "@/browser/release-lens";
 import { ReleasePassport } from "@/browser/release-passport";
+import { StudioCopyToast, useStudioCopyToast } from "@/browser/studio-micro-feedback";
 import type { GuestProject } from "@/services/guest-project";
 import { releaseSectionLabels, type ReleaseSection } from "@/services/generation/section-change";
 import type { LengthMeasurement, ReadinessField, ReadinessFinding } from "@/services/release-readiness";
@@ -84,6 +85,7 @@ export function GuestEditorialKit({ project, kit, onDirtyChange }: {
   const [supersededRevision, setSupersededRevision] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [notice, setNotice] = useState("");
+  const copyToast = useStudioCopyToast();
   const [manual, setManual] = useState<{ field: CopyField; text: string } | null>(null);
   const working = useRef(false);
   const manualInput = useRef<HTMLTextAreaElement>(null);
@@ -244,6 +246,7 @@ export function GuestEditorialKit({ project, kit, onDirtyChange }: {
 
   async function copy(field: CopyField) {
     if (working.current || !isApproved) return;
+    copyToast.clear();
     working.current = true;
     setBusy(true);
     setManual(null);
@@ -264,7 +267,8 @@ export function GuestEditorialKit({ project, kit, onDirtyChange }: {
       }
       try {
         await navigator.clipboard.writeText(text);
-        setNotice("Copied " + names[field] + ".");
+        if (field === "title" || field === "description") copyToast.show(field);
+        else setNotice("Copied " + names[field] + ".");
       } catch {
         setManual({ field, text });
         setNotice("Clipboard access is unavailable. Copy the selected text manually.");
@@ -313,6 +317,7 @@ export function GuestEditorialKit({ project, kit, onDirtyChange }: {
 
   return (
     <section className={styles.editor} aria-labelledby={prefix + "-title"}>
+      <StudioCopyToast field={copyToast.field} />
       <header className={styles.heading}>
         <div>
           <p className={styles.eyebrow}>Editorial review</p>

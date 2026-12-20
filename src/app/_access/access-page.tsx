@@ -29,7 +29,7 @@ export function AccessPage({ mode, children }: AccessPageProps) {
       <main className={styles.entry} id="main" aria-labelledby="access-title">
         <h1 id="access-title">{signUp ? "Create an account" : "Sign in to Aftercut"}</h1>
         {children}
-        <Link className={styles.guest} href={signUp ? "/studio/new" : "/studio"} prefetch={false}>
+        <Link className={styles.guest} href="/studio" prefetch={false}>
           {signUp ? "Start a guest draft" : "Continue as a guest"}
         </Link>
       </main>

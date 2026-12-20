@@ -1,0 +1,338 @@
+.audition {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--studio-rule);
+  border-radius: .9rem;
+  background: var(--panel, var(--studio-paper));
+  color: var(--ink);
+}
+
+.review[data-studio-inline-copy] .audition { container-type: inline-size; }
+
+.auditionHeader h3, .copyHeader h3 {
+  font-size: clamp(1.25rem, 3vw, 1.625rem);
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+
+.auditionHeader p, .rationale, .copyFooter p {
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.allTitles {
+  min-width: 0;
+}
+
+.allTitles summary, .choose {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: 2.75rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--studio-rule);
+  border-radius: .55rem;
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.allTitles summary::after {
+  content: "";
+  flex: none;
+  width: .4rem;
+  height: .4rem;
+  margin-inline-start: .25rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+
+.allTitles[open] summary::after { transform: rotate(225deg); }
+.allTitles summary:hover, .choose:not([aria-disabled="true"]):hover { border-color: var(--ink); }
+.audition :is(summary, button, select):focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
+
+.selectors, .cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+}
+
+.selectors {
+  min-inline-size: 0;
+  margin-block: 1rem .75rem;
+  border: 0;
+  padding: 0;
+}
+
+.selectors label {
+  min-width: 0;
+  display: grid;
+  gap: .4rem;
+  font-size: .875rem;
+}
+
+.selectors select {
+  min-height: 2.75rem;
+  width: 100%;
+  min-width: 0;
+  padding-inline: .6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--studio-field-border);
+  border-radius: .55rem;
+  background: var(--studio-paper);
+  color: var(--ink);
+}
+
+.titleList {
+  display: grid;
+  gap: .35rem;
+  padding: 0;
+  list-style: none;
+  margin-block-end: .25rem;
+}
+
+.titleList li { border-block-start: 1px solid var(--studio-rule); }
+
+.titlePick {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) .85rem;
+  gap: .375rem;
+  align-items: start;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: .55rem .35rem;
+  overflow-wrap: anywhere;
+  border-radius: .35rem;
+  font-size: .875rem;
+  text-align: start;
+  color: inherit;
+}
+
+.titlePick small { align-self: start; padding-block-start: .125rem; }
+.titlePick:hover { background: var(--studio-paper); }
+.titlePick[aria-pressed="true"] { background: color-mix(in srgb, var(--studio-paper), var(--action) 8%); }
+.titlePickMark { color: var(--studio-link); }
+
+@media (max-width: 29rem) {
+  .titlePick { grid-template-columns: minmax(0, 1fr) .85rem; gap: .125rem .375rem; }
+  .titlePick > :nth-child(2) { grid-column: 1; }
+  .titlePickMark { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+
+.titleList small, .strategy, .copyHeader p {
+  color: var(--studio-link);
+  font-size: .75rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .075em;
+}
+
+.card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  align-items: flex-start;
+  padding: clamp(.85rem, 2vw, 1.15rem);
+  border: 1px solid var(--studio-rule);
+  border-radius: .65rem;
+  background: var(--studio-paper);
+  overflow-wrap: anywhere;
+}
+
+.card[data-selected] {
+  border-color: var(--studio-link);
+  background: color-mix(in srgb, var(--studio-paper), var(--action) 8%);
+}
+
+.optionTitle {
+  font-size: clamp(1.085rem, 2.5vw, 1.4rem);
+  font-weight: 650;
+  line-height: 1.25;
+  text-wrap: pretty;
+  letter-spacing: -.03em;
+}
+
+.choose { margin-block-start: auto; }
+.choose[aria-disabled="true"] { color: var(--studio-link); cursor: default; border-color: transparent; }
+.card:has(.cardRationale) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: end;
+}
+.card:has(.cardRationale) > :is(.strategy, .optionTitle) { grid-column: 1 / -1; }
+.card:has(.cardRationale) .cardActions { grid-column: 1; }
+.cardRationale { grid-column: 2; min-inline-size: 0; }
+.cardRationale summary {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: .35rem;
+  color: var(--studio-link);
+  cursor: pointer;
+  font-size: .8rem;
+}
+.cardRationale summary::after {
+  content: "";
+  flex: none;
+  inline-size: .35rem;
+  block-size: .35rem;
+  margin-inline-start: .45rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.cardRationale[open] summary::after { transform: rotate(225deg); }
+.cardRationale summary:hover { text-decoration: underline; }
+.cardRationale[open] { grid-column: 1 / -1; }
+@container (max-width: 26rem) {
+  .card:has(.cardRationale) > :is(.cardActions, .cardRationale) { grid-column: 1 / -1; }
+}
+
+
+.review .desk[data-stage="copy"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.review .desk[data-stage="copy"] > .preview[hidden] {
+  display: none;
+}
+
+.copyPanel {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--studio-rule);
+  border-radius: .9rem;
+  background: var(--studio-paper);
+  color: var(--ink);
+}
+
+.copyHeader, .copyBody, .copyFooter {
+  padding: clamp(.9rem, 2.5vw, 1.5rem);
+}
+
+.copyBody {
+  display: grid;
+  gap: 1rem;
+  border-block: 1px solid var(--studio-rule);
+}
+
+.copyMain { min-width: 0; display: grid; gap: .75rem; }
+.copyMeta { align-self: start; }
+.metadataHeading {
+  grid-column: 1 / -1;
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 640;
+}
+
+.copyFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .7rem 1rem;
+}
+
+@container (min-width: 38rem) {
+  .copyBody { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+  .copyMeta { border-inline-start: 1px solid var(--studio-rule); padding-inline-start: 1rem; }
+}
+
+@media (min-width: 37rem) {
+  .cards, .selectors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auditionHeader { padding-inline-end: 9rem; }
+  .allTitles:not([open]) summary {
+    position: absolute;
+    inset-block-start: clamp(1rem, 2.5vw, 1.5rem);
+    inset-inline-end: clamp(1rem, 2.5vw, 1.5rem);
+  }
+  .allTitles:not([open]) { min-height: 0; }
+}
+
+/* In the Studio tray, the comparison reads as choices on the page rather
+   than cards inside a card. Keep the selected label and focus treatment. */
+.review[data-studio-inline-copy] .embedded {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  margin-block-end: .875rem;
+  padding: 0;
+}
+.embedded .card { border-color: transparent; background: transparent; }
+.embedded .card[data-selected] {
+  border-color: var(--studio-rule);
+  background: var(--studio-raised, var(--canvas));
+}
+.embedded .choose { border-color: transparent; color: var(--studio-link); }
+.embedded .choose:hover:not([aria-disabled="true"]) { text-decoration: underline; }
+.review[data-studio-inline-copy] .embedded .allTitles:not([open]) summary {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+@media (forced-colors: active) {
+  .card[data-selected] { border-color: Highlight; }
+  .titlePickMark { color: Highlight; }
+  .choose[aria-disabled="true"] { color: ButtonText; }
+  .audition :is(summary, button, select):focus-visible { outline-color: Highlight; }
+}
+
+/* A comfortable first screen without limiting long titles, notes, errors,
+   enlarged text or a user's native textarea resizing. */
+@media (min-width: 62rem) and (min-height: 45rem) {
+  .review[data-studio-inline-copy] .audition {
+    gap: .55rem;
+    margin-block-end: .65rem;
+    padding: .75rem;
+  }
+  .review[data-studio-inline-copy] .auditionHeader { padding-inline-end: 8.5rem; }
+  .review[data-studio-inline-copy] .allTitles:not([open]) summary {
+    inset-block-start: .75rem;
+    inset-inline-end: .75rem;
+  }
+  .review[data-studio-inline-copy] .card { gap: .3rem; padding: .6rem .75rem; }
+  .review[data-studio-inline-copy] :is(.copyHeader, .copyBody, .copyFooter) { padding: .6rem .75rem; }
+  .review[data-studio-inline-copy] .copyMain { gap: .5rem; }
+  .review[data-studio-inline-copy] .copyMain textarea { block-size: 4.75rem; }
+  .review[data-studio-inline-copy] .copyMeta textarea { block-size: 3.25rem; }
+
+  @container (min-width: 28rem) {
+    .review[data-studio-inline-copy] .copyBody { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+    .review[data-studio-inline-copy] .copyMeta {
+      grid-template-columns: minmax(0, 1fr);
+      border-inline-start: 1px solid var(--studio-rule);
+      padding-inline-start: .75rem;
+    }
+  }
+}
+
+/* The inline Studio uses one choice surface at a time. Pair comparison is
+   available without repeating the five choices or pushing the editor down. */
+.embeddedChoices { min-inline-size: 0; }
+.embeddedCompare > summary {
+  width: fit-content;
+  min-block-size: 2.75rem;
+  padding-block: .65rem;
+  color: var(--studio-link);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.embeddedCompare > summary:hover { text-decoration: underline; text-underline-offset: .15em; }
+.embeddedCompare[open] + .titleList { display: none; }
+.embeddedChoices > .titleList { margin-block: .25rem 0; gap: 0; }
+.embeddedChoices > .titleList li:last-child { border-block-end: 1px solid var(--studio-rule); }
+.embeddedChoices > .titleList small { letter-spacing: .045em; }
+.embeddedCompare[open] .selectors { margin-block: .2rem .65rem; }
+@container (min-width: 26rem) {
+  .embeddedCompare:not([open]) > summary { position: absolute; inset-block-start: 0; inset-inline-end: .25rem; }
+}

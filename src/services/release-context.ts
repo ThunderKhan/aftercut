@@ -1,13 +1,15 @@
 import { z } from "zod";
 
+export const privateBriefLimit = 12_000;
+
 export const contextScalarFields = [
-  ["brief", "Creative brief", 1200],
+  ["brief", "Creative brief", privateBriefLimit],
   ["genre", "Genre", 160],
   ["mood", "Mood", 160],
   ["audience", "Intended audience", 160],
   ["intent", "Release intent", 600],
 ] as const;
-const scalarLimits = { brief: 1200, genre: 160, mood: 160, audience: 160, intent: 600 } as const;
+const scalarLimits = { brief: privateBriefLimit, genre: 160, mood: 160, audience: 160, intent: 600 } as const;
 const pastedLimit = 12_000;
 const creditLimit = 180;
 const linkLimit = 2_000;

@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST as start } from "@/app/auth/signup/route";
 import { GET as complete } from "@/app/auth/signup/callback/route";
 import { GET as read, POST as save } from "@/app/api/profile/route";
-import { getSignupConfig, signupCallback } from "@/server/auth/google-signup";
+import { getSignupConfig, signupCallback, validGoogleDestination } from "@/server/auth/google-signup";
+import { isGooglePkceDestination, isSupabaseAuthorizeDestination } from "@/server/auth/google-oauth";
 import { previewOrigin } from "@/server/auth/config";
 
 vi.mock("server-only", () => ({}));
@@ -105,6 +106,35 @@ function mockAuth(options: { claims?: object; identity?: object; rows?: unknown 
     }
   });
 }
+
+test("guarded Google starts require their own exact PKCE destination without changing the legacy base check", () => {
+  const config = getSignupConfig()!;
+  const authorize = new URL(project + "/auth/v1/authorize");
+  authorize.search = new URLSearchParams({
+    provider: "google", redirect_to: previewOrigin + signupCallback,
+    code_challenge_method: "s256", code_challenge: "a".repeat(43),
+  }).toString();
+  expect(validGoogleDestination(authorize, config.auth)).toBe(true);
+  expect(isGooglePkceDestination(authorize, config.auth, "/auth/callback")).toBe(false);
+  authorize.searchParams.set("redirect_to", previewOrigin + "/auth/callback");
+  expect(isGooglePkceDestination(authorize, config.auth, "/auth/callback")).toBe(true);
+  expect(validGoogleDestination(authorize, config.auth)).toBe(false);
+
+  for (const change of [
+    (url: URL) => url.searchParams.append("provider", "google"),
+    (url: URL) => url.searchParams.set("code_challenge_method", "plain"),
+    (url: URL) => url.searchParams.set("code_challenge", "short"),
+    (url: URL) => { url.hash = "#unexpected"; },
+  ]) {
+    const unexpected = new URL(authorize);
+    change(unexpected);
+    expect(isGooglePkceDestination(unexpected, config.auth, "/auth/callback")).toBe(false);
+    expect(isSupabaseAuthorizeDestination(unexpected, config.auth)).toBe(true);
+  }
+
+  authorize.username = "unexpected";
+  expect(isSupabaseAuthorizeDestination(authorize, config.auth)).toBe(false);
+});
 
 test.each([
   ["NODE_ENV", "production"], ["AFTERCUT_GOOGLE_SIGNUP_PREVIEW", ""],

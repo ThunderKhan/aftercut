@@ -8,6 +8,9 @@ import {
   accountProjectDraft, accountProjectType, type AccountProjectDraft, type AccountProjectSummary,
 } from "@/services/account-projects";
 
+import { useGuestDraftExit } from "@/browser/guest-draft-exit";
+
+import { StudioFrame } from "../studio-frame";
 import { listAccountProjects, openAccountProject, sameDetails, saveAccountProject, type ProjectList } from "./account-project-client";
 import styles from "./account-workspace.module.css";
 
@@ -50,6 +53,7 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
   const [topicError, setTopicError] = useState("");
   const [recovery, setRecovery] = useState<Recovery | null>(null);
   const [switchTo, setSwitchTo] = useState<Selection | null>(null);
+  const [hasSuspendedEdits, setHasSuspendedEdits] = useState(false);
   const active = useRef<AbortController | null>(null);
   const ownerStamp = useRef<string | null>(null);
   const suspendedEditor = useRef<{ stamp: string; editor: Editor } | null>(null);
@@ -58,6 +62,12 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
   const switchTrigger = useRef<HTMLButtonElement | null>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   const ready = access.state === "ready" ? access : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const settingsExit = useGuestDraftExit({
+    heading,
+    dirty: edited(editor) || Boolean(recovery) || hasSuspendedEdits,
+    description: "Unsaved account draft details are only in this tab. Keep editing to save them before opening Settings.",
+  });
 
   useEffect(() => {
     const request = new AbortController();
@@ -120,6 +130,7 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
     // or silently adopt them as its own work.
     if (ownerStamp.current && editor && (edited(editor) || recovery)) {
       suspendedEditor.current = { stamp: ownerStamp.current, editor };
+      setHasSuspendedEdits(true);
     }
     ownerStamp.current = null;
     setAccess({ state });
@@ -172,6 +183,7 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
         setEditor(suspendedEditor.current.editor);
         setRecovery({ kind: "check" });
         suspendedEditor.current = null;
+        setHasSuspendedEdits(false);
         setFeedback({ message: "Recovered the unsaved details from this session. Check the saved draft before saving." });
         requestAnimationFrame(() => editorHeading.current?.focus());
         return;
@@ -302,7 +314,15 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
   }
 
   return (
-    <section className={styles.workspace} aria-label="Account draft workspace">
+    <StudioFrame compact surface="account" title="Account projects"
+      lead="Save draft details to your signed-in account. Guest drafts and generated kits stay separate."
+      actionHref="/studio/projects" actionLabel="Browser projects" headingRef={heading}
+      onSettingsExit={(event, href) => {
+        if (busy === "save") event.preventDefault();
+        else settingsExit.guardExit(event, href);
+      }}>
+      {settingsExit.prompt}
+      <section className={styles.workspace} aria-label="Account draft workspace">
       {access.state === "loading" && <p role="status">Checking account project storage…</p>}
       {access.state !== "loading" && !ready && <div className={styles.accessIntro}>
         <Image loading="eager" src="/landing-tempo/media/wave.webp" alt="" width={440} height={248} unoptimized />
@@ -317,7 +337,7 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
             {access.state === "sign-in" && <Link className="studio-primary" href="/login" prefetch={false} target="_blank" rel="noopener noreferrer">
               Sign in<span className="sr-only"> (opens in a new tab)</span>
             </Link>}
-            <Link href="/studio" className={access.state === "sign-in" ? "guest-quiet" : "studio-primary"} prefetch={false}>Open browser drafts</Link>
+            <Link href="/studio/projects" className={access.state === "sign-in" ? "guest-quiet" : "studio-primary"} prefetch={false}>Open browser drafts</Link>
             <button type="button" className="guest-quiet" disabled={busy !== null}
               onClick={() => void refresh(Boolean(recovery))}>Check account access</button>
           </div>
@@ -431,6 +451,7 @@ export function AccountWorkspace({ initialProject }: { initialProject: string | 
           </div>
         </div>
       )}
-    </section>
+      </section>
+    </StudioFrame>
   );
 }

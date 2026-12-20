@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { identityAssets } from "@/services/identity/asset-manifest";
+import { briefProviderBrandMarks, identityAssets } from "@/services/identity/asset-manifest";
 import { resolveInferenceIdentity } from "@/services/identity/registry";
 import { validateIdentitySvg } from "@/services/identity/validate-svg";
 
@@ -52,6 +52,19 @@ describe("inference identity", () => {
 });
 
 describe("SVG ingestion boundary", () => {
+  it("pins the Brief-only vendor provider marks without broadening SVG intake", () => {
+    expect(Object.keys(briefProviderBrandMarks)).toEqual(["google", "groq"]);
+    for (const asset of Object.values(briefProviderBrandMarks)) {
+      expect(asset.path).toMatch(/^\/ai-identity\/brief-[a-z-]+\.svg$/u);
+      const bytes = readFileSync(new URL("../public" + asset.path, import.meta.url));
+      const content = bytes.toString("utf8");
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(asset.sha256);
+      expect(content).toContain(`viewBox="0 0 ${asset.width} ${asset.height}"`);
+      expect(content).not.toMatch(/<(?:image|script|foreignObject)\b|data:|\bon\w+\s*=|\shref\s*=/iu);
+      expect(validateIdentitySvg(content)).toBeUndefined();
+    }
+  });
+
   it("accepts only pinned local .svg files in the renderable asset manifest", () => {
     for (const asset of Object.values(identityAssets)) {
       expect(asset.path).toMatch(/^\/ai-identity\/[a-z-]+\.svg$/u);

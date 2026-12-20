@@ -127,6 +127,7 @@ Some skills require separate tools, plugins or MCP servers.
 - [ask-matt](skills/09-engineering/ask-matt/SKILL.md)
 - [brainstorming](skills/09-engineering/brainstorming/SKILL.md)
 - [executing-plans](skills/09-engineering/executing-plans/SKILL.md)
+- [first-principles](skills/09-engineering/first-principles/SKILL.md)
 - [grill-me](skills/09-engineering/grill-me/SKILL.md)
 - [grill-with-docs](skills/09-engineering/grill-with-docs/SKILL.md)
 - [grilling](skills/09-engineering/grilling/SKILL.md)

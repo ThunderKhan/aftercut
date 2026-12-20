@@ -61,7 +61,7 @@ export function Hero() {
         </span>
       </p>
       <div className="actions">
-        <Link className="btn" href="/studio/new" prefetch={false}>Open Studio</Link>
+        <Link className="btn" href="/studio" prefetch={false}>Open Studio</Link>
         <a className="btn light" href="#guest-preview">See how it works</a>
       </div>
       <ReleaseCarousel />

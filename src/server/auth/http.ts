@@ -5,6 +5,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { type PreviewAuth } from "./config";
 
 export const loginNotices = {
+  "studio-email-requested": "If a confirmation email can be sent, check your inbox. Open the link in this browser within 20 minutes. Already have an account? Sign in below or continue with Google.",
+  "studio-email-invalid": "This email link couldn’t be used. Request a new one and open it in the same browser.",
   "email-requested": "If the address matches your account, check your inbox for a sign-in link.",
   "confirm-email": "If you receive a confirmation email, open the link in this browser within 20 minutes. Already confirmed? Sign in below.",
   "email-failed": "The link could not be requested. You can still continue as a guest.",
@@ -12,6 +14,13 @@ export const loginNotices = {
   "signed-out": "Signed out of this browser. Your local drafts are unchanged.",
   "sign-out-unconfirmed": "Signed out of this browser. Server revocation could not be confirmed.",
 } as const;
+
+export const authNoStore = "private, no-store, max-age=0";
+const privateHeaders = {
+  "Cache-Control": authNoStore,
+  "Referrer-Policy": "no-referrer",
+  "X-Robots-Tag": "noindex, nofollow",
+};
 
 export type LoginNotice = keyof typeof loginNotices;
 
@@ -24,13 +33,13 @@ export function sameOriginPost(request: NextRequest, config: PreviewAuth) {
 }
 
 export function authUnavailable() {
-  return new NextResponse(null, { status: 404, headers: privateHeaders() });
+  return new NextResponse(null, { status: 404, headers: privateHeaders });
 }
 
 export function authRedirect(location: string) {
   return new NextResponse(null, {
     status: 303,
-    headers: { ...privateHeaders(), Location: location },
+    headers: { ...privateHeaders, Location: location },
   });
 }
 
@@ -38,12 +47,11 @@ export function loginRedirect(notice: LoginNotice) {
   return authRedirect("/login?result=" + notice);
 }
 
-function privateHeaders() {
-  return {
-    "Cache-Control": "private, no-store, max-age=0",
-    "Referrer-Policy": "no-referrer",
-    "X-Robots-Tag": "noindex, nofollow",
-  };
+export function authJson(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { ...privateHeaders, "X-Content-Type-Options": "nosniff" },
+  });
 }
 
 export function readCallbackValue(request: NextRequest, field: "code" | "token_hash") {

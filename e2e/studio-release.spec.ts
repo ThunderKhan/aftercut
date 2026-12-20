@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { seedBrowserDraft } from "./local-release";
 
 for (const width of [390, 1440]) {
   test(`a browser release survives preview, exports only approved fields and reopens at ${width}px`, async ({ page }) => {
@@ -9,11 +10,10 @@ for (const width of [390, 1440]) {
       calls.push(route.request().url());
       return route.abort();
     });
-    await page.goto("/studio");
-    await page.getByRole("link", { name: "New draft" }).click();
-    await page.getByLabel("Release topic").fill("Blue Hour");
-    await page.getByRole("radio", { name: "Film", exact: true }).check();
-    await page.getByRole("button", { name: "Create local draft" }).click();
+    await page.goto("/studio/projects");
+    await page.getByRole("main").getByRole("link", { name: "New release", exact: true }).click();
+    const startingBrief = "She watches the last ferry leave. Keep her reason and the final shot out of the public copy.";
+    await seedBrowserDraft(page, { title: "Blue Hour", prompt: startingBrief, format: "film" });
 
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const title = page.getByRole("textbox", { name: "Title", exact: true });
@@ -29,6 +29,14 @@ for (const width of [390, 1440]) {
     await page.getByLabel("Description", { exact: true }).fill(copy.description);
     await page.getByLabel("Hashtags", { exact: true }).fill(copy.hashtags.join(" "));
     await page.getByLabel("YouTube tags", { exact: true }).fill(copy.tags.join("\n"));
+    const preview = page.getByRole("region", { name: "YouTube preview" });
+    await expect(preview).toHaveCount(0);
+    await button("Show quick preview").press("Enter");
+    await expect(button("Hide quick preview")).toHaveAttribute("aria-expanded", "true");
+    await expect(preview).toContainText(copy.title);
+    await button("Hide quick preview").press("Enter");
+    await expect(preview).toHaveCount(0);
+    await expect(title).toHaveValue(copy.title);
     await button("Brief & artwork").click();
     await expect(page.getByText("Private release inputs", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Cover or poster")).toBeDisabled();
@@ -43,7 +51,7 @@ for (const width of [390, 1440]) {
     await button("Approve for export").click();
     await expect(button("Download JSON")).toBeEnabled();
 
-    await page.getByRole("link", { name: "All projects" }).click();
+    await page.getByRole("link", { name: "View saved releases" }).click();
     await page.getByRole("link", { name: "Blue Hour", exact: true }).click();
     for (const format of ["TXT", "Markdown", "JSON"]) {
       const request = page.waitForEvent("download");
@@ -55,6 +63,7 @@ for (const width of [390, 1440]) {
     }
     await button("Brief & artwork").click();
     await page.getByText("Release context", { exact: true }).click();
+    await expect(page.getByLabel("Creative brief")).toHaveValue(startingBrief);
     await page.getByLabel("Creative brief").fill("Private note for a later revision");
     await button("Save optional context").click();
     await expect(page.getByText("Optional context saved to this browser.")).toBeVisible();
@@ -99,7 +108,7 @@ test("Settings refresh distinguishes grants, discovered models and missing keys 
   const checked: string[] = [];
   const attempts: string[] = [];
   const grant = { provider: "groq", model: "openai/gpt-oss-20b" };
-  const other = { provider: "openrouter", model: "openai/gpt-oss-20b:free" };
+  const other = { provider: "openrouter", model: "z-ai/glm-5.3:free" };
   const ids = ["groq", "openrouter"];
   const bindings = ids.map(provider => ({
     provider, status: "configured", version: 1, fingerprint: "1".repeat(16), updatedAt: "2026-06-01T12:00:00Z",

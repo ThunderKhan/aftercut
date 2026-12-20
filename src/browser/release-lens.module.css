@@ -83,3 +83,39 @@
 .controls { margin-top:.35rem; }
 .note,.controls { font-size:.8125rem; }
 .tags { margin-top:.75rem; color:var(--studio-link); }
+
+/* The Studio tray is already the paper. Frame the release, not a second app. */
+.lens[data-studio-preview] { background: transparent; padding: 0; border-radius: 0; }
+.lens[data-studio-preview] .toolbar h4 { font-size: .875rem; letter-spacing: 0; }
+.lens[data-studio-preview] .stage {
+  margin-block: .35rem .5rem;
+  padding-block: .95rem 1rem;
+  border-block-start: 1px solid var(--studio-rule);
+}
+.lens[data-studio-preview] .stage[data-width="desktop"] .title { font-size: clamp(1.15rem, 1.65vw, 1.5rem); }
+
+
+/* The existing Review tray shows one realistic copy surface, with no
+   publisher claims or pretend playback when the release has no video. */
+.viewOptions { min-inline-size: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
+.lens[data-studio-preview] .stage[data-layout="browse"] { inline-size: min(100%, 30rem); gap: .5rem; }
+.lens[data-studio-preview] .stage[data-layout="browse"][data-width="phone"] { inline-size: min(100%, 20rem); }
+.lens[data-studio-preview] .stage[data-layout="browse"] .title { font-size: 1rem; }
+.lens[data-studio-preview] .stage[data-layout="browse"][data-full="false"] .title { -webkit-line-clamp: 2; }
+.lens[data-studio-preview] .watchDescription {
+  margin-block-start: .6rem;
+  padding: .55rem .65rem;
+  border-radius: .5rem;
+  background: var(--studio-raised, var(--studio-paper));
+}
+.lens[data-studio-preview] .watchDescription .description { margin-block-start: 0; }
+.noThumbnail { padding: .4rem .6rem; color: var(--muted); font-size: .825rem; border: 1px dashed var(--studio-rule); border-radius: .45rem; }
+.artworkLabel {
+  position: absolute;
+  inset: auto .45rem .45rem auto;
+  padding: .18rem .4rem;
+  border-radius: .32rem;
+  color: #f7f7f7;
+  background: #161616ee;
+  font-size: .75rem;
+}

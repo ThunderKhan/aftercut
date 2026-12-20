@@ -26,6 +26,7 @@ const developers = {
   xai: { name: "xAI" },
   openai: { name: "OpenAI" },
   liquid: { name: "Liquid AI" },
+  "z-ai": { name: "Z.ai" },
 } as const satisfies Record<string, Name>;
 
 const families = {
@@ -34,6 +35,7 @@ const families = {
   grok: { developer: "xai" },
   "gpt-oss": { developer: "openai" },
   "lfm3": { developer: "liquid" },
+  glm: { developer: "z-ai" },
 } as const satisfies Record<string, { developer: keyof typeof developers; marks?: Marks }>;
 
 type HostId = keyof typeof hosts;
@@ -63,6 +65,7 @@ const models: Readonly<Record<HostId, Readonly<Record<string, Model>>>> = {
     "openai/gpt-oss-20b": { name: "OpenAI: gpt-oss-20b", family: "gpt-oss" },
     "openai/gpt-oss-20b:free": { name: "OpenAI: gpt-oss-20b", family: "gpt-oss" },
     "liquid/lfm-3-1.7b:free": { name: "LiquidAI: LFM3-1.7B (free)", family: "lfm3" },
+    "z-ai/glm-5.3:free": { name: "GLM 5.3 (free)", family: "glm" },
   },
 };
 

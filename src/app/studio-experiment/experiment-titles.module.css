@@ -1,0 +1,126 @@
+.desk, .choices, .document { display: grid; min-inline-size: 0; }
+.desk { gap: clamp(.875rem, 2.4vw, 1.35rem); }
+.choices { gap: .15rem; padding: 0; margin: 0; border: 0; }
+.choices legend,
+.description > span {
+  color: var(--experiment-ink);
+  font-size: 1rem;
+  font-weight: 670;
+  line-height: 1.4;
+}
+.choices legend { margin-block-end: .5rem; }
+
+.shortlist { list-style: none; margin: 0; padding: 0; min-inline-size: 0; }
+.option {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  align-items: center;
+  border-block-start: 1px solid var(--experiment-line);
+}
+.option:last-child { border-block-end: 1px solid var(--experiment-line); }
+.option[data-chosen] {
+  align-items: start;
+  background: var(--experiment-soft);
+}
+.option:not([data-chosen]):hover { background: var(--experiment-soft); }
+.radio {
+  appearance: auto;
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-start: .15rem;
+  accent-color: var(--experiment-accent);
+  cursor: pointer;
+}
+.option[data-chosen] .radio { margin-block-start: .65rem; }
+.choice {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  display: flex;
+  align-items: baseline;
+  align-content: center;
+  flex-wrap: wrap;
+  gap: .125rem .7rem;
+  padding: .5rem .2rem .5rem 0;
+  cursor: pointer;
+}
+.option[data-chosen] .choice { min-block-size: 0; padding-block: .45rem .1rem; }
+.strategy { color: var(--experiment-muted); font-size: .8125rem; font-weight: 610; }
+.selected { color: var(--experiment-ink); font-size: .8125rem; font-weight: 650; }
+.titleText {
+  min-inline-size: 0;
+  font-size: .9375rem;
+  color: var(--experiment-ink);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.strategy, .selected { overflow-wrap: anywhere; }
+.titleInput,
+.document textarea {
+  inline-size: 100%;
+  min-block-size: 44px;
+  min-inline-size: 0;
+  padding: .35rem .45rem;
+  border: 1px solid transparent;
+  border-block-end-color: var(--experiment-line);
+  border-radius: .35rem;
+  background: transparent;
+  color: var(--experiment-ink);
+  font: inherit;
+  caret-color: var(--experiment-ink);
+}
+.titleInput {
+  grid-column: 2;
+  inline-size: calc(100% - .35rem);
+  margin-block-end: .45rem;
+  background: var(--experiment-paper);
+  font-size: clamp(.9375rem, 2.4vw, 1.12rem);
+  font-weight: 630;
+  letter-spacing: -.02em;
+}
+.titleInput::placeholder, .document textarea::placeholder { color: var(--experiment-muted); opacity: 1; }
+.titleInput:hover, .document textarea:hover,
+.document textarea:focus { background: var(--experiment-soft); }
+.reason { color: var(--experiment-muted); font-size: .8125rem; }
+.reason summary { align-content: center; min-block-size: 44px; width: fit-content; cursor: pointer; }
+.reason p { max-inline-size: 70ch; margin: 0 0 .15rem; line-height: 1.5; overflow-wrap: anywhere; }
+
+.document { gap: .75rem; }
+.document label { display: grid; gap: .25rem; min-inline-size: 0; align-content: start; color: var(--experiment-muted); font-size: .8125rem; }
+.metadata label > span { color: var(--experiment-ink); font-weight: 620; }
+.document textarea {
+  field-sizing: content;
+  resize: vertical;
+  font-size: .9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.description textarea { min-block-size: 4.75rem; max-inline-size: 72ch; }
+.metadata { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem 1rem; min-inline-size: 0; }
+.metadata small { font-size: .75rem; }
+.actions { display: flex; justify-content: flex-end; }
+.actions > button {
+  min-block-size: 44px;
+  padding: .5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #0e0e0f;
+  background: var(--experiment-orange);
+  text-align: center;
+  font-size: .875rem;
+  font-weight: 690;
+  cursor: pointer;
+}
+.actions > button:hover:not(:disabled) { filter: brightness(1.08); }
+.actions > button:disabled { background: var(--experiment-soft); color: var(--experiment-muted); cursor: not-allowed; }
+.desk :is(summary, input, button, textarea):focus-visible { outline: 2px solid var(--experiment-accent); outline-offset: 2px; }
+.desk :is(input, textarea)::selection { color: var(--experiment-ink); background: color-mix(in srgb, var(--experiment-paper), var(--experiment-accent) 26%); }
+@media (max-width: 28rem) {
+  .choice { flex-direction: column; justify-content: center; align-items: start; }
+  .option[data-chosen] .choice { flex-direction: row; justify-content: start; }
+}
+@media (forced-colors: active) {
+  .desk :is(summary, input, button, textarea):focus-visible { outline-color: Highlight; }
+  .actions > button:not(:disabled) { border-color: ButtonText; }
+}

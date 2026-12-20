@@ -3,7 +3,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 import {
-  preparePrivateTextSource, privateTextByteLimit, privateTextSourceLimit,
+  preparePrivateTextSource, privateTextByteLimit, privateTextBytes, privateTextSourceLimit, privateTextTotalByteLimit,
   readPrivateTextEvidence, textRetention, TextSourceError,
   type PreparedTextSource, type PrivateTextSource, type TextRetention,
 } from "@/services/private-text";
@@ -31,7 +31,7 @@ function TextPassages({ passages }: { passages: Snippet[] }) {
       <ol className="private-text-passages">
         {(expanded ? passages : passages.slice(0, 3)).map(({ key, timing, text, evidenceId }) => (
           <li key={key}>
-            {timing && <p className="studio-marker">Cue {timing.cue} · {cueTime(timing.fromMs)} to {cueTime(timing.toMs)}</p>}
+            {timing && <p className="private-text-timing">Cue {timing.cue} · {cueTime(timing.fromMs)} to {cueTime(timing.toMs)}</p>}
             <p className="private-text-excerpt">{text}</p>
             {evidenceId && <p className="private-text-id">Source <code>{evidenceId}</code></p>}
           </li>
@@ -68,7 +68,12 @@ export function GuestTextSources({
     setConfirm(null);
     setNotice(null);
     if (file.size > privateTextByteLimit || !file.size) {
-      setNotice({ ok: false, message: "Choose a nonempty text file up to 128 KiB." });
+      setNotice({ ok: false, message: file.size ? "This note is too large. Try splitting it into smaller text files." : "Choose a file with some text in it." });
+      return;
+    }
+
+    if (privateTextBytes(sources) + file.size > privateTextTotalByteLimit) {
+      setNotice({ ok: false, message: "These notes are too large together. Remove one or attach a shorter note." });
       return;
     }
 
@@ -134,9 +139,9 @@ export function GuestTextSources({
       <div className="studio-field">
         <label htmlFor="private-text-file">Choose a UTF-8 TXT or SRT file</label>
         <input id="private-text-file" type="file" accept=".txt,.srt,text/plain,application/x-subrip"
-          onChange={pick} disabled={Boolean(pending) || sources.length >= privateTextSourceLimit}
+          onChange={pick} disabled={Boolean(pending) || sources.length >= privateTextSourceLimit || privateTextBytes(sources) >= privateTextTotalByteLimit}
           aria-describedby="private-text-limits private-text-terms" />
-        <p id="private-text-limits">Up to 128 KiB each. {sources.length} of {privateTextSourceLimit} local text sources attached.</p>
+        <p id="private-text-limits">Up to 256 KB per note and 2 MB total. {sources.length} of {privateTextSourceLimit} local text sources attached.</p>
       </div>
       {pending === "reading" && <p className="guest-message" role="status">Reading and checking the file on this device…</p>}
       {candidate && (

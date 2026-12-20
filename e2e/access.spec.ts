@@ -6,10 +6,11 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: "reduce" });
 
-    async function expectGuestAccess(scene: string, action: string, destination: string) {
+    async function expectGuestAccess(scene: string, action: string) {
       const signUp = scene === "coast";
       const label = signUp ? "Sign up" : "Sign in";
       await expect(page.getByRole("button", { name: label + " with Google" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Continue with Google", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
       await expect(page.getByLabel("Email", { exact: true })).toHaveAttribute("type", "email");
       await expect(page.getByLabel("First name")).toHaveCount(signUp ? 1 : 0);
@@ -25,7 +26,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
       await page.getByRole("button", { name: "Hide password" }).press("Enter");
       await expect(password).toHaveAttribute("type", "password");
       await expect(page.locator("form input[name]")).toHaveCount(0);
-      await expect(page.getByRole("link", { name: action })).toHaveAttribute("href", destination);
+      await expect(page.getByRole("link", { name: action })).toHaveAttribute("href", "/studio");
       await expect(page.getByRole("link", { name: "Aftercut home" })).toHaveAttribute("href", "/");
       await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/docs#privacy");
       const image = page.locator("picture img");
@@ -38,14 +39,24 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 
 
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Sign in to Aftercut" })).toBeVisible();
-    await expectGuestAccess("screening", "Continue as a guest", "/studio");
+    await expectGuestAccess("screening", "Continue as a guest");
 
     await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/signup$/);
-    await expectGuestAccess("coast", "Start a guest draft", "/studio/new");
+    await expectGuestAccess("coast", "Start a guest draft");
 
     await page.getByRole("link", { name: "Log in", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/login$/);
+    await page.getByRole("link", { name: "Continue as a guest", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByRole("link", { name: "Sign up", exact: true }).press("Enter");
+    await page.getByRole("link", { name: "Start a guest draft", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page.getByRole("heading", { name: "What are you releasing?", level: 1 })).toBeVisible();
   });
 }
 
@@ -248,3 +259,77 @@ test("opening the sign-up link in a new tab keeps the original page", async ({ p
   await expect(signup.getByRole("heading", { name: "Create an account" })).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+// Run only against the explicitly configured, disposable dev fixture on port
+// 3002. The browser intercepts the POST before it can reach any OAuth service.
+const googleFixtures = [
+  ["restricted", "AFTERCUT_E2E_RESTRICTED_GOOGLE", "Use an approved Google account to sign in or create an account."],
+  ["public", "AFTERCUT_E2E_PUBLIC_GOOGLE", "Use your Google account to sign in or create an account."],
+] as const;
+for (const [mode, flag, description] of googleFixtures) {
+  if (process.env[flag] !== "1") continue;
+  for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 }]) {
+    test(`${mode} Google access on both pages at ${viewport.width}px`, async ({ page }, testInfo) => {
+      test.setTimeout(240_000); // A cold dev fixture compiles each visited route.
+      const origin = "http://localhost:3002";
+      const blockedOrigins: string[] = [];
+      const posts: { path: string; body: string; origin: string | undefined }[] = [];
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("**/*", async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin !== origin) {
+          blockedOrigins.push(url.origin);
+          await route.abort();
+        } else if (request.method() === "POST") {
+          posts.push({ path: url.pathname, body: request.postData() ?? "", origin: request.headers().origin });
+          await route.fulfill({
+            status: 303,
+            headers: { Location: origin + "/login?result=sign-in-failed" },
+          });
+        } else {
+          await route.continue();
+        }
+      });
+      if (mode === "public") {
+        await page.goto(origin, { waitUntil: "domcontentloaded" });
+        if (viewport.width === 320 && testInfo.project.use.javaScriptEnabled !== false) {
+          await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+        }
+        const banner = page.getByRole("banner");
+        const signup = banner.getByRole("link", { name: "Sign up", exact: true });
+        await expect(signup).toBeInViewport();
+        await expect(banner.getByRole("link", { name: "Open Studio", exact: true })).toBeInViewport();
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBeLessThanOrEqual(viewport.width);
+        await signup.press("Enter");
+        await expect(page).toHaveURL(origin + "/signup");
+      }
+      const entries = [["/login", "Continue as a guest"], ["/signup", "Start a guest draft"]] as const;
+      for (const [path, guest] of entries) {
+        await page.goto(origin + path);
+        await expect(page.getByRole("link", { name: guest, exact: true })).toHaveAttribute("href", "/studio");
+        const button = page.getByRole("button", { name: "Continue with Google", exact: true });
+        await expect(button).toBeVisible();
+        await expect(button).toHaveAccessibleDescription(description);
+        const form = button.locator("xpath=ancestor::form");
+        await expect(form).toHaveAttribute("method", "post");
+        await expect(form).toHaveAttribute("action", "/auth/google");
+        await expect(page.locator("main form")).toHaveCount(1);
+        await expect(page.locator("main form input")).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+        expect(posts).toEqual([]);
+        await button.press("Enter");
+        await expect(page).toHaveURL(origin + "/login?result=sign-in-failed");
+        await expect(page.getByRole("status")).toHaveText("We couldn’t sign you in. Try again or continue as a guest.");
+        expect(posts).toEqual([{ path: "/auth/google", body: "", origin }]);
+        posts.length = 0;
+      }
+      await page.getByRole("link", { name: "Continue as a guest", exact: true }).click();
+      await expect(page).toHaveURL(origin + "/studio");
+      expect(posts).toEqual([]);
+      expect(blockedOrigins).toEqual([]);
+    });
+  }
+}

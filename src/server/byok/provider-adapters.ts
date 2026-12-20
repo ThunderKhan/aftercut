@@ -8,6 +8,7 @@ import { namedModels, type NamedProviderSelection } from "@/services/generation/
 import { assessReleaseReadiness } from "@/services/release-readiness";
 
 import { buildGroqBody, callGroqOnce } from "./groq";
+import { openRouterHasExactStrictZdrRoute } from "./model-catalog";
 import { readBoundedJson } from "./json-body";
 import { qualification, type QualifiedProviderPolicy } from "./provider-policy";
 
@@ -74,7 +75,7 @@ const openRouterReceipt = z.object({
   usage: z.object({
     prompt_tokens: count, completion_tokens: count, total_tokens: count,
     cost: z.literal(0), is_byok: z.literal(false),
-    cost_details: z.object({
+    cost_details: z.strictObject({
       upstream_inference_cost: z.literal(0).nullish(),
       upstream_inference_prompt_cost: z.literal(0).nullish(),
       upstream_inference_completions_cost: z.literal(0).nullish(),
@@ -185,11 +186,12 @@ function buildNamedBody(input: ByokPublicInput, policy: QualifiedProviderPolicy)
       },
     });
     case "openrouter": return policy.openRouter ? JSON.stringify({
-      model: selection.model, messages, stream: false, max_completion_tokens: maxCompletionTokens,
+      model: selection.model, messages, stream: false, max_tokens: maxCompletionTokens,
+      reasoning: { effort: "low", exclude: true },
       response_format: { type: "json_schema", json_schema: namedJsonSchema },
       provider: {
         only: [policy.openRouter.endpoint], allow_fallbacks: false, require_parameters: true,
-        max_price: { prompt: 0, completion: 0, request: 0 }, data_collection: "deny", zdr: true,
+        max_price: { prompt: 0, completion: 0, request: 0, image: 0 }, data_collection: "deny", zdr: true,
       },
       plugins: [],
     }) : null;
@@ -257,6 +259,7 @@ function parseKit(raw: TextReceipt, policy: QualifiedProviderPolicy, key: string
 /** Call only after verified account ownership, explicit selection/consent, and an atomic budget reservation. */
 export async function callPreparedProviderOnce(
   token: PreparedProviderAttempt, key: string, abort: AbortSignal,
+  authorizeOpenRouter?: () => boolean | Promise<boolean>,
 ): Promise<NamedProviderReply> {
   const prepared = pending.get(token);
   if (!prepared) return unavailable("permission");
@@ -273,6 +276,18 @@ export async function callPreparedProviderOnce(
   const provider = policy.selection.provider;
   if (provider === "xai") return unavailable("allowance"); // Priced; not authorized for live use.
   if (provider === "groq") return callGroqOnce(body, key, policy, signal);
+  // Reconfirm the public strict-ZDR variant at Send, without the key or
+  // prompt. A current key-bound operator attestation is also required, since
+  // zdr:true alone may permit Safety Retention on self-serve accounts.
+  if (provider === "openrouter") {
+    try {
+      if (!authorizeOpenRouter || !await authorizeOpenRouter() || signal.aborted ||
+          !await openRouterHasExactStrictZdrRoute(signal) || !await authorizeOpenRouter() ||
+          signal.aborted || timeRemaining(policy) <= 0) return unavailable("permission");
+    } catch {
+      return unavailable("permission");
+    }
+  }
 
   const endpoint = endpoints[provider];
   const before = performance.now();

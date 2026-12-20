@@ -54,7 +54,15 @@
 .state,.count { color:var(--muted); font-size:.8125rem; font-variant-numeric:tabular-nums; }
 .note { color: var(--secondary); font-size: .875rem; line-height: 1.5; max-inline-size: 65ch; }
 .workbench > .note, .manual > .note { margin-block: .375rem .625rem; }
-.editorFields { display: grid; gap: 1rem; margin-block: 1rem; }
+.writingSurface:not([hidden]) {
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-rule);
+  border-radius: 1.125rem;
+  margin-block-start: 1.15rem;
+  padding: clamp(1rem, 2.6vw, 2rem);
+}
+.editorFields { display: grid; gap: 1rem; margin-block: 0 1rem; }
+.editorFields > .field:first-child { border-block-start: 0; padding-block-start: 0; }
 .field { display: grid; gap: .375rem; min-inline-size: 0; }
 .field label { font-size: .875rem; font-weight: 650; }
 .field input,
@@ -110,6 +118,18 @@
 .field [aria-invalid="true"] { border-color: var(--studio-error); }
 .findings { list-style: disc; margin: .25rem 0 0 1.125rem; }
 .findings li + li { margin-block-start: .25rem; }
+.findingJumps, .findingDisclosure { inline-size: 100%; min-inline-size: 0; }
+.findingJump {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: .5rem 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.findingJump span { color: var(--studio-link); text-decoration: underline; text-underline-offset: .15em; }
+.findingDisclosure summary { min-block-size: 2.75rem; padding-block: .5rem; cursor: pointer; }
 .readiness,
 .decision {
   display: grid;

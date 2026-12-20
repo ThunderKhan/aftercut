@@ -1,141 +1,23 @@
+import { GuestProjectError, manualCopyKey, transactForGuest, type StoreName } from "@/browser/guest-project-db";
 import { prepareArtwork } from "@/browser/prepare-artwork";
 import { artworkRetention, inspectArtwork, MAX_NORMALIZED_BYTES, type ArtworkRetention } from "@/services/artwork";
 import {
   approvedPublicKit, assessManualReadiness, editorialDraft, editorialProjection, initialEditorialDraft, manualCopyDraft, manualCopyFields, manualCopyProjection,
   type EditorialDraft, type EditorialFields, type ManualCopyDraft, type ManualCopyFields,
 } from "@/services/editorial-kit";
+import { guestLanguage } from "@/services/guest-language";
 import { guestProject, guestProjectDraft, guestProjectId, guestTopic, type GuestProject } from "@/services/guest-project";
 import { readQuickFixture, type QuickKit } from "@/services/generation/quick";
 import { changeSectionLock, type ReleaseSection } from "@/services/generation/section-change";
-import { privateTextSourceLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
+import { validateLocalReviewPhraseArray } from "@/services/local-review-phrases";
+import { privateTextBytes, privateTextSourceLimit, privateTextTotalByteLimit, retainPrivateTextSource, type PreparedTextSource, type TextRetention } from "@/services/private-text";
 
 import {
   normalizeReleaseContext, releaseContextData, releaseContextDraft, sameReleaseContext, type ReleaseContextDraft,
 } from "@/services/release-context";
 
-type StorageIssue = "blocked" | "unavailable" | "write" | "unreadable" | "missing" | "stale";
-type StoreName = "projects" | "meta" | "kits" | "artwork";
-const databaseName = "aftercut-guest";
-const databaseVersion = 3;
-const guestKey = "owner";
-
-export class GuestProjectError extends Error {
-  constructor(readonly issue: StorageIssue) {
-    super(issue);
-  }
-}
-
-export function guestStorageMessage(error: unknown): string {
-  if (error instanceof GuestProjectError) {
-    switch (error.issue) {
-      case "blocked": return "Another Aftercut tab is holding browser storage open. Close that tab, then retry.";
-      case "unavailable": return "Browser storage is unavailable. Allow local site storage, then retry.";
-      case "unreadable": return "This browser could not read the saved draft. No stored data was changed.";
-      case "missing": return "This draft is no longer in this browser. Refresh your project list.";
-      case "stale": return "This draft changed in another tab. Refresh your project list before making changes.";
-      case "write": return "The change was not saved. Your last saved draft was not changed. Try again.";
-    }
-  }
-  return "Browser storage could not be used. Your last saved draft was not changed. Try again.";
-}
-
-function openGuestDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined") {
-      reject(new GuestProjectError("unavailable"));
-      return;
-    }
-    let request: IDBOpenDBRequest;
-    try {
-      request = window.indexedDB.open(databaseName, databaseVersion);
-    } catch {
-      reject(new GuestProjectError("unavailable"));
-      return;
-    }
-    let blocked = false;
-    request.onblocked = () => {
-      blocked = true;
-      reject(new GuestProjectError("blocked"));
-    };
-    request.onupgradeneeded = ({ oldVersion }) => {
-      if (blocked) {
-        request.transaction?.abort();
-        return;
-      }
-      if (oldVersion < 1) {
-        request.result.createObjectStore("projects", { keyPath: "id" });
-        request.result.createObjectStore("meta");
-      }
-      if (oldVersion < 2) request.result.createObjectStore("kits", { keyPath: "projectId" });
-      if (oldVersion < 3) request.result.createObjectStore("artwork", { keyPath: "projectId" });
-    };
-    request.onerror = () => reject(new GuestProjectError("unavailable"));
-    request.onsuccess = () => {
-      const db = request.result;
-      if (blocked) {
-        db.close();
-        return;
-      }
-      db.onversionchange = () => db.close();
-      resolve(db);
-    };
-  });
-}
-
-type Observe = <T>(request: IDBRequest<T>, consume: (value: T) => void) => void;
-
-async function transact<T>(
-  stores: StoreName[], mode: IDBTransactionMode,
-  work: (tx: IDBTransaction, observe: Observe, finish: (value: T) => void) => void,
-): Promise<T> {
-  const db = await openGuestDatabase();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const fail = () => new GuestProjectError(mode === "readonly" ? "unreadable" : "write");
-      let tx: IDBTransaction;
-      try {
-        tx = db.transaction(stores, mode);
-      } catch {
-        reject(fail());
-        return;
-      }
-      let result: { value: T } | undefined;
-      let failure: unknown;
-      function guard(step: () => void) {
-        try { step(); }
-        catch (error) { failure = error; tx.abort(); }
-      }
-      const observe: Observe = (request, consume) => {
-        request.onsuccess = () => guard(() => consume(request.result));
-      };
-      tx.onabort = () => reject(failure instanceof GuestProjectError ? failure : fail());
-      tx.oncomplete = () => result ? resolve(result.value) : reject(fail());
-      // A successful individual request is not proof the transaction committed.
-      guard(() => work(tx, observe, (value) => { result = { value }; }));
-    });
-  } finally {
-    db.close();
-  }
-}
-
-// Scope application reads and writes to the active local guest. This is not a
-// substitute for authenticated server authorization or same-origin isolation.
-function transactForGuest<T>(
-  stores: StoreName[], mode: IDBTransactionMode,
-  work: (ownerId: string | undefined, tx: IDBTransaction, read: Observe, finish: (value: T) => void) => void,
-): Promise<T> {
-  return transact<T>([...new Set<StoreName>([...stores, "meta"])], mode, (tx, read, finish) => {
-    read(tx.objectStore("meta").get(guestKey), (stored: unknown) => {
-      if (stored === undefined) {
-        work(undefined, tx, read, finish);
-        return;
-      }
-      const owner = guestProjectId.safeParse(stored);
-      if (!owner.success) throw new GuestProjectError("unreadable");
-      work(owner.data, tx, read, finish);
-    });
-  });
-}
+export { GuestProjectError, guestStorageMessage } from "@/browser/guest-project-db";
+export { createGuestProject } from "@/browser/guest-project-create-storage";
 
 function isGuestRowOwnedBy(row: unknown, ownerId: string): boolean {
   if (!row || typeof row !== "object" || !("owner" in row)) return false;
@@ -213,30 +95,6 @@ export function getGuestProject(id: string): Promise<GuestProject | null> {
   });
 }
 
-export async function createGuestProject(input: unknown): Promise<GuestProject> {
-  const draft = guestProjectDraft.parse(input);
-  return transact(["projects", "meta"], "readwrite", (tx, read, finish) => {
-    const meta = tx.objectStore("meta");
-    read(meta.get(guestKey), (savedOwner) => {
-      const ownerId = savedOwner === undefined ? crypto.randomUUID() : guestProjectId.safeParse(savedOwner).data;
-      if (!ownerId) throw new GuestProjectError("unreadable");
-      if (savedOwner === undefined) meta.add(ownerId, guestKey);
-      const now = new Date().toISOString();
-      const created = guestProject.parse({
-        ...draft,
-        schemaVersion: 1,
-        id: crypto.randomUUID(),
-        owner: { scope: "guest", id: ownerId },
-        revision: crypto.randomUUID(),
-        createdAt: now,
-        updatedAt: now,
-      });
-      tx.objectStore("projects").add(created);
-      finish(created);
-    });
-  });
-}
-
 function changeDraft<T>(
   id: string, expectedRevision: string, update: (store: IDBObjectStore, current: GuestProject, tx: IDBTransaction) => T,
   stores: StoreName[] = ["projects"],
@@ -250,6 +108,44 @@ function changeDraft<T>(
       if (current.revision !== expectedRevision) throw new GuestProjectError("stale");
       finish(update(projects, current, tx));
     });
+  });
+}
+
+const storedGuestPreferences = guestProjectDraft.pick({ type: true }).extend({ language: guestLanguage });
+
+export async function saveGuestProjectPreferences(project: GuestProject, values: unknown): Promise<GuestProject> {
+  const parsed = storedGuestPreferences.safeParse(values);
+  if (!parsed.success) throw new GuestProjectError("write");
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const { language, type } = parsed.data;
+    if (current.language === language && current.type === type) return current;
+    // This only changes the local input edition. Keep existing copy, assets and
+    // sources; the old copy still needs the existing carry/re-approve workflow.
+    const updated = guestProject.parse({
+      ...current, language, type, revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+    });
+    if (type === undefined) delete updated.type;
+    destination.put(updated);
+    return updated;
+  });
+}
+
+export async function saveGuestPrivateReviewPhrases(project: GuestProject, values: unknown): Promise<GuestProject> {
+  const parsed = validateLocalReviewPhraseArray(values);
+  if (!parsed.ok) throw new GuestProjectError("write");
+  return changeDraft(project.id, project.revision, (destination, current) => {
+    if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
+    const prior = current.protectedFacts ?? [];
+    const { phrases } = parsed;
+    if (prior.length === phrases.length && prior.every((phrase, index) => phrase === phrases[index])) return current;
+    // The private declaration only belongs to this local input revision.
+    const updated = guestProject.parse({
+      ...current, protectedFacts: phrases, revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+    });
+    if (!phrases.length) delete updated.protectedFacts;
+    destination.put(updated);
+    return updated;
   });
 }
 
@@ -288,7 +184,9 @@ export function attachGuestTextSource(
   return changeDraft<AttachTextResult>(project.id, project.revision, (destination, current) => {
     if (current.owner.id !== project.owner.id) throw new GuestProjectError("stale");
     const existing = current.textSources ?? [];
-    if (existing.length >= privateTextSourceLimit) return { state: "limit" };
+    if (existing.length >= privateTextSourceLimit || privateTextBytes(existing) + prepared.bytes > privateTextTotalByteLimit) {
+      return { state: "limit" };
+    }
     if (existing.some(({ name, kind, text }) => name === prepared.name && kind === prepared.kind && text === prepared.text)) {
       return { state: "duplicate" };
     }
@@ -415,9 +313,6 @@ export type ManualCopyStamp = Readonly<{ inputRevision: string; revision: string
 
 // Distinct keys keep legacy generated/template bytes intact. Existing IndexedDB
 // v3 uses a string keyPath; no schema upgrade or record conversion is needed.
-function manualCopyKey(projectId: string) {
-  return "manual:" + projectId;
-}
 
 function storedManualCopy(raw: unknown, project: GuestEditorialScope): StoredManualCopy | null {
   if (raw === undefined) return null;

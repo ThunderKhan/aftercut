@@ -50,14 +50,15 @@ const actionMessages: Record<MutationResult, Feedback> = {
 
 export function ProviderSettings() {
   const models = useModelAccess(true);
-  return <ProviderKeyManager models={models} checkAccess={() => void models.checkAccess()} onKeysChanging={() => models.reset()} />;
+  return <ProviderKeyManager models={models} checkAccess={() => void models.checkAccess()} onKeysChanging={() => models.reset()} standalone />;
 }
 
-export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStudio }: {
+export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStudio, standalone }: {
   models: ModelAccess;
   checkAccess: () => void;
   onKeysChanging: () => void;
   inStudio?: boolean;
+  standalone?: boolean;
 }) {
   const scheme = useStudioScheme();
   const [vault, setVault] = useState<VaultStatus>({ kind: "loading" });
@@ -65,8 +66,10 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
   const [selectedId, setSelectedId] = useState<ProviderId>();
   const [pending, setPending] = useState<KeyChange["kind"] | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [editingKey, setEditingKey] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const password = useRef<HTMLInputElement>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
   const removeTrigger = useRef<HTMLButtonElement>(null);
   const keepKey = useRef<HTMLButtonElement>(null);
   const write = useRef<AbortController | null>(null);
@@ -92,6 +95,7 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
   const existing = account?.credentials.find(row => row.provider === selected?.id);
   const canSave = parsedId.success && canStore(parsedId.data);
   const busy = pending !== null;
+  const showKeyForm = canSave && (!standalone || editingKey);
   const fieldError = feedback?.kind === "field" ? feedback.text : null;
   const keyStatus = pending === "save" ? "Saving the key…" : pending === "remove" ? "Removing the key…" :
     feedback?.kind === "status" ? feedback.text : "";
@@ -122,6 +126,10 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
   }, [confirmRemove]);
 
   useEffect(() => {
+    if (standalone && showKeyForm) password.current?.focus();
+  }, [showKeyForm, standalone]);
+
+  useEffect(() => {
     if (!focusProvider.current) return;
     focusProvider.current = false;
     providerHeading.current?.focus();
@@ -146,6 +154,9 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
     setPending(null);
     setConfirmRemove(false);
     setFeedback(actionMessages[outcome]);
+    if (standalone && (outcome === "saved" || outcome === "removed" || outcome === "signed-out" || outcome === "restricted")) {
+      setEditingKey(false);
+    }
     if (outcome === "signed-out" || outcome === "restricted") {
       setVault({ kind: outcome });
     } else if (outcome !== "invalid") {
@@ -183,6 +194,7 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
     }
     if (password.current) password.current.value = "";
     setConfirmRemove(false);
+    setEditingKey(false);
     setFeedback(null);
     focusProvider.current = fromCatalog;
     setSelectedId(id);
@@ -214,11 +226,45 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
     requestAnimationFrame(() => removeTrigger.current?.focus());
   }
 
+  const modelAccess = account && models.enabled && <section className={styles.access} aria-label="Model access">
+    <h3>Model access</h3>
+    <p>Refresh checks eligible providers with your saved keys. It sends no release copy and uses no generation attempt.</p>
+    <button className="guest-quiet" type="button" disabled={busy || models.access.state === "checking"} onClick={checkAccess}>
+      {models.access.state === "ready" ? "Refresh access" : "Check account access"}
+    </button>
+    <p role="status">{models.message}</p>
+    {models.groups.map(group => <div key={group.id}>
+      <strong>{group.label}</strong>
+      <p>{group.note ?? "Selectable in Studio"}</p>
+      {group.models.map(model => <code key={model.id}>{model.id}</code>)}
+      {!!group.candidates?.length && <details>
+        <summary>{group.candidateLabel} ({group.candidates.length})</summary>
+        <ul>{group.candidates.map(id => <li key={id}><code>{id}</code></li>)}</ul>
+      </details>}
+    </div>)}
+  </section>;
+
+  const standaloneManagedSelection = Boolean(standalone && selected && managed.includes(selected));
+  const showGeneration = !standaloneManagedSelection || !modelAccess || selected?.billing === "priced" ||
+    selected?.models.length === 0;
+  const integratedModels = selected && (selected.models.length === 0
+    ? <p>No models are listed for this provider.</p>
+    : <>
+      <p>Catalog entries aren’t proof that a model can run. Studio shows which choices are available for a generation.</p>
+      <ul>
+        {selected.models.map(model => (
+          <li key={model.id}><strong>{model.displayName}</strong><code>{model.id}</code></li>
+        ))}
+      </ul>
+    </>);
+
   return (
-    <section className={styles.surface} aria-labelledby="key-settings-title">
+    <section className={styles.surface} data-standalone={standalone || undefined} aria-labelledby="key-settings-title">
       <h2 id="key-settings-title">Provider keys</h2>
       <div className={styles.accountState}>
-        <p ref={storageStatus} tabIndex={-1} role="status">{storageSummary(vault)}</p>
+        <p ref={storageStatus} tabIndex={-1} role="status">
+          {standalone && vault.kind === "signed-out" ? "Guest Studio doesn’t need a saved key." : storageSummary(vault)}
+        </p>
         {vault.kind === "signed-out" && (
           <Link href="/login" className={styles.signIn} prefetch={false} target={inStudio ? "_blank" : undefined} rel="noopener noreferrer">
             Sign in to manage keys{inStudio && <span className="sr-only"> (opens in a new tab)</span>}
@@ -237,23 +283,7 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
           </a>
         )}
       </div>
-      {account && models.enabled && <section className={styles.access} aria-label="Model access">
-        <h3>Model access</h3>
-        <p>Refresh checks eligible providers with your saved keys. It sends no release copy and uses no generation attempt.</p>
-        <button className="guest-quiet" type="button" disabled={busy || models.access.state === "checking"} onClick={checkAccess}>
-          {models.access.state === "ready" ? "Refresh access" : "Check account access"}
-        </button>
-        <p role="status">{models.message}</p>
-        {models.groups.map(group => <div key={group.id}>
-          <strong>{group.label}</strong>
-          <p>{group.note ?? "Selectable in Studio"}</p>
-          {group.models.map(model => <code key={model.id}>{model.id}</code>)}
-          {!!group.candidates?.length && <details>
-            <summary>{group.candidateLabel} ({group.candidates.length})</summary>
-            <ul>{group.candidates.map(id => <li key={id}><code>{id}</code></li>)}</ul>
-          </details>}
-        </div>)}
-      </section>}
+      {modelAccess}
       <p className={keyStatus ? styles.status : "sr-only"} role="status">{keyStatus}</p>
       <p className={feedback?.kind === "error" ? styles.error : "sr-only"} role="alert">
         {feedback?.kind === "error" ? feedback.text : ""}
@@ -267,17 +297,17 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
         {selected && (
           <section className={styles.panel} id="selected-provider" aria-labelledby="provider-name" aria-busy={busy}>
             <h3 id="provider-name" ref={providerHeading} tabIndex={-1}>{selected.displayName}</h3>
-            <dl className={styles.capabilities}>
-              <div>
+            {(!standaloneManagedSelection || showGeneration) && <dl className={styles.capabilities}>
+              {!standaloneManagedSelection && <div>
                 <dt>Saved key</dt>
                 <dd>{existing ? existing.status === "disabled" ? "Saved key disabled" : "Key saved" :
                   canSave ? "No saved key" : vault.kind === "loading" ? "Checking…" : "Unavailable here"}</dd>
-              </div>
-              <div>
+              </div>}
+              {showGeneration && <div>
                 <dt>Generation</dt>
                 <dd>{generationSummary(selected)}</dd>
-              </div>
-            </dl>
+              </div>}
+            </dl>}
             {existing && (
               <dl className={styles.fingerprint}>
                 <dt>Fingerprint</dt><dd><code>{existing.fingerprint}</code></dd>
@@ -289,7 +319,13 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
             {selected.id === "custom" && (
               <p className={styles.muted}>Custom providers require an approved connector. This installation doesn’t accept custom endpoints, models or icon uploads.</p>
             )}
-            {canSave && (
+            {standalone && canSave && !showKeyForm && (
+              <button className="guest-quiet" ref={editTrigger} type="button" disabled={busy}
+                onClick={() => { setFeedback(null); setEditingKey(true); }}>
+                {existing ? "Manage key" : "Add key"}
+              </button>
+            )}
+            {showKeyForm && (
               <form method="post" noValidate autoComplete="off" className={styles.keyForm} onSubmit={submitKey}>
                 <div className={styles.field}>
                   <label htmlFor="provider-api-key">{existing ? "New API key" : "API key"}</label>
@@ -333,6 +369,14 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
                       Remove key
                     </button>
                   )}
+                  {standalone && !confirmRemove && (
+                    <button className="guest-quiet" type="button" disabled={busy} onClick={() => {
+                      if (password.current) password.current.value = "";
+                      setFeedback(null);
+                      setEditingKey(false);
+                      requestAnimationFrame(() => editTrigger.current?.focus());
+                    }}>Cancel</button>
+                  )}
                 </div>
               </form>
             )}
@@ -356,19 +400,17 @@ export function ProviderKeyManager({ models, checkAccess, onKeysChanging, inStud
                 </div>
               </div>
             )}
-            <section className={styles.models} aria-labelledby="provider-models">
-              <h4 id="provider-models">Integrated models</h4>
-              {selected.models.length === 0 ? <p>No models are listed for this provider.</p> : (
-                <>
-                  <p>Catalog entries aren’t proof that a model can run. Studio shows which choices are available for a generation.</p>
-                  <ul>
-                    {selected.models.map(model => (
-                      <li key={model.id}><strong>{model.displayName}</strong><code>{model.id}</code></li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
+            {standalone ? (
+              <details key={selected.id} className={styles.modelDisclosure}>
+                <summary>Integrated models</summary>
+                <div className={styles.models}>{integratedModels}</div>
+              </details>
+            ) : (
+              <section className={styles.models} aria-labelledby="provider-models">
+                <h4 id="provider-models">Integrated models</h4>
+                {integratedModels}
+              </section>
+            )}
           </section>
         )}
       </div>}
