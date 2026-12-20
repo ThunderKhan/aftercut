@@ -3,6 +3,8 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { isVerifiedVaultOwner } from "@/server/auth/verified-owner";
+import { createOrdinaryByokReview, ordinaryByokReviewPath, type OrdinaryByokReviewPorts } from "@/server/credentials/studio-byok-review";
+import releaseFixture from "./fixtures/release-result.v1.json";
 import { sealStudioVaultCredential, studioVaultReadiness, verifyStudioVaultActor } from "@/server/credentials/studio-vault-review";
 
 vi.mock("server-only", () => ({}));
@@ -149,4 +151,186 @@ test("an issued ordinary actor expires before it can be reused later", async () 
   expect(studioVaultReadiness(actor, [])).toEqual([]);
   await vi.advanceTimersByTimeAsync(15_001);
   expect(studioVaultReadiness(actor, [])).toBeNull();
+});
+
+const demoModel = { provider: "groq", model: "openai/gpt-oss-20b" } as const;
+const fictionalKey = "gsk_" + "aftercut_fixture_only_never_sent_to_a_provider";
+const publicBrief = { topic: "A fictional film about a ferry.", language: "en", type: "film" };
+const keyring = { version: "test2", material: createSecretKey(Buffer.alloc(32, 27)) };
+type Stored = {
+  account_id: string;
+  provider: "groq";
+  version: number;
+  removed: boolean;
+  key_version: string | null;
+};
+type Envelope = NonNullable<Parameters<OrdinaryByokReviewPorts["compareAndWrite"]>[0]["envelope"]>;
+
+function ordinaryFixture(mayUseModel = true) {
+  const rows = new Map<string, { metadata: Stored; sealed: Envelope | null }>();
+  const storeKey = (actor: { projectUrl: string; accountId: string }) => actor.projectUrl + "/" + actor.accountId;
+  const readMetadata: OrdinaryByokReviewPorts["readMetadata"] = async actor => {
+    const item = rows.get(storeKey(actor));
+    return item ? [item.metadata] : [];
+  };
+  const compareAndWrite: OrdinaryByokReviewPorts["compareAndWrite"] = async op => {
+    const key = storeKey(op.actor);
+    if ((rows.get(key)?.metadata.version ?? null) !== op.expectedVersion) return { status: "stale" };
+    const metadata: Stored = {
+      account_id: op.actor.accountId, provider: "groq", version: op.nextVersion,
+      removed: !op.envelope, key_version: op.envelope?.key_version ?? null,
+    };
+    rows.set(key, { metadata, sealed: op.envelope });
+    return { status: "stored", row: metadata };
+  };
+  const checkExactRoute = vi.fn<OrdinaryByokReviewPorts["checkExactRoute"]>(async (req, signal) =>
+    mayUseModel && !signal.aborted && rows.get(storeKey(req.actor))?.metadata.version === req.version);
+  const dispatchOnce = vi.fn<OrdinaryByokReviewPorts["dispatchOnce"]>(async req => {
+    // This synthetic executor is separate from the writer port and never
+    // contacts Groq. It proves the scope/version used to open a sealed record.
+    const item = rows.get(storeKey(req.actor));
+    const stored = item?.sealed;
+    if (req.signal.aborted || !stored || !item || item.metadata.version !== req.version ||
+        req.selection.provider !== demoModel.provider || req.selection.model !== demoModel.model) return null;
+    const dec = createDecipheriv("aes-256-gcm", keyring.material, Buffer.from(stored.nonce, "base64url"), { authTagLength: 16 });
+    dec.setAAD(Buffer.from(JSON.stringify([
+      "aftercut-studio-account-credential-v1", req.actor.projectUrl, req.actor.accountId,
+      req.selection.provider, req.version, stored.key_version,
+    ]), "utf8"));
+    dec.setAuthTag(Buffer.from(stored.tag, "base64url"));
+    const plaintext = Buffer.concat([dec.update(Buffer.from(stored.ciphertext, "base64url")), dec.final()]);
+    try {
+      if (plaintext.toString("utf8") !== fictionalKey) return null;
+      return { ...releaseFixture, requestId: req.requestId, generation: { ...releaseFixture.generation, ...demoModel } };
+    } finally {
+      plaintext.fill(0);
+    }
+  });
+  const http = createOrdinaryByokReview({ readMetadata, compareAndWrite, keyring, checkExactRoute, dispatchOnce });
+  return { http, rows, checkExactRoute, dispatchOnce };
+}
+
+function attempt(path: string, method: string, body?: unknown, custom: Record<string, string> = {}) {
+  return new NextRequest(origin + path, {
+    method, headers: { ...headers, ...custom, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+const credentials = ordinaryByokReviewPath.credentials;
+const readiness = ordinaryByokReviewPath.readiness;
+const generation = ordinaryByokReviewPath.generation;
+type Http = ReturnType<typeof createOrdinaryByokReview>;
+async function form(http: Http) {
+  const response = await http(attempt(credentials, "GET"));
+  const body = await response.json() as { accountStamp: string; credentials: unknown };
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(response.status).toBe(200);
+  return body;
+}
+const saveBody = (accountStamp: string, expectedVersion: number | null) => ({
+  schemaVersion: 1, accountStamp, expectedVersion, key: fictionalKey,
+});
+const modelBody = (accountStamp: string, version = 1) => ({ schemaVersion: 1, accountStamp, version, selection: demoModel });
+async function makeReady(http: Http, accountStamp: string, version = 1) {
+  const response = await http(attempt(readiness, "POST", modelBody(accountStamp, version)));
+  expect(response.status).toBe(200);
+  return (await response.json() as { revision: string }).revision;
+}
+const sendBody = (accountStamp: string, revision: string, version = 1) => ({
+  ...modelBody(accountStamp, version), revision, input: publicBrief, consent: true,
+});
+function impersonate(id: string, session = sessionId) {
+  mocks({ id, identities: [{ ...user.identities[0], user_id: id }] }, { sub: id, session_id: session });
+}
+
+test("ordinary flow seals before saving, redacts status, qualifies exactly one route and dispatches one deliberate public request", async () => {
+  const { http, rows, checkExactRoute, dispatchOnce } = ordinaryFixture();
+  const opened = await form(http);
+  expect(opened.credentials).toEqual([]);
+  const saved = await http(attempt(credentials, "POST", saveBody(opened.accountStamp, null)));
+  expect(saved.status).toBe(200);
+  const serialized = JSON.stringify([...rows.values()]);
+  expect(serialized).not.toContain(fictionalKey);
+  expect(serialized).toContain("ciphertext");
+  const account = await form(http);
+  expect(account.credentials).toEqual([{ provider: "groq", version: 1, status: "stored-not-verified" }]);
+  expect(JSON.stringify(account)).not.toMatch(/ciphertext|key_version|account_id/);
+  expect(JSON.stringify(account)).not.toContain(fictionalKey);
+  expect(dispatchOnce).not.toHaveBeenCalled();
+  expect(checkExactRoute).not.toHaveBeenCalled();
+  expect((await http(attempt(generation, "POST", sendBody(account.accountStamp, "0".repeat(64))))).status).toBe(409);
+
+  const rev = await makeReady(http, account.accountStamp);
+  expect(checkExactRoute).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    version: 1, selection: demoModel,
+  }), expect.any(AbortSignal));
+  expect(checkExactRoute.mock.calls[0]?.[0]).not.toHaveProperty("input");
+  const fire = () => http(attempt(generation, "POST", sendBody(account.accountStamp, rev)));
+  const results = await Promise.all([fire(), fire()]);
+  expect(results.map(item => item.status).sort()).toEqual([200, 409]);
+  const response = (await results.find(item => item.ok)!.json()) as { generation: unknown };
+  expect(response.generation).toMatchObject(demoModel);
+  expect(dispatchOnce).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ input: publicBrief, selection: demoModel, version: 1 }));
+  expect((await fire()).status).toBe(409);
+});
+
+test("ordinary account, changed session, stale form/CAS and removed key never dispatch another account or revision", async () => {
+  const { http, dispatchOnce } = ordinaryFixture();
+  const first = await form(http);
+  expect((await http(attempt(credentials, "POST", saveBody(first.accountStamp, null)))).status).toBe(200);
+  const rev = await makeReady(http, first.accountStamp);
+  impersonate(foreignId);
+  const other = await form(http);
+  expect(other.credentials).toEqual([]);
+  expect((await http(attempt(credentials, "POST", saveBody(first.accountStamp, 1)))).status).toBe(409);
+  expect((await http(attempt(generation, "POST", sendBody(other.accountStamp, rev)))).status).toBe(409);
+  impersonate(accountId, "00000000-0000-4000-8000-000000000004");
+  expect((await http(attempt(generation, "POST", sendBody(first.accountStamp, rev)))).status).toBe(409);
+  impersonate(accountId);
+  const secondSession = await form(http);
+  expect((await http(attempt(credentials, "POST", saveBody(first.accountStamp, 1)))).status).toBe(409);
+  expect((await http(attempt(credentials, "POST", saveBody(secondSession.accountStamp, null)))).status).toBe(409);
+  const oldGrant = await makeReady(http, secondSession.accountStamp);
+  const deletion = await http(attempt(credentials, "DELETE", {
+    schemaVersion: 1, accountStamp: secondSession.accountStamp, expectedVersion: 1,
+  }));
+  expect(await deletion.json()).toMatchObject({ credential: { version: 2, status: "not-stored" } });
+  expect((await http(attempt(generation, "POST", sendBody(secondSession.accountStamp, oldGrant)))).status).toBe(409);
+  expect(dispatchOnce).not.toHaveBeenCalled();
+});
+
+test("unready catalog, non-consent, foreign model, private fields, production/default and unverified requests fail closed", async () => {
+  const { http, checkExactRoute, dispatchOnce } = ordinaryFixture(false);
+  const initial = await form(http);
+  await http(attempt(credentials, "POST", saveBody(initial.accountStamp, null)));
+  expect((await http(attempt(readiness, "POST", modelBody(initial.accountStamp)))).status).toBe(409);
+  expect(checkExactRoute).toHaveBeenCalledTimes(1);
+  for (const tampered of [
+    { ...sendBody(initial.accountStamp, "0".repeat(64)), consent: false },
+    { ...sendBody(initial.accountStamp, "0".repeat(64)), input: { ...publicBrief, attachments: ["private.txt"] } },
+    { ...sendBody(initial.accountStamp, "0".repeat(64)), selection: { provider: "groq", model: "some-other-model" } },
+  ]) expect((await http(attempt(generation, "POST", tampered))).status).toBe(400);
+  expect((await http(attempt(credentials, "GET", undefined, { cookie: "aftercut-preview-auth=owner-only" }))).status).toBe(403);
+  expect((await http(attempt(readiness, "POST", modelBody(initial.accountStamp), { origin: "https://other.invalid" }))).status).toBe(403);
+  mocks({ factors: [{ status: "verified" }] });
+  expect((await http(attempt(credentials, "GET"))).status).toBe(403);
+  mocks();
+  expect((await createOrdinaryByokReview()(attempt(credentials, "GET"))).status).toBe(503);
+  vi.stubEnv("NODE_ENV", "production");
+  expect((await http(attempt(credentials, "GET"))).status).toBe(503);
+  expect(dispatchOnce).not.toHaveBeenCalled();
+});
+
+test("a failed synthetic send consumes its admission and never retries or substitutes a fixture", async () => {
+  const { http, dispatchOnce } = ordinaryFixture();
+  dispatchOnce.mockResolvedValueOnce({ ...releaseFixture, requestId: accountId });
+  const initial = await form(http);
+  await http(attempt(credentials, "POST", saveBody(initial.accountStamp, null)));
+  const rev = await makeReady(http, initial.accountStamp);
+  const fire = () => http(attempt(generation, "POST", sendBody(initial.accountStamp, rev)));
+  const failed = await fire();
+  expect(failed.status).toBe(502);
+  expect(await failed.json()).toMatchObject({ ok: false, code: "INVALID_RESPONSE" });
+  expect((await fire()).status).toBe(409);
+  expect(dispatchOnce).toHaveBeenCalledTimes(1);
 });
