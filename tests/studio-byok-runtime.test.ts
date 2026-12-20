@@ -174,7 +174,7 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
   expect(ready.status).toBe(200);
   const permit = await ready.json() as { revision: string };
   const send = (revision: string) => req("generate", { ...model, revision, consent: true, input: { topic: "A fictional film.", language: "en" } });
-  const pending = POST(send(permit.revision));
+  const pending = Promise.resolve(POST(send(permit.revision)));
   try {
     await Promise.race([vendorEntered.promise, pending.then(() => { throw new Error("First fixture did not reach dispatch"); })]);
     // Two requests from this authenticated session can represent different
