@@ -18,7 +18,7 @@ export default defineConfig({
     projects: [
       { name: "visual", testMatch: visual, timeout: 120_000 },
       { name: "functional", testIgnore: visual, use: {
-        launchOptions: { executablePath, args: ["--disable-webgl"] },
+        launchOptions: { ...(executablePath ? { executablePath } : {}), args: ["--disable-webgl"] },
       } },
     ],
   } : {}),
