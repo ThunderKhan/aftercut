@@ -9,7 +9,7 @@ import fixture from "./fixtures/release-result.v1.json";
 vi.mock("server-only", () => ({}));
 afterEach(() => vi.unstubAllGlobals());
 
-const key = "sk-or-aftercut-synthetic-only";
+const key = "aftercut-offline-test-fixture";
 const { model, endpoint, reportedProvider } = reviewedOpenRouterRoute;
 const selection = { provider: "openrouter", model } as const;
 const publicInput = { topic: "A fictional clockmaker dreams of the sea.", language: "en" } as const;
