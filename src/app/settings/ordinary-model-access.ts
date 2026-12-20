@@ -96,6 +96,29 @@ const network = {
 } as const;
 const authExpired = (status: number) => status === 401 || status === 403;
 
+type CheckedRoute = { kind: "verified"; grant: OrdinaryModelGrant } | { kind: "sign-in" } |
+  { kind: "unverified"; issue: OrdinaryReadinessIssue };
+
+async function verifyExactRoute(
+  selection: OrdinaryModelGrant["selection"], accountStamp: string, version: number, started: number, signal: AbortSignal,
+): Promise<CheckedRoute> {
+  const response = await fetch("/api/studio/provider-ready", {
+    ...network, signal, method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ schemaVersion: 1, accountStamp, version, selection }),
+  });
+  if (authExpired(response.status)) return { kind: "sign-in" };
+  if (!response.ok) {
+    const failed = readinessFailure.safeParse(await response.json());
+    return { kind: "unverified", issue: failed.success && failed.data.code === "STALE_VERSION" ? "stale" :
+      failed.success && failed.data.reason ? failed.data.reason : "check-unavailable" };
+  }
+  const checked = readiness.safeParse(await response.json());
+  if (!checked.success || checked.data.version !== version || checked.data.selection.provider !== selection.provider ||
+      checked.data.selection.model !== selection.model) return { kind: "unverified", issue: "check-unavailable" };
+  return { kind: "verified", grant: { selection, revision: checked.data.revision, version, accountStamp,
+    freshUntil: started + grantFreshMs } };
+}
+
 // Only deliberate checks contact ordinary Studio endpoints; key material and
 // the private brief never enter this hook. Save status alone never grants access.
 export function useOrdinaryModelAccess(enabled: boolean) {
@@ -185,30 +208,17 @@ export function useOrdinaryModelAccess(enabled: boolean) {
       for (const { provider: host, version } of checkable) {
         const selection = exactPairs[host];
         try {
-          const response = await fetch("/api/studio/provider-ready", {
-            ...network, signal, method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ schemaVersion: 1, accountStamp, version, selection }),
-          });
+          const checked = await verifyExactRoute(selection, accountStamp, version, started, signal);
           if (!current()) return;
-          if (authExpired(response.status)) {
+          if (checked.kind === "sign-in") {
             setSnapshot(beforeCheck("sign-in"));
             return;
           }
-          if (!response.ok) {
-            const failed = readinessFailure.safeParse(await response.json());
-            if (!current()) return;
-            issues[host] = failed.success && failed.data.code === "STALE_VERSION" ? "stale" :
-              failed.success && failed.data.reason ? failed.data.reason : "check-unavailable";
+          if (checked.kind === "unverified") {
+            issues[host] = checked.issue;
             continue;
           }
-          const checked = readiness.safeParse(await response.json());
-          if (!current()) return;
-          if (!checked.success || checked.data.version !== version || checked.data.selection.provider !== host ||
-              checked.data.selection.model !== selection.model) {
-            issues[host] = "check-unavailable";
-            continue;
-          }
-          grants[host] = { selection, revision: checked.data.revision, version, accountStamp, freshUntil: started + grantFreshMs };
+          grants[host] = checked.grant;
           selections.push(selection);
         } catch {
           if (!current()) return;
@@ -250,7 +260,17 @@ export function useOrdinaryModelAccess(enabled: boolean) {
   const accessExpired = readyDeadline !== 0 && expiredAt === readyDeadline;
   const canRetry = enabled && (accessExpired || visible.retry || visible.access.state === "closed" || visible.access.state === "spent" ||
     (visible.access.state === "ready" && visible.access.selections.length === 0 && visible.stored.length > 0));
+  function refreshSelectedAccess(original: OrdinaryModelGrant, signal: AbortSignal): Promise<CheckedRoute> {
+    if (!enabled || operation.current || signal.aborted || visible.grants[original.selection.provider] !== original) {
+      return Promise.resolve({ kind: "unverified", issue: "stale" });
+    }
+    // Keep the original session-bound form and key version: a new metadata GET
+    // would rotate the stamp, which must not bind this click to a different actor.
+    return verifyExactRoute(original.selection, original.accountStamp, original.version, Date.now(),
+      AbortSignal.any([signal, AbortSignal.timeout(8_000)]));
+  }
+
   return { access: visible.access, groups: visible.access.state === "ready" ? pickerGroups(visible) : [],
-    message: visible.message, grants: visible.grants, checkAccess, canRetry, accessExpired,
+    message: visible.message, grants: visible.grants, checkAccess, refreshSelectedAccess, canRetry, accessExpired,
     checkStatus: checkStatusOf(visible, accessExpired), readinessIssues: visible.issues, coolingDown: enabled && cooldownUntil !== 0, reset };
 }

@@ -88,6 +88,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     checkAccessOnOpen: quickCheckOnOpen, invalidateOrdinaryModelAccess: quickInvalidateAccess,
     clearCredential: quickClearCredential, connectKeyInput: quickConnectKeyInput, models: quickModels,
     pending: quickPending, problem: quickProblem, providerName: quickProviderName,
+    refreshingSelectedAccess: quickRefreshingAccess,
     result: quickResult, resultInput: quickResultInput, saved: quickSaved, scheme: quickScheme, selected: quickSelected,
     sendFromStudio: quickSendFromStudio, setProblem: quickSetProblem, setSingleUse: quickSetSingleUse,
     setTopic: quickSetTopic, stopWaiting: quickStopWaiting,
@@ -109,8 +110,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const [languageChoice, setLanguageChoice] = useState<"en" | "hi" | "">("");
   const language = languageChoice || requestedOutputLanguage(prompt);
   const [stage, setStage] = useState<ManualStage>("brief");
+  const sendIntent = useRef(0);
+  function cancelSendIntent() { sendIntent.current += 1; }
   const { brief: briefTray, work: workTray, titles: titlesTray, capture: captureTrays } = useStudioTrayMotion(stage);
   function openStage(next: ManualStage) {
+    cancelSendIntent();
     captureTrays(next);
     setStage(next);
   }
@@ -291,6 +295,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
 
   function newReleaseFromShortcut() {
     if (!ready || busy.current || reading.current || quickPending) return false;
+    cancelSendIntent();
     if (!draftExit.guardAction(startNewRelease)) startNewRelease();
     return true;
   }
@@ -371,6 +376,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     if (!modelsOpen || quickPending || busy.current || reading.current || quickAccess.state !== "ready" || quickAccessExpired ||
       !quickAccess.selections.some(entry => entry.provider === selection.provider && entry.model === selection.model)) return;
     clearModelNotice();
+    cancelSendIntent();
     quickChoose({ providerId: selection.provider, modelId: selection.model });
     setModelsOpen(false);
     briefInput.current?.focus({ preventScroll: true });
@@ -378,6 +384,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
 
   function usePrivateBrief() {
     if (!modelsOpen || quickPending || busy.current || reading.current) return;
+    cancelSendIntent();
     quickChoose(null);
     setModelsOpen(false);
     briefInput.current?.focus({ preventScroll: true });
@@ -399,6 +406,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
       setError("Check the draft name and release prompt before saving.");
       return;
     }
+    cancelSendIntent();
     busy.current = true;
     setSaving(true);
     setError("");
@@ -421,6 +429,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const publicLanguage = requestedOutputLanguage(quickTopic);
   const publicInput = byokPublicInput.safeParse({ topic: quickTopic, language: publicLanguage });
   const invalidPublicPrompt = writingForModel && Boolean(quickTopic.trim()) && !publicInput.success;
+  const sendDisabled = !ready || preparing || quickPending || quickRefreshingAccess || saving ||
+    Boolean(quickSelected && !publicInput.success);
   const sendLabel = quickSelected ? "Send to " + quickProviderName + " and generate" :
     quickResult ? "Review generated kit" : "Generate release kit";
   const compactResultShortcut = Boolean(quickResult && !quickSelected && stage !== "brief");
@@ -446,7 +456,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
 
   function generateOrNotify() {
-    if (!ready || busy.current || reading.current || quickPending) return;
+    if (sendDisabled || busy.current || reading.current) return;
     setModelsOpen(false);
     if (!quickSelected) {
       if (quickResult) { openGeneratedCopy(); return; }
@@ -462,7 +472,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     }
     if (!publicInput.success) return;
     clearModelNotice();
-    void quickSendFromStudio(publicInput.data, quickSelected, openGeneratedCopy);
+    const intent = sendIntent.current;
+    void quickSendFromStudio(publicInput.data, quickSelected, openGeneratedCopy, () =>
+      sendIntent.current === intent && Boolean(briefInput.current?.isConnected));
   }
 
   const releaseOptions = (
@@ -542,10 +554,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </ol>
         }
         title={stage === "brief" ? "What are you releasing?" : stage === "copy" ? "Titles & copy" : "Review & export"}
-        onSignOutConfirmed={draftExit.allowExit}
+        onSignOutConfirmed={() => { cancelSendIntent(); draftExit.allowExit(); }}
         onProjectExit={(event, href) => {
           if (busy.current || quickPending) event.preventDefault();
-          else draftExit.guardExit(event, href);
+          else { cancelSendIntent(); draftExit.guardExit(event, href); }
         }}>
         {draftExit.prompt}
         <div className={styles.continuousFlow} data-stage={stage}>
@@ -606,15 +618,25 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             <label className="sr-only" htmlFor="release-prompt">{writingForModel ? "Public topic" : "Release prompt"}</label>
             <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={editorValue} autoComplete="off"
               maxLength={writingForModel ? byokTopicLength : promptLimit}
+              enterKeyHint={writingForModel ? "send" : undefined}
               readOnly={!ready || quickPending} aria-invalid={invalidPublicPrompt || undefined}
               aria-describedby={writingForModel ? "studio-prompt-guidance studio-public-disclosure" : "studio-prompt-guidance"}
               onFocus={showBriefFocus} onBlur={() => setShaderFocus(false)}
               onChange={event => {
-                if (writingForModel) { quickSetTopic(event.currentTarget.value); quickSetProblem(""); }
+                if (writingForModel) {
+                  cancelSendIntent();
+                  quickSetTopic(event.currentTarget.value);
+                  quickSetProblem("");
+                }
                 else { setPrompt(event.currentTarget.value); setError(""); }
               }}
               onKeyDown={event => {
-                if (writingForModel && event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+                if (!quickSelected || event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                event.preventDefault();
+                if (event.repeat || sendDisabled || quickAccess.state !== "ready" || (!ordinaryByok && quickAccessExpired) ||
+                    !quickAccess.selections.some(entry => entry.provider === quickSelected.provider && entry.model === quickSelected.model)) return;
+                generateOrNotify();
               }}
               placeholder="Describe your release…" />
             <p className={invalidPublicPrompt ? styles.publicGuidance : "sr-only"} id="studio-prompt-guidance">
@@ -624,6 +646,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             {writingForModel && <p className="sr-only" id="studio-public-disclosure">
               Public topic goes to {quickProviderName} for {publicLanguage === "hi" ? "Hindi" : "English"} output.
               {" "}Your brief and files stay here. Check pricing and data terms; failed attempts count.
+              {" "}Enter sends a valid topic. Shift+Enter adds a line break; remove line breaks before sending.
             </p>}
           </div>
           {!ordinaryByok && writingForModel && !quickPending && <div className={styles.publicCredential}>
@@ -668,12 +691,13 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               onSettingsNavigate={event => {
                 if (busy.current || quickPending) { event.preventDefault(); return; }
                 modelTrigger.current?.focus();
+                cancelSendIntent();
                 draftExit.guardExit(event, "/settings");
               }}
               onPrivateBrief={usePrivateBrief} onCheckAccess={mayCheckAccess ? checkBriefModelAccess : undefined}
               onOpenAccess={mayCheckAccess ? quickCheckOnOpen : undefined} onInvalidateAccess={quickInvalidateAccess} />
             <button type="button" className={styles.generate}
-              disabled={!ready || preparing || quickPending || saving || Boolean(quickSelected && !publicInput.success)}
+              disabled={sendDisabled}
               aria-label={sendLabel} title={sendLabel}
               aria-describedby={writingForModel ? "studio-public-disclosure" : undefined}
               onClick={generateOrNotify}>
@@ -681,11 +705,14 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               {!compactResultShortcut && <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>}
             </button>
+            <p className={quickRefreshingAccess ? styles.inlineFeedback : "sr-only"} role="status" aria-live="polite">
+              {quickRefreshingAccess ? `Rechecking access to ${quickProviderName}…` : ""}
+            </p>
             {stage === "brief" && quickPending && <div className={styles.inlineFeedback}>
               <p role="status" className={styles.muted}>Waiting for {quickProviderName}…</p>
               <button type="button" className={styles.quiet} onClick={quickStopWaiting}>Stop waiting</button>
             </div>}
-            {stage === "brief" && quickProblem &&
+            {quickProblem && (stage === "brief" || (!showGeneration && writingForModel)) &&
               <p className={"guest-error " + styles.inlineFeedback} role="alert">{quickProblem}</p>}
           </div>
         </section>

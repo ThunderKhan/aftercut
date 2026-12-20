@@ -29,6 +29,10 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     const privateEditor = page.getByRole("textbox", { name: "Release prompt", exact: true });
     const privateText = "Private plot twist must stay in this tab. Write in Hindi.";
     await privateEditor.fill(privateText);
+    await privateEditor.press("End");
+    await privateEditor.press("Enter");
+    await expect(privateEditor).toHaveValue(privateText + "\n");
+    await privateEditor.fill(privateText);
     expect(entered).toBe(0);
     expect(checks).toEqual([]);
     const fileName = "private-file.txt";
@@ -85,10 +89,26 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     await choose.press("Enter");
     await model.press("Enter");
     const publicText = "A fictional short film about a vintage radio";
-    await editor.fill(publicText);
-    await editor.press("Enter");
+    await editor.press("Enter"); // An empty selected topic is not a request.
     expect(posts).toEqual([]);
-    await page.getByRole("button", { name: "Send to Groq and generate", exact: true }).press("Enter");
+    await editor.fill(publicText);
+    await expect(editor).toHaveAttribute("enterkeyhint", "send");
+    await editor.press("End");
+    await editor.press("Shift+Enter");
+    await page.keyboard.insertText("An extra line must not be sent.");
+    await expect(editor).toHaveValue(publicText + "\nAn extra line must not be sent.");
+    await expect(page.getByRole("button", { name: "Send to Groq and generate", exact: true })).toBeDisabled();
+    await editor.press("Enter");
+    await editor.fill(publicText);
+    for (const key of ["Control+Enter", "Alt+Enter", "Meta+Enter"]) {
+      await editor.press(key);
+      await editor.fill(publicText);
+    }
+    await editor.dispatchEvent("keydown", { key: "Enter", isComposing: true, bubbles: true });
+    await editor.dispatchEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true });
+    await editor.dispatchEvent("keydown", { key: "Enter", repeat: true, bubbles: true });
+    expect(posts).toEqual([]);
+    await editor.press("Enter"); // The normal keyboard action is the same explicit Send as the button.
     await expect(page.getByRole("heading", { level: 1, name: "Titles & copy", exact: true })).toBeFocused();
     await expect.poll(() => posts.length).toBe(1);
     expect((posts[0] as { input: unknown }).input).toEqual({ topic: publicText, language: "en" });
@@ -218,4 +238,74 @@ test("named approval issues are outside the clean picker and do not block a veri
   await expect(prompt).toHaveAccessibleDescription(/Public topic goes to OpenRouter/);
   expect(posts).toEqual([]);
   expect(denied).toEqual([]);
+});
+
+test("an explicit stale Send checks only the selected route, cancels changed text and never retries a denied check", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 680 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  const { origin, posts, checks, grant, accountStamp, denied } =
+    await mountQuickGeneration(context, undefined, { ordinary: true });
+  const refreshes: unknown[] = [];
+  const revision = "d".repeat(64);
+  let opened = false;
+  let releaseCheck!: () => void;
+  const held = new Promise<void>(resolve => { releaseCheck = resolve; });
+  await page.route(origin + "/api/studio/provider-ready", async route => {
+    if (!opened) return route.fallback();
+    refreshes.push(route.request().postDataJSON());
+    if (refreshes.length === 1) await held;
+    if (refreshes.length === 2) return route.fulfill({ status: 409, json: {
+      schemaVersion: 1, ok: false, code: "NOT_READY", message: "Synthetic denied", reason: "approval-expired",
+    } });
+    return route.fulfill({ json: { schemaVersion: 1, ok: true, revision, version: 1, selection: grant } });
+  });
+  try {
+    await page.goto(origin + "/studio");
+    await page.getByRole("textbox", { name: "Release prompt", exact: true }).fill("A private note must stay here.");
+    await page.getByRole("button", { name: "Choose model", exact: true }).click();
+    await page.getByRole("region", { name: "Choose a model", exact: true }).getByRole("button", { name: "GPT-OSS 20B", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "Public topic", exact: true });
+    const send = page.getByRole("button", { name: "Send to Groq and generate", exact: true });
+    const refreshing = page.getByText("Rechecking access to Groq…", { exact: true });
+    await expect(editor).toHaveValue("");
+    opened = true;
+    await page.clock.fastForward(46_000);
+    await editor.press("Enter");
+    expect(refreshes).toEqual([]);
+    expect(posts).toEqual([]);
+
+    await editor.fill("A fictional lighthouse.");
+    await send.click();
+    await expect(refreshing).toBeVisible();
+    await expect.poll(() => refreshes.length).toBe(1);
+    await editor.press("Enter");
+    await expect(send).toBeDisabled();
+    // Editing while access is checked cancels this Send, even if the result is verified.
+    const latest = "A fictional lighthouse named Bracken.";
+    await editor.fill(latest);
+    releaseCheck();
+    await expect(refreshing).toHaveCount(0);
+    expect(refreshes).toHaveLength(1);
+    expect(posts).toEqual([]);
+
+    await editor.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Nothing was sent.");
+    await expect(editor).toHaveValue(latest);
+    expect(refreshes).toHaveLength(2);
+    expect(posts).toEqual([]);
+
+    // Only a new deliberate action can try again. No new inventory/session stamp,
+    // other model, retry, private text or prompt payload enters these checks.
+    await editor.press("Enter");
+    await expect.poll(() => posts.length).toBe(1);
+    expect(refreshes).toEqual(Array.from({ length: 3 }, () => ({ schemaVersion: 1, accountStamp, version: 1, selection: grant })));
+    expect(checks).toEqual(["/api/studio/provider-keys", "/api/studio/provider-ready"]);
+    expect(posts).toEqual([{ schemaVersion: 1, accountStamp, revision, version: 1, selection: grant, consent: true,
+      input: { topic: latest, language: "en" } }]);
+    expect(denied).toEqual([]);
+  } finally {
+    releaseCheck();
+  }
 });
