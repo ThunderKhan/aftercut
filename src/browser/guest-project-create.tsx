@@ -703,7 +703,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               aria-label={sendLabel} title={sendLabel}
               aria-describedby={writingForModel ? "studio-public-disclosure" : undefined}
               onClick={generateOrNotify}>
-              {!writingForModel && quickResult && <span>{compactResultShortcut ? "Generated kit" : "Review generated kit"}</span>}
+              {compactResultShortcut && <span>Generated kit</span>}
               {!compactResultShortcut && <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-5.5 5.5L12 5l5.5 5.5" /></svg>}
             </button>
