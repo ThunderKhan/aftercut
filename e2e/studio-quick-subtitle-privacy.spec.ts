@@ -54,3 +54,21 @@ test("one prompt keeps private text, subtitles and references out of the explici
   expect(posts).toHaveLength(1);
   expect(denied).toEqual([]);
 });
+
+test("a reviewed excerpt changes only the editable topic until explicit Send", async ({ page, context }) => {
+  const { origin, posts } = await mountQuickGeneration(context);
+  await page.goto(origin + "/studio");
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  await brief.fill("An evening train\nSecret ending");
+  await chooseQuickFixtureModel(page);
+  const topic = page.getByRole("textbox", { name: "Public topic", exact: true });
+  await expect(topic).toHaveValue("");
+  await page.getByText("Choose details to add to the public topic", { exact: true }).click();
+  await page.getByRole("button", { name: "Add to topic", exact: true }).click();
+  await expect(topic).toHaveValue("An evening train");
+  expect(posts).toEqual([]);
+  await page.getByRole("button", { name: "Send to Groq and generate", exact: true }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ input: { topic: "An evening train" } });
+  expect(JSON.stringify(posts)).not.toContain("Secret ending");
+});

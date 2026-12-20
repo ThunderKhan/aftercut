@@ -174,3 +174,23 @@ test("an unsaved reference file blocks the New release shortcut until discarded 
   await expect(prompt).toHaveValue("");
   await expect(file).toHaveCount(0);
 });
+
+test("tab backup is opt-in, restores text on demand and can be cleared", async ({ page }) => {
+  await page.goto("/studio");
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  const recovery = page.getByText("Draft recovery", { exact: true });
+  const entry = () => page.evaluate(() => sessionStorage.getItem("aftercut:studio:tab-text:v1"));
+  await brief.fill("Fictional moon landing");
+  await recovery.click();
+  expect(await entry()).toBeNull();
+  await page.getByRole("button", { name: "Enable tab autosave" }).click();
+  await expect(page.getByText("Text saved in this tab", { exact: true })).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await page.reload();
+  await expect(brief).toHaveValue("");
+  await recovery.click();
+  await page.getByRole("button", { name: "Restore previous text" }).click();
+  await expect(brief).toHaveValue("Fictional moon landing");
+  await page.getByRole("button", { name: "Clear tab backup" }).click();
+  expect(await entry()).toBeNull();
+});

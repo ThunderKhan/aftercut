@@ -1,5 +1,6 @@
 "use client";
 
+import { describeReadinessIssue } from "@/services/credentials/connection-feedback";
 import { useOrdinaryModelAccess } from "./ordinary-model-access";
 
 import Image from "next/image";
@@ -193,6 +194,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
       <ul className={styles.providers} aria-label="Providers">
         {available.map(option => {
           const providerId = id + "-" + option;
+          const issue = describeReadinessIssue(connection.readinessIssues[option]);
           const optionSaved = account?.credentials.some(key => key.provider === option && key.status === "stored-not-verified");
           return <li key={option}>
             <button type="button" className={styles.provider} aria-pressed={option === selected}
@@ -207,7 +209,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
                 ? <Image src={briefProviderBrandMarks[option].path} alt="" width={28} height={28} unoptimized />
                 : <InferenceProviderMark hostId={option} theme={scheme} />}
               <span id={providerId}>{labels[option]}</span>
-              <small id={providerId + "-status"}>{optionSaved ? connection.grants[option] && !connection.accessExpired ? "Model verified" : connection.readinessIssues[option] ? "Key saved · access unavailable" : "Key saved" : "No key saved"}</small>
+              <small id={providerId + "-status"}>{optionSaved ? connection.grants[option] && !connection.accessExpired ? "Model verified" : issue?.text ?? "Key saved" : "No key saved"}</small>
             </button>
           </li>;
         })}

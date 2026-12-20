@@ -263,6 +263,15 @@ for (const { width, height, textZoom } of [
     }
     expect(await countDrafts(page)).toBe(2);
 
+    const order = shelf.getByRole("combobox", { name: "Sort releases" });
+    await order.selectOption("oldest");
+    await expect(rows.first()).toContainText(older);
+    await order.selectOption("recent");
+    await expect(rows.first()).toContainText(newest);
+    const filter = shelf.getByRole("combobox", { name: "Filter by approval" });
+    await filter.selectOption("approved");
+    await expect(rows).toHaveCount(0);
+    await filter.selectOption("");
     await search.fill("nothing matches");
     await expect(banner).toBeVisible();
     await expect(shelf.getByText("No releases match this search.", { exact: true })).toBeVisible();
