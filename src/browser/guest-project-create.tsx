@@ -8,6 +8,7 @@ import { ProviderKeyManager } from "@/app/settings/provider-settings";
 import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
+import { BriefExactBackdrop, BriefExactOutline } from "@/browser/brief-exact-shaders";
 import { BriefGenerationDetails } from "@/browser/brief-generation-details";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
 import { BriefInlineSend } from "@/browser/brief-inline-send";
@@ -30,7 +31,6 @@ import { requestedOutputLanguage } from "@/services/generation/quick-language";
 import { guestProjectDraft, guestProjectFormats, guestTopicLimit, type GuestProject } from "@/services/guest-project";
 import { asReleaseContextDraft, contextScalarFields, releaseContextDraft } from "@/services/release-context";
 
-import gridStyles from "./brief-grid.module.css";
 import styles from "./guest-project-create.module.css";
 
 const manualSteps = [
@@ -92,6 +92,15 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     topic: quickTopic, usingSaved: quickUsingSaved,
   } = useQuickGeneration(mayCheckAccess);
   const [prompt, setPrompt] = useState("");
+  const [shaderFocus, setShaderFocus] = useState(false);
+  const shaderFocusPlayed = useRef(false);
+  const [workspaceTouched, setWorkspaceTouched] = useState(false);
+
+  function showBriefFocus() {
+    if (shaderFocusPlayed.current) return;
+    shaderFocusPlayed.current = true;
+    setShaderFocus(true);
+  }
   const [format, setFormat] = useState<NonNullable<GuestProject["type"]> | "">("");
   const [languageChoice, setLanguageChoice] = useState<"en" | "hi" | "">("");
   const language = languageChoice || requestedOutputLanguage(prompt);
@@ -467,12 +476,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
-        canvasBackdrop={stage === "brief"
-          ? <div className={gridStyles.grid} data-studio-brief-grid="" aria-hidden="true"
-              data-light-quiet={Boolean(prompt.length || references.length || preparing || saving || quickPending || quickSelected ||
-                settingsOpen || modelsOpen) || undefined}>
-              <div className={gridStyles.light} data-studio-grid-light="" />
-            </div> : undefined}
+        canvasBackdrop={stage === "brief" ? <BriefExactBackdrop quiet={workspaceTouched || Boolean(prompt.length ||
+          references.length || preparing || saving || quickPending || quickSelected || settingsOpen || modelsOpen)} /> : undefined}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
@@ -502,17 +507,15 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           {activeNotice}
         </p>
 
-        <section className={styles.composer} data-studio-brief-work="" aria-labelledby="studio-brief-title">
-          {quickPending && <svg className={styles.composerTrace} data-studio-composer-trace="" aria-hidden="true" focusable="false">
-            <rect className={styles.traceStandby} pathLength="100" />
-            <rect className={styles.traceTail} pathLength="100" />
-            <rect className={styles.traceTip} pathLength="100" />
-          </svg>}
+        <section className={styles.composer} onFocusCapture={() => setWorkspaceTouched(true)}
+          aria-labelledby="studio-brief-title">
+          <BriefExactOutline focus={shaderFocus} pending={quickPending} onFocusEnd={setShaderFocus} />
           <h2 id="studio-brief-title" className="sr-only">Release brief</h2>
           <div className={styles.writing}>
             <label className="sr-only" htmlFor="release-prompt">Release prompt</label>
             <textarea id="release-prompt" ref={briefInput} rows={1} dir="auto" value={prompt} autoComplete="off"
               maxLength={promptLimit} readOnly={!ready} aria-describedby="studio-prompt-guidance"
+              onFocus={showBriefFocus} onBlur={() => setShaderFocus(false)}
               onChange={event => { setPrompt(event.currentTarget.value); setError(""); }}
               placeholder="Describe your release…" />
             <p className="sr-only" id="studio-prompt-guidance">Review what to share before sending. Files stay on this device.</p>
@@ -578,7 +581,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease }: 
           </div>
         </section>
 
-        <section className={styles.attachmentPanel} data-studio-brief-work="" aria-labelledby="studio-reference-title"
+        <section className={styles.attachmentPanel} onFocusCapture={() => setWorkspaceTouched(true)} aria-labelledby="studio-reference-title"
           data-has-reference={references.length ? "true" : undefined}
           onDragOver={event => {
             if (!event.dataTransfer.types.includes("Files")) return;

@@ -15,8 +15,9 @@ const light = {
 
 async function rules(grid: Locator) {
   return grid.evaluate(node => {
-    const cs = getComputedStyle(node);
-    return { color: cs.backgroundColor, size: cs.backgroundSize, position: [...new Set(cs.backgroundPosition.replaceAll("0% 0%", "0px 0px").split(", "))].join(", "),
+    const marks = node.querySelector("[data-studio-grid-marks]")!;
+    const cs = getComputedStyle(marks);
+    return { color: getComputedStyle(node).backgroundColor, size: cs.backgroundSize, position: [...new Set(cs.backgroundPosition.replaceAll("0% 0%", "0px 0px").split(", "))].join(", "),
       image: cs.backgroundImage.replaceAll("transparent", "rgba(0, 0, 0, 0)").replaceAll("to bottom, ", "").replaceAll("to right, ", "90deg, ") };
   });
 }

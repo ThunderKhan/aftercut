@@ -144,55 +144,19 @@
   border: 1px solid var(--studio-field-border);
   border-radius: 1.1rem;
 }
-/* This trace is a separate decorative edge; the keyboard outline stays inside. */
-.composerTrace {
+/* The licensed renderer mounts inside the real composer with no extra layout box. */
+.exactPerimeterClip {
+  /* Clip only the outer GPU bloom, never the real composer, controls or focus. */
+  --perimeter-room: clamp(.75rem, 2.4vw, 1.875rem);
   position: absolute;
+  inset: calc(-1 * var(--perimeter-room));
+  padding: var(--perimeter-room);
+  z-index: 1;
+  overflow: clip;
   pointer-events: none;
-  inset: -2px;
-  inline-size: calc(100% + 4px);
-  block-size: calc(100% + 4px);
 }
-
-.composerTrace rect {
-  x: 1px;
-  y: 1px;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  rx: calc(1.1rem + 1px);
-  fill: none;
-  stroke: var(--action);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.traceStandby { opacity: .48; }
-.traceTail, .traceTip { opacity: 0; }
-
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (update: fast) {
-  .composerTrace { animation: trace-appear .16s ease-out .16s both; }
-  .composerTrace :is(.traceTail, .traceTip) {
-    stroke-width: 2;
-    stroke-linecap: round;
-    animation: trace-pass 2.3s linear .16s both;
-  }
-  .traceTail { --trace-phase: 0; --trace-brightness: .65; stroke-dasharray: 10 90; }
-  .composerTrace .traceTip {
-    --trace-phase: -7;
-    --trace-brightness: .95;
-    stroke: var(--studio-link, var(--action));
-    stroke-dasharray: 3 97;
-  }
-}
-
-@keyframes trace-appear { from { opacity: 0; } to { opacity: 1; } }
-
-@keyframes trace-pass {
-  from { stroke-dashoffset: var(--trace-phase); opacity: 0; }
-  14%, 78% { opacity: var(--trace-brightness); }
-  to { stroke-dashoffset: calc(var(--trace-phase) - 100); opacity: 0; }
-}
-
-@media (forced-colors: active) { .composerTrace { display: none; } }
+.exactPerimeter { position: relative; inline-size: 100%; block-size: 100%; }
+@media (forced-colors: active) { .exactPerimeterClip { display: none; } }
 
 .writing { padding: .875rem clamp(.875rem, 2vw, 1.25rem) .125rem; }
 .writing textarea {

@@ -20,6 +20,14 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
   const mock = new Map([
     ["next/link", `export default function Link({href, prefetch, onNavigate, ...props}) { return <a href={href} {...props} />; }`],
     ["next/image", `export default function Image({unoptimized, priority, fill, src, ...props}) { return <img src={typeof src === 'string' ? src : src.src} {...props} />; }`],
+    ["next/dynamic", `import { Suspense, createElement, lazy } from "react";
+      export default function dynamic(loader) {
+        const Loaded = lazy(async () => {
+          const module = await loader();
+          return { default: module.default ?? module };
+        });
+        return props => createElement(Suspense, { fallback: null }, createElement(Loaded, props));
+      }`],
     ["next/navigation", `const router = {push(href) { location.href = href; }};
       export function useRouter() { return router; }
       export function usePathname() { return location.pathname; }

@@ -1,4 +1,5 @@
-/* Only the real Brief slot uses this backdrop. It cannot take focus or clicks. */
+/* The exact supplied WebGL material and the fixed 20px/40px grid are separate
+   layers. The original engine is opaque, so only its wrapper is blended. */
 :global(.studio-entry):has(> .grid) { position: relative; isolation: isolate; }
 :global(.studio-entry):has(> .grid) > :global(.studio-main) { position: relative; z-index: 1; }
 
@@ -6,95 +7,65 @@
   grid-area: canvas;
   position: absolute;
   z-index: 0;
-  /* Light lands on the existing grid marks; the base artwork below is fixed. */
-  --spill-mask: linear-gradient(to right, #000 1px, transparent 1px),
-                linear-gradient(to bottom, #000 1px, transparent 1px);
-  --spill-pitch: 40px 40px;
-  --spill-warm: rgb(209 87 38 / 48%);
-  --spill-cool: rgb(109 47 109 / 43%);
-  --spill-mix: multiply;
   inset: 0;
   pointer-events: none;
   background: white;
-  background-image:
+  --pewter-opacity: .29;
+  --mark-images:
     linear-gradient(to right, rgba(71,85,105,0.15) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(71,85,105,0.15) 1px, transparent 1px),
     radial-gradient(circle at 50% 60%, rgba(236,72,153,0.15) 0%, rgba(168,85,247,0.05) 40%, transparent 70%);
-  background-size: 40px 40px, 40px 40px, 100% 100%;
+  --mark-size: 40px 40px, 40px 40px, 100% 100%;
 }
 
 :global([data-studio-appearance="dark"]) .grid {
-  --spill-mask: radial-gradient(circle, #000 1px, transparent 1px);
-  --spill-pitch: 20px 20px;
-  --spill-warm: rgb(236 78 2 / 92%);
-  --spill-cool: rgb(153 66 139 / 78%);
-  --spill-mix: screen;
   background: #000000;
-  background-image:
+  --pewter-opacity: .58;
+  --mark-images:
     linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px),
     radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1px);
-  background-size: 20px 20px, 20px 20px, 20px 20px;
-  background-position: 0 0, 0 0, 0 0;
+  --mark-size: 20px 20px, 20px 20px, 20px 20px;
+  --mark-position: 0 0, 0 0, 0 0;
 }
 
 @media (prefers-color-scheme: dark) {
   :global([data-studio-appearance="system"]) .grid {
-    --spill-mask: radial-gradient(circle, #000 1px, transparent 1px);
-    --spill-pitch: 20px 20px;
-    --spill-warm: rgb(236 78 2 / 92%);
-    --spill-cool: rgb(153 66 139 / 78%);
-    --spill-mix: screen;
     background: #000000;
-    background-image:
+    --pewter-opacity: .58;
+    --mark-images:
       linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
       linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px),
       radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1px);
-    background-size: 20px 20px, 20px 20px, 20px 20px;
-    background-position: 0 0, 0 0, 0 0;
+    --mark-size: 20px 20px, 20px 20px, 20px 20px;
+    --mark-position: 0 0, 0 0, 0 0;
   }
+}
+
+.pewter, .marks {
+  position: absolute;
+  inset: 0;
+}
+
+.pewter {
+  overflow: hidden;
+  contain: paint;
+  opacity: var(--pewter-opacity);
+  mask-image: linear-gradient(to bottom, transparent 12%, #000 63%);
+}
+
+.pewter canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.pewter canvas:not([data-shader-ready]) { visibility: hidden; }
+
+.marks {
+  background-image: var(--mark-images);
+  background-size: var(--mark-size);
+  background-position: var(--mark-position, 0 0);
 }
 
 @media (forced-colors: active) { .grid { display: none; } }
-
-
-.light { display: none; }
-
-@supports (mask-image: linear-gradient(black, transparent)) {
-  .light {
-    display: block;
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    contain: paint;
-    mask-image: var(--spill-mask);
-    mask-size: var(--spill-pitch);
-    mix-blend-mode: var(--spill-mix);
-  }
-
-  .light::before {
-    position: absolute;
-    content: "";
-    inset: 37% -24% -16%;
-    background:
-      radial-gradient(ellipse 25% 36% at 43% 68%, var(--spill-warm), transparent),
-      radial-gradient(ellipse 31% 47% at 55% 61%, var(--spill-cool), transparent);
-    opacity: .7;
-    transform: translateX(5%) rotate(-6deg);
-  }
-}
-
-@media (min-width: 56rem) and (hover: hover) and (pointer: fine) and
-       (prefers-reduced-motion: no-preference) and (update: fast) {
-  .light::before { animation: projector-sweep 4.4s cubic-bezier(.28, .67, .32, 1) both; }
-
-  .grid[data-light-quiet] .light::before,
-  :global(.studio-entry):has([data-studio-brief-work]:focus-within) > .grid .light::before {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes projector-sweep {
-  from { transform: translateX(-17%) rotate(-11deg); opacity: .54; }
-  to { transform: translateX(5%) rotate(-6deg); opacity: .7; }
-}

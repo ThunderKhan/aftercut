@@ -1,68 +1,100 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mountQuickGeneration } from "./quick-generation-fixture";
 
-function projection(light: Locator) {
-  return light.evaluate(element => {
-    const shape = getComputedStyle(element);
-    const beam = getComputedStyle(element, "::before");
-    return {
-      mask: shape.maskSize, image: shape.maskImage,
-      animation: beam.animationName, iteration: beam.animationIterationCount,
-      playback: beam.animationPlayState, transform: beam.transform,
-    };
+const background = (page: Page) => page.locator("[data-studio-exact-pewter]");
+const outline = (page: Page, phase: "focus" | "pending") =>
+  page.locator('[data-studio-composer-shader="' + phase + '"]');
+
+async function supportsWebGL2(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement("canvas").getContext("webgl2");
+    probe?.getExtension("WEBGL_lose_context")?.loseContext();
+    return Boolean(probe);
   });
 }
 
-test("a single projection pass changes color over fixed marks and settles while the real Brief is in use", async ({ page }) => {
-  await page.setViewportSize({ width: 1123, height: 702 });
+async function checkVisibleBorder(root: Locator, gl: boolean) {
+  await expect(root).toHaveAttribute("aria-hidden", "true");
+  await expect(root).toHaveCSS("pointer-events", "none");
+  const target = root.locator('[data-slot="ai-glow-border-glow"]');
+  await expect(target).toBeVisible();
+  if (gl) await expect(target.locator('canvas[data-shader-ready="true"]')).toBeVisible({ timeout: 25_000 });
+  else await expect(target.locator("div")).toHaveCSS("opacity", "0.8");
+}
+
+test("the exact backdrop and a first-focus border work from plain Brief without sending anything", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1917, height: 961 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  const denied: string[] = [];
+  await page.route("**/*", route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== new URL(baseURL!).origin || request.method() !== "GET" || url.pathname.startsWith("/api/")) {
+      denied.push(request.method() + " " + url.pathname);
+      return route.abort();
+    }
+    return route.continue();
+  });
   await page.goto("/studio");
-  const grid = page.locator("[data-studio-brief-grid]");
-  const light = page.locator("[data-studio-grid-light]");
+  const gl = await supportsWebGL2(page);
+  if (process.env.AFTERCUT_EXPECT_WEBGL === "1") expect(gl).toBe(true);
+  const grid = page.locator("[data-studio-grid-marks]");
   const composer = page.getByRole("region", { name: "Release brief", exact: true });
   const prompt = page.getByRole("textbox", { name: "Release prompt", exact: true });
-  const trace = page.locator("[data-studio-composer-trace]");
   await expect(prompt).toBeEditable();
-  await expect(light).toBeVisible();
+  await expect(grid).toHaveCSS("background-size", "20px 20px, 20px 20px, 20px 20px");
+  if (gl) await expect(background(page).locator('canvas[data-shader-ready="true"]')).toBeVisible({ timeout: 25_000 });
+  await expect(outline(page, "pending")).toHaveCount(0);
+  await expect(outline(page, "focus")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   const bounds = await composer.boundingBox();
-  const initial = await projection(light);
-  expect(initial.mask).toBe("20px 20px");
-  expect(initial.image).toContain("radial-gradient(circle");
-  expect(initial.animation).not.toBe("none");
-  expect(initial.iteration).toBe("1");
-  await expect.poll(async () => (await projection(light)).transform).not.toBe(initial.transform);
-  await expect(trace).toHaveCount(0);
-
   await prompt.focus();
-  await expect.poll(async () => (await projection(light)).playback).toBe("paused");
+  await checkVisibleBorder(outline(page, "focus"), gl);
   await expect(composer).toHaveCSS("outline-style", "solid");
-  const stopped = (await projection(light)).transform;
-  await page.waitForTimeout(160);
-  expect((await projection(light)).transform).toBe(stopped);
+  await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "still");
   expect(await composer.boundingBox()).toEqual(bounds);
-
-  const brief = "A short film about a performer on a ferry.";
-  await prompt.fill(brief);
-  await expect(grid).toHaveAttribute("data-light-quiet", "true");
-  await expect(trace).toHaveCount(0);
+  await expect(outline(page, "pending")).toHaveCount(0);
+  await expect(page.getByText(/Waiting for /)).toHaveCount(0);
+  await prompt.fill("A short film about a performer on a ferry.");
   await composer.getByRole("button", { name: "Generate release kit", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "No models available here." })).toBeVisible();
-  await expect(prompt).toHaveValue(brief);
-  await expect(trace).toHaveCount(0);
+  await expect(prompt).toHaveValue("A short film about a performer on a ferry.");
+  await expect(outline(page, "focus")).toHaveCount(0);
+  await expect(outline(page, "pending")).toHaveCount(0);
+  expect(denied).toEqual([]);
+});
 
+test("no WebGL, reduced motion, and forced colors keep a usable regular Brief with fixed marks", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await expect.poll(async () => (await projection(light)).animation).toBe("none");
-  expect((await projection(light)).mask).toBe("40px 40px, 40px 40px");
-  expect((await projection(light)).image).toMatch(/linear-gradient/);
-  await expect(light).toBeVisible();
-  await page.emulateMedia({ forcedColors: "active" });
-  await expect(light).toBeHidden();
+  await page.addInitScript(() => {
+    const native = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value(this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+        return type.startsWith("webgl") ? null : Reflect.apply(native, this, [type, ...args]);
+      },
+    });
+  });
+  await page.goto("/studio");
+  await expect(page.locator("[data-studio-grid-marks]")).toHaveCSS("background-size", "40px 40px, 40px 40px, 100% 100%");
+  await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "still");
+  await expect(background(page).locator("canvas[data-shader-ready]")).toHaveCount(0);
+  const prompt = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  // The server's read-only control can receive programmatic focus before React
+  // attaches the handlers. Wait for the usable Studio entry point.
   await expect(prompt).toBeEditable();
+  await prompt.focus();
+  await checkVisibleBorder(outline(page, "focus"), false);
+  await expect(outline(page, "focus").locator('[data-slot="ai-glow-border-glow"] div')).toHaveCSS("transition-duration", "0s");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(outline(page, "focus")).toHaveCount(0);
+  await expect(page.locator("[data-studio-brief-grid]")).toBeHidden();
+  await expect(prompt).toBeEditable();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 for (const scenario of ["stop", "success", "error"] as const) {
-  test(`one actual mocked Quick send controls the perimeter, ending on ${scenario}`, async ({ page, context }) => {
+  test(`an actual mocked Quick send lights the exact border until ${scenario}`, async ({ page, context }) => {
     const narrow = scenario === "error";
     await page.setViewportSize({ width: narrow ? 390 : 1180, height: 844 });
     await page.emulateMedia({ colorScheme: narrow ? "light" : "dark", reducedMotion: narrow ? "reduce" : "no-preference" });
@@ -79,9 +111,9 @@ for (const scenario of ["stop", "success", "error"] as const) {
     });
     try {
       await page.goto(origin + "/studio");
+      const gl = !narrow && await supportsWebGL2(page);
       const button = (name: string) => page.getByRole("button", { name, exact: true });
       const textbox = (name: string) => page.getByRole("textbox", { name, exact: true });
-      const trace = page.locator("[data-studio-composer-trace]");
       const privateBrief = "PRIVATE ONLY: the final scene is set at a lighthouse.";
       const privateFile = "private-scene.txt";
       const approvedTopic = "An independent film about a ferry crew.";
@@ -98,47 +130,18 @@ for (const scenario of ["stop", "success", "error"] as const) {
       await button("Choose model").click();
       await button("GPT-OSS 20B").click();
       await textbox("Public topic").fill(approvedTopic);
-      await expect(trace).toHaveCount(0);
+      await expect(outline(page, "pending")).toHaveCount(0);
       expect(sent).toEqual([]);
 
       await button("Send to Groq and generate").click();
       await expect(page.getByRole("status").filter({ hasText: "Waiting for Groq" })).toBeVisible();
-      await expect(trace).toHaveAttribute("aria-hidden", "true");
-      await expect(trace).toHaveCSS("pointer-events", "none");
+      await checkVisibleBorder(outline(page, "pending"), gl);
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0]).toMatchObject({ consent: true, input: { topic: approvedTopic }, selection: {
         provider: "groq", model: "openai/gpt-oss-20b",
       } });
       expect(JSON.stringify(sent[0])).not.toMatch(/PRIVATE ONLY|PRIVATE-ATTACHMENT|private-scene/i);
-      await expect(page.locator("[data-studio-brief-grid]")).toHaveAttribute("data-light-quiet", "true");
-      expect(await trace.evaluate(node => node.querySelector("rect")!.getBBox().width)).toBeGreaterThan(250);
-      if (narrow) {
-        await expect(trace).toHaveCSS("animation-name", "none");
-        await expect(trace.locator("rect").last()).toHaveCSS("animation-name", "none");
-        // This isolated request fixture omits Tailwind's generated utility CSS.
-        // Compare like for like with the same pending controls and only the SVG off.
-        const geometry = await trace.evaluate(visual => {
-          const bounds = () => [document.documentElement.scrollWidth, visual.parentElement!.getBoundingClientRect().width];
-          const rendered = bounds();
-          visual.style.display = "none";
-          const plain = bounds();
-          visual.style.removeProperty("display");
-          return { rendered, plain };
-        });
-        expect(geometry.rendered).toEqual(geometry.plain);
-      } else {
-        const tip = trace.locator("rect").last();
-        await expect(tip).not.toHaveCSS("animation-name", "none");
-        await expect(tip).toHaveCSS("animation-iteration-count", "1");
-        await expect(tip).toHaveCSS("animation-delay", "0.16s");
-        const initial = await tip.evaluate(node => getComputedStyle(node).strokeDashoffset);
-        await expect.poll(() => tip.evaluate(node => getComputedStyle(node).strokeDashoffset)).not.toBe(initial);
-        if (scenario === "stop") {
-          await page.emulateMedia({ forcedColors: "active" });
-          await expect(trace).toBeHidden();
-          await page.emulateMedia({ forcedColors: "none" });
-        }
-      }
+      await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "still");
 
       if (scenario === "stop") {
         await button("Stop waiting").click();
@@ -149,7 +152,8 @@ for (const scenario of ["stop", "success", "error"] as const) {
         if (scenario === "success") await expect(page.getByLabel("Selected title", { exact: true })).toBeVisible();
         else await expect(page.getByRole("alert")).toContainText("before a result arrived");
       }
-      await expect(trace).toHaveCount(0);
+      await expect(outline(page, "pending")).toHaveCount(0);
+      await expect(page.locator("[data-studio-composer-shader]")).toHaveCount(0);
       if (scenario !== "success") {
         await expect(textbox("Release prompt")).toHaveValue(privateBrief);
         await expect(page.getByText(privateFile, { exact: true })).toBeVisible();
