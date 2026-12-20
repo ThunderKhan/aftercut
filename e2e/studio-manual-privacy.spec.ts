@@ -91,7 +91,7 @@ test("manual stages send nothing and a failed save cannot leave an orphan draft 
   await save.click();
   await expect(page.getByRole("alert").filter({ hasText: /The change was not saved/u })).toBeVisible();
   await expect(page).toHaveURL(/\/studio$/u);
-  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await expect(preview.getByText(title, { exact: true })).toBeVisible();
   await expect(keepImage).toBeChecked();
   await expect(keepText).toBeChecked();
   expect(await localDraftContents(page)).toEqual(before);

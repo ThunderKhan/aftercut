@@ -22,7 +22,12 @@ for (const width of [390, 1440]) {
 
     const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
     const keep = dialog.getByRole("button", { name: "Keep editing", exact: true });
-    const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
+    async function openBrand() {
+      const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+      if (width >= 896 && await expand.isVisible()) await expand.click();
+      return page.getByRole("link", { name: "Aftercut Studio home", exact: true });
+    }
+    const brand = await openBrand();
     const toolbar = page.getByRole("link", { name: "View saved releases", exact: true });
 
     await brand.press("Enter");
@@ -56,6 +61,7 @@ for (const width of [390, 1440]) {
 
     await page.getByRole("link", { name: topic, exact: true }).click();
     await title.fill(changedTitle);
+    await openBrand();
     await brand.press("Enter");
     await expect(keep).toBeFocused();
     await dialog.getByRole("button", { name: "Discard and leave", exact: true }).press("Enter");
@@ -85,6 +91,8 @@ for (const width of [390, 1440]) {
     await page.getByRole("main").getByRole("link", { name: "New release", exact: true }).click();
     const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
     await brief.fill("Private working notes");
+    const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+    if (width >= 896 && await expand.isVisible()) await expand.click();
     const brand = page.getByRole("link", { name: "Aftercut Studio home", exact: true });
     const keep = dialog.getByRole("button", { name: "Keep editing", exact: true });
 

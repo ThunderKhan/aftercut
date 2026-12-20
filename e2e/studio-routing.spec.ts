@@ -103,8 +103,8 @@ test("signed-in Brief still guards same-tab Settings without losing the draft on
   const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await brief.fill("Unsaved signed-in test note.");
   const rail = page.getByRole("navigation", { name: "Workspace", exact: true });
-  await rail.getByRole("button", { name: "Guest Studio menu", exact: true }).click();
   const profile = rail.getByRole("button", { name: "Aftercut account menu", exact: true });
+  await profile.click();
   await expect(profile).toHaveAttribute("aria-expanded", "true");
   await expect(rail.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   await rail.getByRole("link", { name: "Settings", exact: true }).click();

@@ -81,6 +81,14 @@ for (const { motion, theme } of [
     await expect(brand).toBeVisible();
     await expect(nav.getByText("Workspace", { exact: true })).toHaveCount(0);
     await expect(nav.getByText("Recent drafts", { exact: true })).toBeVisible();
+    // The expanded state changes before the animated grid reaches its final width.
+    await sidebar.evaluate(async node => {
+      const shell = node.closest(".studio-entry")!;
+      void getComputedStyle(shell).gridTemplateColumns;
+      await Promise.all(shell.getAnimations().filter(animation =>
+        animation instanceof CSSTransition && animation.transitionProperty === "grid-template-columns"
+      ).map(animation => animation.finished));
+    });
     const openToggle = (await toggle.boundingBox())!;
     const openBrand = (await brand.boundingBox())!;
     const brandLabel = brand.locator("span").first();

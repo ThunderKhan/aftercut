@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mountQuickGeneration } from "./quick-generation-fixture";
 
-test.use({ hasTouch: true });
+test.use({ hasTouch: true, actionTimeout: 12_000 });
 
 test("one explicit check puts a verified model in reach on a short phone", async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 540 });
@@ -12,11 +12,13 @@ test("one explicit check puts a verified model in reach on a short phone", async
   const privateBrief = "A private editing note, not sent to a provider.";
   await brief.fill(privateBrief);
   const trigger = page.getByRole("button", { name: "Choose model", exact: true });
+  await expect(trigger).toBeEnabled();
   await trigger.tap();
   const picker = page.getByRole("region", { name: "Choose a model", exact: true });
   const check = page.getByRole("button", { name: "Check saved model access", exact: true });
   await expect(check).toBeVisible();
   expect(checks).toEqual([]);
+  await check.focus();
   await check.press("Enter");
 
   await expect(page.locator("#studio-brief-model-status")).toHaveText("1 verified model");
@@ -34,6 +36,7 @@ test("one explicit check puts a verified model in reach on a short phone", async
   await expect(picker.getByRole("radio", { name: "Deep", exact: true })).toBeDisabled();
   await expect(picker).toHaveCSS("animation-name", "none");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expect(row).toBeEnabled();
   await row.tap();
   await expect(picker).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Public topic", exact: true })).toHaveValue("");

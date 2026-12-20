@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { StudioFrame } from "@/app/studio/studio-frame";
@@ -40,7 +40,6 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
   const copyDirty = manualDirty || legacyDirty;
   const draftExit = useGuestDraftExit({
     dirty: copyDirty || revisionInputsDirty, heading,
-    guardDocument: revisionInputsDirty,
     description: phrasesDirty ? "Your unsaved private phrase changes will be lost. Save them before leaving." :
       preferencesDirty ? "Your unsaved preference changes will be lost. Save them before leaving." :
       "Your unsaved release copy will be lost. Keep editing to save your draft before leaving.",
@@ -66,10 +65,19 @@ export function GuestProjectView({ id, initialStage }: { id: string; initialStag
     if (stage === "brief" && privateInputs.current) privateInputs.current.open = true;
   }, [stage, projectId]);
 
+  // Focus the destination on commit. A queued animation frame can otherwise
+  // steal focus back after the user has already followed a readiness finding.
+  const focusDestination = useRef<GuestStage | null>(null);
+  useLayoutEffect(() => {
+    if (focusDestination.current !== stage) return;
+    focusDestination.current = null;
+    document.getElementById(stage === "brief" ? "studio-private-inputs" : "studio-release-copy")?.focus();
+  }, [stage]);
+
   function navigate(value: GuestStage) {
     if (busy || revisionInputsDirty) return;
+    focusDestination.current = value === stage ? null : value;
     setStage(value);
-    requestAnimationFrame(() => document.getElementById(value === "brief" ? "studio-private-inputs" : "studio-release-copy")?.focus());
   }
 
   if (!project) {
