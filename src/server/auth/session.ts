@@ -31,7 +31,7 @@ function writeCookie(response: NextResponse, name: string, value: string, option
     ? Math.min(options.maxAge ?? verifierLifetimeSeconds, verifierLifetimeSeconds)
     : options.maxAge;
   response.cookies.set(name, value, {
-    path: "/", sameSite: "lax", httpOnly: true, secure: false,
+    path: "/", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production",
     maxAge, expires: options.expires,
   });
 }
@@ -123,7 +123,7 @@ function sessionAdapter(config: PreviewAuth, known: Map<string, string>, namespa
   const protectedHeaders = new Headers();
 
   const client = createServerClient(config.supabaseUrl, config.key, {
-    cookieOptions: { name: namespace, path: "/", sameSite: "lax", httpOnly: true, secure: false },
+    cookieOptions: { name: namespace, path: "/", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" },
     cookies: {
       getAll: () => [...known].map(([name, value]) => ({ name, value })),
       setAll: (cookies, headers) => {

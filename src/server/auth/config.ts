@@ -1,12 +1,13 @@
 import "server-only";
 
 export const previewOrigin = "http://localhost:3002";
+export const productionOrigin = "https://tryaftercut.vercel.app";
 const hostedProject = /^https:\/\/[a-z0-9]{20}\.supabase\.co$/;
 const publishableKey = /^sb_publishable_[A-Za-z0-9_-]{16,160}$/;
 const emailPattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 
 export type PreviewAuth = Readonly<{
-  origin: typeof previewOrigin;
+  origin: typeof previewOrigin | typeof productionOrigin;
   supabaseUrl: string;
   key: string;
   google: boolean;
@@ -74,8 +75,15 @@ export function getPublicGoogleAuth(): PublicGoogleAuth | null {
 }
 
 export function getPublicGooglePasswordAuth(): PublicGooglePasswordAuth | null {
-  const connection = localConnection("public-google-password-v1");
   const env = process.env;
+  const mode = "public-google-password-v1";
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  const connection = env.NODE_ENV === "production" && env.VERCEL_ENV === "production" &&
+      env.AFTERCUT_AUTH_PREVIEW === mode && env.AFTERCUT_AUTH_ORIGIN === productionOrigin &&
+      hostedProject.test(supabaseUrl) && publishableKey.test(key)
+    ? { origin: productionOrigin, supabaseUrl, key } as const
+    : localConnection(mode);
   if (!connection || env.AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT !== connection.supabaseUrl ||
       env.AFTERCUT_AUTH_GOOGLE !== "on" || env.AFTERCUT_AUTH_EMAIL !== "on") return null;
   return { ...connection, google: true, emailRecipient: undefined, publicGoogle: true, publicPassword: true };
