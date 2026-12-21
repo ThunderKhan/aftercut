@@ -79,7 +79,7 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     await model.press("Enter");
     const editor = page.getByRole("textbox", { name: "Public topic", exact: true });
     await expect(editor).toHaveValue("");
-    await expect(editor).toHaveAttribute("placeholder", "Write the public topic to send…");
+    await expect(editor).toHaveAttribute("placeholder", "Describe your release…");
     await expect(editor).toHaveAccessibleDescription(/Public topic goes to Groq/);
     const selected = page.getByRole("button", { name: "Choose model, selected GPT-OSS 20B", exact: true });
     await selected.press("Enter");
