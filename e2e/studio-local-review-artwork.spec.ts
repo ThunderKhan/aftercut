@@ -47,6 +47,7 @@ test("regular manual and generated Review use current local artwork without shar
   const manualReview = page.getByRole("region", { name: "Review and save this draft", exact: true });
   const manualPreview = manualReview.getByRole("region", { name: "YouTube preview", exact: true });
   await expectPaintedStill(manualPreview, [239, 91, 46, 255]);
+  await expect(manualPreview.getByText("Your description", { exact: true })).toHaveCount(0);
   await expect(manualPreview.getByRole("checkbox", { name: /Show local artwork/i })).toHaveCount(0);
   await expect(manualReview.getByRole("checkbox", { name: /Keep a resized still with this draft/i })).not.toBeChecked();
   expect(posts).toEqual([]);

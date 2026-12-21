@@ -59,9 +59,10 @@ export function BriefManualStage({ stage, copy, canReview, artwork, onFieldChang
   }
 
   const hasCopy = manualCopyFieldOrder.some(field => copy[field].trim());
+  const hasPreview = Boolean(copy.title.trim() || copy.description.trim() || copy.hashtags.trim() || artwork);
   return (
     <section className={presentation.surface} aria-label="Review and save this draft">
-      {hasCopy || artwork ? <ReleasePreview embedded title={copy.title} description={copy.description} hashtags={copy.hashtags} artwork={artwork} /> :
+      {hasPreview ? <ReleasePreview embedded title={copy.title} description={copy.description} hashtags={copy.hashtags} artwork={artwork} /> :
         <div className={styles.draftOnly}>
           <h2>Save your work in progress</h2>
           <p>Return to Titles &amp; copy to write the release, or save the draft to finish later.</p>

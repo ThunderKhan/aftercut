@@ -77,10 +77,10 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
   const reportCopy = inline?.onCopySummary;
   const selectedTitle = draft.titles[draft.selectedTitle];
   useEffect(() => {
-    if (stage === "review") reportCopy?.({
+    reportCopy?.({
       title: selectedTitle, description: draft.description, hashtags: draft.hashtags, tags: draft.tags,
     });
-  }, [stage, reportCopy, selectedTitle, draft.description, draft.hashtags, draft.tags]);
+  }, [reportCopy, selectedTitle, draft.description, draft.hashtags, draft.tags]);
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
   const copyToast = useStudioCopyToast();

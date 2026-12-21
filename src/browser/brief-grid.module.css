@@ -54,9 +54,7 @@
   mask-image: linear-gradient(to bottom, transparent 12%, #000 63%);
 }
 
-.grid[data-intensity="writing"] .pewter { opacity: var(--pewter-opacity); }
 .grid[data-intensity="writing"] .marks { opacity: .68; }
-.grid[data-intensity="work"] .pewter { opacity: var(--pewter-opacity); }
 .grid[data-intensity="work"] .marks { opacity: .35; }
 
 /* Keep the bright edge for pending generation. The keyboard focus outline
