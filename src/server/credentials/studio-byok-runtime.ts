@@ -12,6 +12,7 @@ import type { OrdinaryReadinessReason } from "@/services/credentials/ordinary-re
 import { exchangeRelease } from "@/services/release-contract";
 
 import { createOrdinaryByokReview, type OrdinaryByokReviewPorts, type OrdinaryVaultActor } from "./studio-byok-review";
+import { hostedConfig, hostedPorts } from "./hosted-keys";
 import { openOrdinarySavedKey } from "./studio-vault-reader";
 import { isCurrentStudioVaultActor } from "./studio-vault-review";
 
@@ -216,11 +217,16 @@ function configuredPorts(cfg: Configuration): OrdinaryByokReviewPorts {
 // Page render does not create a pool or attempt a connection. Static builds
 // and present ordinary installations are unavailable without separate opt-in.
 export function ordinaryByokConfigured() {
+  if (process.env.NODE_ENV === "production") return Boolean(hostedConfig());
   const cfg = configuration();
   return Boolean(cfg && (!runtime || runtime.identity === cfg.identity));
 }
 
 export function ordinaryByokEndpoint() {
+  if (process.env.NODE_ENV === "production") {
+    const config = hostedConfig();
+    return createOrdinaryByokReview(config ? hostedPorts(config) : undefined);
+  }
   const cfg = configuration();
   if (!cfg || (runtime && runtime.identity !== cfg.identity)) return createOrdinaryByokReview();
   runtime ??= { identity: cfg.identity, handler: createOrdinaryByokReview(configuredPorts(cfg)) };
