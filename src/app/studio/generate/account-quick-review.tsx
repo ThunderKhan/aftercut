@@ -16,7 +16,7 @@ import presentation from "@/browser/studio-review-surface.module.css";
 import { ReleasePassport, PublicFields } from "@/browser/release-passport";
 import {
   approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits, initialEditorialDraft,
-  type EditorialFields, type GeneratedKit, type ManualCopyFields,
+  type EditorialFields, type GeneratedKit,
 } from "@/services/editorial-kit";
 import { publicCopyFieldNames, publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
 
@@ -55,7 +55,6 @@ function FieldIssues({ id, messages }: { id: string; messages: readonly string[]
 type InlineQuickReview = {
   stage: "copy" | "review";
   onStageChange: (stage: "copy" | "review", focus?: boolean) => void;
-  onCopyChange: (copy: ManualCopyFields) => void;
   onTitleSummary: (title: string) => void;
   artwork?: ReactNode;
 };
@@ -74,12 +73,8 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
     requestAnimationFrame(() => heading.current?.focus());
   }
   const [{ draft, hadApproval }, setReview] = useState(() => ({ draft: initialEditorialDraft(kit), hadApproval: false }));
-  const reportCopy = inline?.onCopyChange;
   const reportTitle = inline?.onTitleSummary;
   const selectedTitle = draft.titles[draft.selectedTitle];
-  useEffect(() => {
-    reportCopy?.({ title: selectedTitle, description: draft.description, hashtags: draft.hashtags, tags: draft.tags });
-  }, [reportCopy, selectedTitle, draft.description, draft.hashtags, draft.tags]);
   useEffect(() => { reportTitle?.(selectedTitle); }, [reportTitle, selectedTitle]);
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");

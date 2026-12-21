@@ -8,7 +8,7 @@ import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefExactBackdrop, BriefExactOutline } from "@/browser/brief-exact-shaders";
-import { StudioRecovery } from "@/browser/studio-recovery";
+import { clearLegacyStudioRecovery } from "@/browser/studio-recovery";
 import { appendBriefPublicCue, briefImageColorCue, briefReferenceExcerpt } from "@/services/generation/brief-public-cues";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
 import { BriefModelPicker } from "@/browser/brief-model-picker";
@@ -122,7 +122,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
   const [hasOpenedCopy, setHasOpenedCopy] = useState(false);
   const [showGeneration, setShowGeneration] = useState(false);
-  const [generatedCopy, setGeneratedCopy] = useState<ManualCopyFields | null>(null);
   const [generatedTitle, setGeneratedTitle] = useState("");
   const [manualCopy, setManualCopy] = useState<ManualCopyFields>({ title: "", description: "", hashtags: "", tags: "" });
   const [manualTitle, setManualTitle] = useState("");
@@ -264,10 +263,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
       document.removeEventListener("focusin", dismissOutside);
     };
   }, [modelsOpen]);
-  const clearRecovery = useRef<((includePrevious?: boolean) => void) | null>(null);
   const draftExit = useGuestDraftExit({
     dirty: Boolean(prompt.trim() || quickTopic.trim() || hasManualEdits || format || languageChoice || references.length || preparing || quickResult),
-    heading, guardDocument: true, onDiscard: () => clearRecovery.current?.(),
+    heading, guardDocument: true,
     description: "Your release prompt, copy, and attached files will be lost if you leave.",
   });
 
@@ -552,7 +550,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </ol>
         }
         title={stage === "brief" ? "What are you releasing?" : stage === "copy" ? "Titles & copy" : "Review & export"}
-        onSignOutConfirmed={() => { cancelSendIntent(); clearRecovery.current?.(true); draftExit.allowExit(); }}
+        onSignOutConfirmed={() => { cancelSendIntent(); clearLegacyStudioRecovery(); draftExit.allowExit(); }}
         onProjectExit={(event, href) => {
           if (busy.current || quickPending) event.preventDefault();
           else { cancelSendIntent(); draftExit.guardExit(event, href); }
@@ -579,7 +577,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               <AccountQuickReview key={quickResult.requestId + ":" + quickResult.kit.id} kit={quickResult.kit} inline={{
                 stage: stage === "review" ? "review" : "copy",
                 onStageChange: moveToStage,
-                onTitleSummary: setGeneratedTitle, onCopyChange: setGeneratedCopy,
+                onTitleSummary: setGeneratedTitle,
                 artwork: showGeneration ? reviewArtwork : undefined,
               }} />
               {hasManualEdits && !quickProblem && <button className="guest-quiet" type="button" onClick={openManualCopy}>
@@ -803,29 +801,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </ul>}
           {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
-        <div className={styles.contextTools}>
-          {stage === "brief" && !quickPending && <button type="button" onClick={openManualCopy} disabled={!ready || saving || preparing}>
-            {hasManualEdits ? "Return to manual copy" : "Write without AI"}
-          </button>}
-          <details>
-            <summary>Draft recovery</summary>
-            <StudioRecovery ref={clearRecovery} blocked={saving || preparing || quickPending || references.length > 0}
-              value={{ brief: prompt, name: manualTitle, topic: quickTopic, manual: manualCopy, generated: generatedCopy }}
-              onRestore={data => {
-                cancelSendIntent();
-                setPrompt(data.brief);
-                setManualTitle(data.name);
-                quickSetTopic(data.topic);
-                setManualCopy(data.manual);
-                setGeneratedCopy(data.generated);
-                briefInput.current?.focus();
-              }} />
-            {!quickResult && generatedCopy && <button type="button" disabled={hasManualEdits} onClick={() => {
-              setManualCopy(generatedCopy);
-              openManualCopy();
-            }}>Use recovered generated copy</button>}
-          </details>
-        </div>
           </div>
           {stage === "review" && <section ref={titlesTray} className={styles.flowSummary} data-studio-tray="titles" aria-label="Copy summary">
             <h2>Titles &amp; copy</h2>

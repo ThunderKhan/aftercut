@@ -175,29 +175,33 @@ test("an unsaved reference file blocks the New release shortcut until discarded 
   await expect(file).toHaveCount(0);
 });
 
-test("tab backup is opt-in, restores text on demand and can be cleared", async ({ page }) => {
+test("Brief omits extra controls and a new manual draft is not autosaved", async ({ page }) => {
   await page.goto("/studio");
   const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
-  const recovery = page.getByText("Draft recovery", { exact: true });
-  const entry = () => page.evaluate(() => sessionStorage.getItem("aftercut:studio:tab-text:v1"));
+  for (const name of ["Write without AI", "Draft recovery", "Enable tab autosave"]) {
+    await expect(page.getByText(name, { exact: true })).toHaveCount(0);
+  }
   await brief.fill("Fictional moon landing");
-  await recovery.click();
-  expect(await entry()).toBeNull();
-  await page.getByRole("button", { name: "Enable tab autosave" }).click();
-  await expect(page.getByText("Text saved in this tab", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Titles & copy", exact: true }).press("Enter");
+  await expect(page.getByRole("region", { name: "Write your release copy" })).toBeVisible();
   page.once("dialog", dialog => dialog.accept());
   await page.reload();
   await expect(brief).toHaveValue("");
-  await recovery.click();
-  await page.getByRole("button", { name: "Restore previous text" }).click();
-  await expect(brief).toHaveValue("Fictional moon landing");
-  await page.getByRole("button", { name: "Clear tab backup" }).click();
-  expect(await entry()).toBeNull();
-  const enable = page.getByRole("button", { name: "Enable tab autosave" });
-  await enable.click();
-  await expect(page.getByText("Text saved in this tab", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Clear tab backup" }).press("Control+Shift+O");
-  await page.getByRole("button", { name: "Discard and leave" }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem("aftercut:studio:tab-text:v1"))).toBeNull();
+});
+
+test("editing a new brief leaves a previous tab backup untouched", async ({ page }) => {
+  const key = "aftercut:studio:tab-text:v1";
+  const previous = JSON.stringify({ brief: "Previous session text", topic: "", name: "",
+    manual: { title: "", description: "", hashtags: "", tags: "" }, generated: null });
+  await page.goto("/studio");
+  await page.evaluate(({ key, previous }) => sessionStorage.setItem(key, previous), { key, previous });
+  await page.reload();
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
   await expect(brief).toHaveValue("");
-  expect(await entry()).toBeNull();
+  await brief.fill("Separate working copy");
+  page.once("dialog", dialog => dialog.accept());
+  await page.reload();
+  await expect(brief).toHaveValue("");
+  expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(previous);
 });
