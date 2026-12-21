@@ -69,6 +69,7 @@ test("regular manual and generated Review use current local artwork without shar
   await expect(generatedPreview.getByRole("checkbox", { name: /Show local artwork/i })).toHaveCount(0);
   await expect(generated.getByRole("button", { name: "Download JSON", exact: true })).toHaveCount(0);
   await generated.getByRole("button", { name: "Approve for export", exact: true }).click();
+  await generated.locator("summary").filter({ hasText: /^Download$/ }).click();
   const file = page.waitForEvent("download");
   await generated.getByRole("button", { name: "Download JSON", exact: true }).click();
   const output = await readFile((await (await file).path())!, "utf8");

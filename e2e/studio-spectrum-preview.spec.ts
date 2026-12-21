@@ -28,7 +28,7 @@ test("all five Spectrum titles can be applied directly and reach both preview wi
   await expect(review).toBeEnabled();
   expect(posts).toHaveLength(1);
 
-  const audition = page.getByRole("region", { name: "Title audition", exact: true });
+  const audition = page.getByRole("region", { name: "Title options", exact: true });
   const compare = audition.getByText("Compare two titles", { exact: true });
   const all = audition.getByRole("list", { name: "Choose from all titles", exact: true });
   await expect(all.getByRole("button")).toHaveCount(5);

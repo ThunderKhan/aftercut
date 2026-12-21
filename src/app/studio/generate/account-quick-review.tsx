@@ -65,13 +65,15 @@ function MetadataChips({ field, value, guidance, onEdit }: {
     {!expanded && <>
       {items.map((item, index) => <button key={index} type="button" className={copySurface.token}
         data-hash={hash} aria-label={"Remove " + item} onClick={() => {
-          onEdit(items.filter((_, i) => i !== index).join(hash ? " " : "\n"));
-          input.current?.focus();
+          const next = items.filter((_, i) => i !== index);
+          onEdit(next.join(hash ? " " : "\n"));
+          if (!next.length) input.current?.focus();
+          else if (index === next.length) input.current?.parentElement?.querySelectorAll("button")[index - 1]?.focus();
         }}>{item}<span aria-hidden="true">×</span></button>)}
       <button type="button" className={copySurface.add} onClick={() => {
         input.current?.focus();
         input.current?.setSelectionRange(value.length, value.length);
-      }}>+ Edit</button>
+      }} aria-label={hash ? "Edit hashtags" : "Edit YouTube tags"}>+ Edit</button>
     </>}
     <textarea ref={input} {...guidance} rows={3} value={value}
       className={expanded ? copySurface.raw : "sr-only"} maxLength={editorialStorageLimits[field]}
@@ -120,6 +122,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
   const copyToast = useStudioCopyToast();
+  const downloadPanel = useRef<HTMLDetailsElement>(null);
   const [copyField, setCopyField] = useState<PublicCopyField>("kit");
   const [manualCopy, setManualCopy] = useState<{ revision: string; field: PublicCopyField; text: string } | null>(null);
   const actionSequence = useRef(0);
@@ -239,7 +242,13 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
   const leadCheck = readiness.findings.find(finding => finding.severity === "blocking")?.message ?? kit.warnings[0];
   const reviewNotes = [...new Set([...kit.warnings, ...readiness.findings.slice(0, 5).map(finding => finding.message)])]
     .filter(note => note !== leadCheck);
+  function closeDownloads() {
+    if (!downloadPanel.current?.open) return;
+    downloadPanel.current.open = false;
+    downloadPanel.current.querySelector("summary")?.focus();
+  }
   const downloads = <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
+          closeDownloads();
           clearActionFeedback();
           try {
             const receipt = downloadApprovedRelease(draft, draft.revision, format);
@@ -268,7 +277,11 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
           disabled={!kitForExport} onClick={() => void copy()}>
           Copy {publicCopyFieldNames[copyField]}
         </button>
-        {inline ? <details className={presentation.downloads}>
+        {inline ? <details ref={downloadPanel} className={presentation.downloads}
+          onKeyDown={event => { if (event.key === "Escape") closeDownloads(); }}
+          onBlur={event => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+          }}>
           <summary>Download</summary>
           <div>{downloads}</div>
         </details> : downloads}

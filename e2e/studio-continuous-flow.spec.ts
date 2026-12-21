@@ -120,6 +120,14 @@ for (const width of [390, 1440]) {
       if (width === 1440) {
         expect((await choices.boundingBox())!.x).toBeLessThan((await copyHeader.boundingBox())!.x);
       }
+      const editTags = editor.getByRole("button", { name: "Edit YouTube tags", exact: true });
+      await editTags.click();
+      const tags = editor.getByRole("textbox", { name: "YouTube tags", exact: true });
+      await expect(tags).toBeFocused();
+      await tags.fill("test tag\nsecond tag");
+      await tags.press("Tab");
+      await editor.getByRole("button", { name: "Remove second tag", exact: true }).click();
+      await expect(tags).toHaveValue("test tag");
       await title.fill(ownTitle);
       await step("Brief").press("Enter");
       await expect(brief).toHaveValue(privateBrief);
@@ -139,6 +147,7 @@ for (const width of [390, 1440]) {
         const summary = page.getByRole("region", { name: "Copy summary" });
         const briefWindow = stageWindows.filter({ has: brief });
         await expect(summary).toContainText(ownTitle);
+        await expect(summary).toContainText("test tag");
         await expect(summary.getByRole("button", { name: "Refine copy" })).toBeVisible();
         await expect(summary.getByText("Description", { exact: true })).toBeVisible();
         await expect(briefWindow).toHaveCSS("overflow", "visible");
