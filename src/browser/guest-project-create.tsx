@@ -636,7 +636,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               {writingForModel ? "One line, up to " + byokTopicLength + " characters. Leave out links and keys." :
                 "Your brief and files stay on this device."}
             </p>
-            {writingForModel && <p className={styles.disclosure} id="studio-public-disclosure">
+            {writingForModel && <p className="sr-only" id="studio-public-disclosure">
               Public topic goes to {quickProviderName} for {publicLanguage === "hi" ? "Hindi" : "English"} output.
               {" "}Only this topic and language are shared. Files stay local. Provider terms and costs apply.
               {" "}{ordinaryByok ? "Check usage after failed requests." : "Failed attempts count."}
