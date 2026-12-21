@@ -55,16 +55,18 @@ test("one prompt keeps private text, subtitles and references out of the explici
   expect(denied).toEqual([]);
 });
 
-test("a JPG stays in Reference files and does not populate the public topic", async ({ page, context }) => {
+test("a JPG stays local without pausing the idle shader or populating the public topic", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const { origin, posts, denied } = await mountQuickGeneration(context);
   await page.goto(origin + "/studio");
-  const privateBrief = "An evening train\nSecret ending";
   const publicTopic = "A film about an evening train.";
   const filename = "private-frame.jpg";
-  await page.getByRole("textbox", { name: "Release prompt", exact: true }).fill(privateBrief);
   await chooseQuickFixtureModel(page);
   const topic = page.getByRole("textbox", { name: "Public topic", exact: true });
   const refs = page.getByRole("region", { name: "Reference files", exact: true });
+  const backdrop = page.locator("[data-studio-exact-pewter]");
+  await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
   const jpeg = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 32;
@@ -78,16 +80,18 @@ test("a JPG stays in Reference files and does not populate the public topic", as
     name: filename, mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64"),
   });
   await expect(refs.getByText(filename, { exact: true })).toBeVisible();
+  await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
   await expect(page.getByText("Choose details to add to the public topic", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add to topic", exact: true, includeHidden: true })).toHaveCount(0);
   await expect(topic).toHaveValue("");
   expect(posts).toEqual([]);
 
   await topic.fill(publicTopic);
+  await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "still");
   await page.getByRole("button", { name: "Send to Groq and generate", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ input: { topic: publicTopic, language: "en" } });
-  for (const privateValue of [filename, "Secret ending", jpeg]) {
+  for (const privateValue of [filename, jpeg]) {
     expect(JSON.stringify(posts)).not.toContain(privateValue);
   }
   expect(denied).toEqual([]);

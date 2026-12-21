@@ -519,7 +519,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
-        canvasBackdrop={<BriefExactBackdrop intensity={stage !== "brief" ? "work" : prompt || quickTopic || references.length ? "writing" : "idle"} />}
+        canvasBackdrop={<BriefExactBackdrop intensity={stage !== "brief" ? "work" : prompt || quickTopic ? "writing" : "idle"} />}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
