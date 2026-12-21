@@ -175,13 +175,13 @@ export function useOrdinaryModelAccess(enabled: boolean, inventory?: z.infer<typ
     });
   }
 
-  async function checkAccess(trigger: "open" | "retry", onStarted?: () => void) {
+  async function checkAccess(trigger: "open" | "retry", onStarted?: () => void, saved?: z.infer<typeof metadata>) {
     if (!enabled || operation.current || snapshot.access.state === "sign-in") return;
     const started = Date.now();
     // Opening is for the initial discovery only. Expiry or failure does not
     // make ordinary browsing start a new inventory-wide provider check.
     if (trigger === "open" && snapshot.access.state !== "unchecked") return;
-    if (started - lastCheckStarted.current < checkCooldownMs) {
+    if (!saved && started - lastCheckStarted.current < checkCooldownMs) {
       setSnapshot(previous => ({ ...previous, retry: true }));
       return;
     }
@@ -219,8 +219,8 @@ export function useOrdinaryModelAccess(enabled: boolean, inventory?: z.infer<typ
     try {
       onStarted?.();
       // Settings already holds a form stamp. Another inventory GET would invalidate it.
-      let source: unknown = inventory;
-      if (!inventory) {
+      let source: unknown = saved ?? inventory;
+      if (!source) {
         const response = await fetch("/api/studio/provider-keys", { ...network, signal });
         if (!current()) return;
         if (!response.ok) {

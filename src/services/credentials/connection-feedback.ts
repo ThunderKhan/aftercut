@@ -1,10 +1,10 @@
 import type { OrdinaryReadinessIssue } from "./ordinary-readiness";
 
 const issueCopy = {
-  "approval-required": { text: "Access needs approval from the Studio owner.", settings: true },
-  "approval-expired": { text: "Connection expired. Ask the Studio owner to renew access.", settings: true },
-  "approval-invalid": { text: "The route approval does not match this setup." },
-  "key-mismatch": { text: "The saved key does not match the approved key.", settings: true },
+  "approval-required": { text: "Personal key checks are unavailable on this server.", settings: true },
+  "approval-expired": { text: "This server uses an expired connection configuration.", settings: true },
+  "approval-invalid": { text: "The server configuration does not match this model." },
+  "key-mismatch": { text: "The saved key changed. Check again.", settings: true },
   "key-unavailable": { text: "Could not read the saved key.", settings: true },
   "catalog-refused": { text: "The provider refused the model check." },
   "catalog-rate-limited": { text: "The provider rate-limited the model check.", retry: true },

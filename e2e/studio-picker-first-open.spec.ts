@@ -231,7 +231,7 @@ test("named approval issues appear in the picker and do not block a verified rou
   await expect(picker.getByText(/approval expired|pricing|retry/i).filter({ visible: true }).and(picker.locator(":not(.sr-only)"))).toHaveCount(0);
   const card = page.getByRole("complementary", { name: "Some models are not verified", exact: true });
   await expect(card.getByText("Groq", { exact: true })).toBeVisible();
-  await expect(card.getByText("Connection expired. Ask the Studio owner to renew access.", { exact: true })).toBeVisible();
+  await expect(card.getByText("This server uses an expired connection configuration.", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "Retry model check", exact: true })).toHaveCount(0);
   await expect(page.getByText("Synthetic upstream text must not appear.", { exact: true })).toHaveCount(0);
   expect(exactChecks).toEqual([google, groq, openrouter]);

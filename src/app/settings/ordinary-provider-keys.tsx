@@ -147,6 +147,11 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     setVault(latest);
     writing.current = null;
     setBusy(false);
+    if (key !== undefined && !message.error && latest.kind === "ready") {
+      const saved = latest.data.credentials.filter(item => item.provider === selected &&
+        item.status === "stored-not-verified" && item.version === (row?.version ?? 0) + 1);
+      if (saved.length) void connection.checkAccess("retry", undefined, { ...latest.data, credentials: saved });
+    }
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -184,7 +189,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     {account && !selected && <p className={styles.status}>No providers are enabled for saved keys here.</p>}
     {selected && <>
       <p className={styles.muted}>
-        Check saved models here or open <strong>Choose model</strong> in Studio. Checks send no release text.
+        Saving a key checks its model with the provider. Checks send no release text. Generation uses your provider account and may incur charges.
       </p>
       <button type="button" className="guest-quiet" disabled={busy || confirm || connection.coolingDown || checking ||
         !account?.credentials.some(key => key.status === "stored-not-verified")}
