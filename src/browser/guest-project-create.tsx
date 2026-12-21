@@ -324,8 +324,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     }, 5000);
   }
 
+  const hasMaterial = Boolean(prompt.trim() || references.length || manualTitle.trim() ||
+    Object.values(manualCopy).some(value => value.trim()));
+  const canReview = hasOpenedCopy && !quickPending && (showGeneration ? Boolean(quickResult) : hasMaterial);
+
   function moveToStage(next: ManualStage, focus = true) {
-    if (!ready || next === stage || (next === "review" && (!hasOpenedCopy || quickPending || (showGeneration && !quickResult))) ||
+    if (!ready || next === stage || (next === "review" && !canReview) ||
       busy.current || reading.current) return;
     clearModelNotice();
     setModelsOpen(false);
@@ -373,7 +377,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
 
   async function saveLocal() {
-    if (!ready || stage !== "review" || busy.current || reading.current || quickPending) return;
+    if (!ready || stage !== "review" || !canReview || busy.current || reading.current || quickPending) return;
     const draft = guestProjectDraft.safeParse({ topic: manualTitle.trim() || "Untitled release", language,
       ...(format ? { type: format } : {}) });
     const context = releaseContextDraft.safeParse({ ...asReleaseContextDraft(), brief: prompt });
@@ -484,6 +488,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   // Only prepared pixels reach the visible preview. Neither previewing nor
   // switching its artwork changes what the existing save and send paths use.
   const summary = showGeneration ? generatedSummary : manualCopy;
+  const projectName = (!showGeneration && manualTitle.trim()) || summary?.title.trim() || "Untitled release";
   const reviewArtwork = stage === "review" && primaryImage
     ? <ReferenceStill blob={primaryImage.prepared.resized} /> : undefined;
 
@@ -527,9 +532,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               <li key={step} aria-current={stage === step ? "step" : undefined}>
                 <button type="button" className={styles.manualStep} tabIndex={stage === step ? -1 : undefined}
                   aria-description={step === "copy" && stage === "brief" && !showGeneration ? "Write your own release copy without a model"
-                    : step === "review" && !hasOpenedCopy ? "Open Titles & copy first" : undefined}
+                    : step === "review" && !hasOpenedCopy ? "Open Titles & copy first" :
+                      step === "review" && !canReview && !quickPending ? "Add copy, a brief or a file first" : undefined}
                   disabled={!ready || saving || preparing ||
-                    (step === "review" && (!hasOpenedCopy || quickPending || (showGeneration && !quickResult)))}
+                    (step === "review" && !canReview)}
                   onClick={() => moveToStage(step)}>
                   <span className={styles.stepNumber} aria-hidden="true">{number}</span>
                   <span className={styles.stepLabel}>{label}</span>
@@ -538,6 +544,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             ))}
           </ol>
         }
+        projectName={stage === "brief" ? undefined : projectName}
         title={stage === "brief" ? "What are you releasing?" : stage === "copy" ? "Titles & copy" : "Review & export"}
         onSignOutConfirmed={() => { cancelSendIntent(); clearLegacyStudioRecovery(); draftExit.allowExit(); }}
         onProjectExit={(event, href) => {
@@ -578,8 +585,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </fieldset>}
             {!showGeneration && stage !== "brief" && <>
               {quickResult && <button type="button" className={styles.quiet} onClick={openGeneratedCopy}>Show generated kit</button>}
-              <BriefManualStage stage={stage} copy={manualCopy} artwork={reviewArtwork} saveOptions={manualSave}
-                saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>
+              <BriefManualStage canReview={canReview} stage={stage} copy={manualCopy} artwork={reviewArtwork} saveOptions={manualSave}
+                saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={!canReview || saving || preparing}>
                   {saving ? "Saving draft…" : "Save draft on this device"}
                 </button>}
                 onFieldChange={(field, value) => setManualCopy(current => ({ ...current, [field]: value }))}
@@ -587,7 +594,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </>}
           </div>
           <div ref={briefTray} className={styles.briefPane} data-studio-tray="brief">
-            {stage !== "brief" && <p className={styles.flowLabel}>{writingForModel ? "Brief" : "Brief · Private to this device"}</p>}
+            {stage !== "brief" && <div className={styles.briefHeader}>
+              <h2>Brief</h2>
+              <button type="button" onClick={() => moveToStage("brief")} disabled={saving || preparing}>Expand brief</button>
+            </div>}
+            {stage !== "brief" && !writingForModel && <p className={styles.muted}>Private to this device</p>}
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
           {activeNotice}
         </p>
@@ -713,7 +724,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           }}>
           <div className={styles.attachmentIntro}>
             <h2 id="studio-reference-title">Reference files</h2>
-            <p id="studio-reference-help">Drop in artwork, notes, or subtitles. Files stay on this device.</p>
+            <p id="studio-reference-help">{stage === "brief" ? "Drop in artwork, notes, or subtitles. Files stay on this device." : "Files stay on this device."}</p>
           </div>
           <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference files"
             accept={briefReferenceAccept} multiple disabled={!ready || preparing} aria-describedby="studio-reference-help"
@@ -774,8 +785,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </div>
           {stage === "review" && <section ref={titlesTray} className={styles.flowSummary} data-studio-tray="titles" aria-label="Copy summary">
             <h2>Titles &amp; copy</h2>
-            <p className={styles.flowLabel}>Selected title</p>
-            <p dir="auto" className={styles.summaryTitle}>{summary?.title.trim() || "No title selected yet."}</p>
+            {summary?.title.trim() && <><p className={styles.flowLabel}>Selected title</p>
+              <p dir="auto" className={styles.summaryTitle}>{summary.title.trim()}</p></>}
+            {!summary?.title.trim() && <p className={styles.muted}>Add a title before exporting.</p>}
             {summary?.description.trim() && <><p className={styles.flowLabel}>Description</p>
               <p dir="auto" className={styles.summaryDescription}>{summary.description}</p></>}
             {summary?.hashtags.trim() && <p className={styles.summaryHashes} dir="auto">{summary.hashtags.trim().split(/\s+/u).join(" ")}</p>}

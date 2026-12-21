@@ -733,3 +733,59 @@
   .continuousFlow[data-stage="review"] { grid-template-columns: minmax(16.5rem, .47fr) minmax(14rem, .49fr) minmax(0, 1fr); }
   .continuousFlow[data-stage="review"] .briefPane { --window-padding: clamp(.9rem, 1.25vw, 1.35rem); }
 }
+
+/* The stage switcher owns navigation. Keep the project name on one line. */
+.surface:not([data-brief-stage="brief"]) :global(.studio-entry[data-studio-surface="new"]) :global(.studio-main) :global(.studio-title) {
+  font-size: clamp(1.18rem, 1.5vw, 1.5rem);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.surface:not([data-brief-stage="brief"]) :global(.studio-intro) { min-inline-size: 0; padding-block-end: 1rem; }
+.briefHeader, .manualActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem 1rem;
+  flex-wrap: wrap;
+}
+.briefHeader h2 { font-size: 1rem; font-weight: 620; }
+.briefHeader button { color: var(--studio-link); font-size: .82rem; min-block-size: 2rem; }
+.briefHeader button:hover { text-decoration: underline; }
+.manualActions { border-block-start: 1px solid var(--studio-rule); padding-block-start: 1rem; }
+.manualActions button { margin-inline-start: auto; }
+.manualActions button:disabled { opacity: .5; cursor: not-allowed; }
+.draftOnly { padding-block: 1rem; }
+.draftOnly h2 { font-size: 1.25rem; font-weight: 620; letter-spacing: -.035em; }
+.draftOnly p { margin-block-start: .5rem; color: var(--secondary); line-height: 1.55; max-inline-size: 48ch; }
+@media (min-width: 62rem) {
+  .continuousFlow:not([data-stage="brief"]) .briefPane { container: source / inline-size; }
+  .continuousFlow:not([data-stage="brief"]) .composer { margin-block-start: .8rem; }
+  .continuousFlow:not([data-stage="brief"]) .attachmentPanel {
+    min-block-size: 0;
+    justify-items: start;
+    padding: .8rem 0 0;
+    border: 0;
+    border-radius: 0;
+    border-block-start: 1px solid var(--studio-rule);
+  }
+  .continuousFlow:not([data-stage="brief"]) .attachmentIntro { text-align: start; }
+  .continuousFlow:not([data-stage="brief"]) .attachmentButton { min-block-size: 2.25rem; font-size: .82rem; }
+  .continuousFlow:not([data-stage="brief"]) .referenceList { inline-size: 100%; }
+  @container source (min-width: 18rem) {
+    .continuousFlow:not([data-stage="brief"]) .attachmentPanel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .attachmentPanel > :is(ul, p) { grid-column: 1 / -1; }
+  }
+}
+@container source (max-width: 20rem) {
+  .briefPane .referenceRow { grid-template-columns: var(--reference-glyph) minmax(0, 1fr); }
+  .briefPane .referenceRow > :last-child { grid-column: 2; }
+}
+@container save (min-width: 29rem) {
+  .manual { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .manual > :not(.field, .options), .manual .options[open] { grid-column: 1 / -1; }
+  .manual .options:not([open]) { inline-size: auto; }
+}

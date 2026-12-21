@@ -116,10 +116,11 @@ function WorkspaceNavigation({ surface, onProjectExit, onSettingsExit, onSignOut
 }
 
 export function StudioFrame({
-  title, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit, onSettingsExit = onProjectExit,
+  title, projectName, lead, actionHref, actionLabel, children, compact = false, headingRef, surface = "project", onProjectExit, onSettingsExit = onProjectExit,
   beforeIntro, afterIntro, canvasBackdrop, contentClassName, recentDrafts, onSignOutConfirmed, onNewReleaseShortcut, navigation,
 }: {
   title: string;
+  projectName?: string | undefined;
   lead?: string;
   actionHref?: string;
   actionLabel?: string;
@@ -168,7 +169,7 @@ export function StudioFrame({
       <h1 dir="auto" className="sr-only" id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
     ) : (
       <div className={`studio-intro ${styles.intro}`}>
-        <h1 dir="auto" className={`studio-title ${styles.title}`} id="studio-title" ref={headingRef} tabIndex={-1}>{title}</h1>
+        <h1 dir="auto" className={`studio-title ${styles.title}`} aria-label={projectName ? title : undefined} id="studio-title" ref={headingRef} tabIndex={-1}>{projectName ?? title}</h1>
         {lead && <p className={`studio-lead ${styles.lead}`}>{lead}</p>}
       </div>
     )}

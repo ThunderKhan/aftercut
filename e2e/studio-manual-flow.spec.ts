@@ -186,7 +186,12 @@ test("the three stage controls reflow at enlarged text and slide only when motio
   await expect(titles.locator('[aria-hidden="true"]')).toHaveCSS("color", "rgb(13, 13, 13)");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(async () => (await marker()).duration).toBe("0s");
-  await steps.getByRole("button", { name: "Review & export", exact: true }).press("Enter");
+  const reviewStep = steps.getByRole("button", { name: "Review & export", exact: true });
+  await expect(reviewStep).toBeDisabled();
+  await expect(page.getByRole("region", { name: "Write your release copy" })
+    .getByRole("button", { name: "Review & export" })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("A new release");
+  await reviewStep.press("Enter");
   await expect(page.getByRole("heading", { name: "Review & export", level: 1 })).toBeFocused();
   expect((await marker()).translate).toBeCloseTo(2 * slot, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);

@@ -114,3 +114,17 @@
 }
 .exportButtons .downloads button:not(.copyPrimary) { border: 0; text-align: start; }
 .exportButtons .downloads button:hover { background: var(--studio-selection); }
+
+.decision[data-kind="manual"] {
+  gap: .8rem;
+  padding-block-start: 1rem;
+  container: save / inline-size;
+}
+.decision[data-kind="manual"] .actions {
+  padding-block-start: .8rem;
+  border-block-start: 1px solid var(--studio-rule);
+  justify-content: space-between;
+}
+@container save (max-width: 22rem) {
+  .decision[data-kind="manual"] .actions > button { flex: 1 1 100%; }
+}

@@ -36,8 +36,7 @@ const watchForced = (notify: () => void) => subscribe(forced, notify);
 export function BriefExactBackdrop({ intensity, pending = false }: { intensity: "idle" | "writing" | "work"; pending?: boolean }) {
   const devicePaused = useSyncExternalStore(watchMotion, getMotion, server);
   const userPaused = useStudioBackdropPaused();
-  // Keep the Brief moving while writing; pause during generation or later steps.
-  const paused = devicePaused || userPaused || pending || intensity === "work";
+  const paused = devicePaused || userPaused || pending;
   const forcedColors = useSyncExternalStore(watchForced, getForced, server);
 
   return (
