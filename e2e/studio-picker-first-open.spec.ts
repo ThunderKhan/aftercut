@@ -126,6 +126,7 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     await generated.getByRole("button", { name: "Review & export", exact: true }).press("Enter");
     await expect(generated.getByRole("button", { name: "Download JSON", exact: true })).toHaveCount(0);
     await generated.getByRole("button", { name: "Approve for export", exact: true }).press("Enter");
+    await generated.locator("summary").filter({ hasText: /^Download$/ }).press("Enter");
     await generated.getByRole("button", { name: "Download JSON", exact: true }).press("Enter");
     await expect.poll(async () => await page.locator("html").getAttribute("data-synthetic-export")).toContain(editedTitle);
     const exported = (await page.locator("html").getAttribute("data-synthetic-export"))!;

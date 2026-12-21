@@ -16,7 +16,7 @@ import presentation from "@/browser/studio-review-surface.module.css";
 import { ReleasePassport, PublicFields } from "@/browser/release-passport";
 import {
   approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits, initialEditorialDraft,
-  type EditorialFields, type GeneratedKit,
+  type EditorialFields, type GeneratedKit, type ManualCopyFields,
 } from "@/services/editorial-kit";
 import { publicCopyFieldNames, publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
 
@@ -52,10 +52,47 @@ function FieldIssues({ id, messages }: { id: string; messages: readonly string[]
   );
 }
 
+function MetadataChips({ field, value, guidance, onEdit }: {
+  field: "hashtags" | "tags"; value: string; onEdit: (text: string) => void;
+  guidance: { id: string; "aria-invalid": boolean | undefined; "aria-describedby": string | undefined };
+}) {
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [editing, setEditing] = useState(false);
+  const hash = field === "hashtags";
+  const items = value.split(hash ? /\s+/u : /\r?\n/u).map(item => item.trim()).filter(Boolean);
+  const expanded = editing || guidance["aria-invalid"] || !items.length;
+  return <div className={copySurface.tokens}>
+    {!expanded && <>
+      {items.map((item, index) => <button key={index} type="button" className={copySurface.token}
+        data-hash={hash} aria-label={"Remove " + item} onClick={() => {
+          onEdit(items.filter((_, i) => i !== index).join(hash ? " " : "\n"));
+          input.current?.focus();
+        }}>{item}<span aria-hidden="true">×</span></button>)}
+      <button type="button" className={copySurface.add} onClick={() => {
+        input.current?.focus();
+        input.current?.setSelectionRange(value.length, value.length);
+      }}>+ Edit</button>
+    </>}
+    <textarea ref={input} {...guidance} rows={3} value={value}
+      className={expanded ? copySurface.raw : "sr-only"} maxLength={editorialStorageLimits[field]}
+      onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}
+      onChange={event => onEdit(event.currentTarget.value)}
+      onPaste={event => {
+        const text = event.clipboardData.getData("text/plain");
+        if (!text.includes(",")) return;
+        event.preventDefault();
+        const target = event.currentTarget;
+        const insertion = text.split(",").map(item => item.trim()).join(hash ? " " : "\n");
+        const next = value.slice(0, target.selectionStart) + insertion + value.slice(target.selectionEnd);
+        if (next.length <= editorialStorageLimits[field]) onEdit(next);
+      }} />
+  </div>;
+}
+
 type InlineQuickReview = {
   stage: "copy" | "review";
   onStageChange: (stage: "copy" | "review", focus?: boolean) => void;
-  onTitleSummary: (title: string) => void;
+  onCopySummary: (copy: ManualCopyFields) => void;
   artwork?: ReactNode;
 };
 
@@ -73,9 +110,13 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
     requestAnimationFrame(() => heading.current?.focus());
   }
   const [{ draft, hadApproval }, setReview] = useState(() => ({ draft: initialEditorialDraft(kit), hadApproval: false }));
-  const reportTitle = inline?.onTitleSummary;
+  const reportCopy = inline?.onCopySummary;
   const selectedTitle = draft.titles[draft.selectedTitle];
-  useEffect(() => { reportTitle?.(selectedTitle); }, [reportTitle, selectedTitle]);
+  useEffect(() => {
+    if (stage === "review") reportCopy?.({
+      title: selectedTitle, description: draft.description, hashtags: draft.hashtags, tags: draft.tags,
+    });
+  }, [stage, reportCopy, selectedTitle, draft.description, draft.hashtags, draft.tags]);
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
   const copyToast = useStudioCopyToast();
@@ -198,10 +239,21 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
   const leadCheck = readiness.findings.find(finding => finding.severity === "blocking")?.message ?? kit.warnings[0];
   const reviewNotes = [...new Set([...kit.warnings, ...readiness.findings.slice(0, 5).map(finding => finding.message)])]
     .filter(note => note !== leadCheck);
+  const downloads = <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
+          clearActionFeedback();
+          try {
+            const receipt = downloadApprovedRelease(draft, draft.revision, format);
+            setStatus(receipt
+              ? describeReleaseDownload(receipt, "current-tab")
+              : "Approve the current revision before downloading");
+          } catch {
+            setStatus("This browser could not start the download. You can still copy the approved kit.");
+          }
+        }} />;
   const exportActions = (
     <div className={inline ? presentation.exportControls : approval.copyActions}>
       <label className={styles.field}>
-        <span>What to copy</span>
+        <span className={inline ? "sr-only" : undefined}>What to copy</span>
         <select value={copyField} disabled={!kitForExport} onChange={event => {
           const option = copyOptions.find(([field]) => field === event.currentTarget.value);
           if (!option) return;
@@ -216,17 +268,10 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
           disabled={!kitForExport} onClick={() => void copy()}>
           Copy {publicCopyFieldNames[copyField]}
         </button>
-        <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
-          clearActionFeedback();
-          try {
-            const receipt = downloadApprovedRelease(draft, draft.revision, format);
-            setStatus(receipt
-              ? describeReleaseDownload(receipt, "current-tab")
-              : "Approve the current revision before downloading");
-          } catch {
-            setStatus("This browser could not start the download. You can still copy the approved kit.");
-          }
-        }} />
+        {inline ? <details className={presentation.downloads}>
+          <summary>Download</summary>
+          <div>{downloads}</div>
+        </details> : downloads}
       </div>
     </div>
   );
@@ -243,7 +288,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
         </h2>
         {(!inline || stage === "copy") && <span>{kitForExport ? "Approved" : hadApproval ? "Approval cleared" : "Draft"} · This tab only</span>}
       </div>
-      <div hidden={stage !== "copy"}>
+      <div className={inline ? copySurface.choices : undefined} hidden={stage !== "copy"}>
         <TitleAudition options={kit.titles.map(({ strategy, text, rationale }) => ({
           strategy, title: draft.titles[strategy], rationale: draft.titles[strategy] === text ? rationale : null,
         }))}
@@ -252,8 +297,9 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
           onSelect={strategy => { if (draft.selectedTitle !== strategy) edit({ selectedTitle: strategy }); }}
         />
       </div>
-      <div className={workbench.desk + " " + audition.desk} data-stage={stage}>
+      <div className={workbench.desk + " " + audition.desk + (inline ? " " + copySurface.editDesk : "")} data-stage={stage}>
         {stage === "copy" && <div className={inline ? copySurface.surface : styles.writing + " " + audition.copyPanel}>
+          {inline && <h3 className={copySurface.editorHeading}>Release copy</h3>}
           {!inline && <header className={audition.copyHeader}>
             <p>YouTube release kit</p>
             <h3>Release copy</h3>
@@ -262,9 +308,12 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
             <div className={inline ? copySurface.document : audition.copyMain}>
               <div className={inline ? copySurface.field + " " + copySurface.title : styles.field}>
                 <div className={styles.measure}><label htmlFor={fieldId("title")}>Selected title</label><span>{count("title")}</span></div>
+                {inline ? <textarea {...guidanceFor("title")} rows={2} dir="auto" value={selectedTitle}
+                  maxLength={editorialStorageLimits.title} onChange={event =>
+                    edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value.replace(/[\r\n]+/gu, " ") } })} /> :
                 <input {...guidanceFor("title")} value={draft.titles[draft.selectedTitle]}
                   maxLength={editorialStorageLimits.title} onChange={event =>
-                    edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />
+                    edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />}
                 <FieldIssues id={fieldId("title") + "-issues"} messages={problems.title} />
               </div>
               <div className={inline ? copySurface.field + " " + copySurface.description : styles.field}>
@@ -279,8 +328,10 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
               {inline && <h3 id={prefix + "-metadata"} className={copySurface.metadataHeading}>Metadata</h3>}
               <div className={inline ? copySurface.field : styles.field}>
                 <div className={styles.measure}><label htmlFor={fieldId("hashtags")}>Hashtags</label><span>{count("hashtags")}</span></div>
+                {inline ? <MetadataChips field="hashtags" value={draft.hashtags} guidance={guidanceFor("hashtags")}
+                  onEdit={value => edit({ hashtags: value })} /> :
                 <textarea {...guidanceFor("hashtags")} rows={3} value={draft.hashtags} maxLength={editorialStorageLimits.hashtags}
-                  onChange={event => edit({ hashtags: event.currentTarget.value })} />
+                  onChange={event => edit({ hashtags: event.currentTarget.value })} />}
                 <FieldIssues id={fieldId("hashtags") + "-issues"} messages={problems.hashtags} />
               </div>
               <div className={inline ? copySurface.field : styles.field}>
@@ -290,8 +341,10 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
                 </div> : <div className={styles.measure}>
                   <label htmlFor={fieldId("tags")}>YouTube tags (one per line)</label><span>{count("tags")}</span>
                 </div>}
+                {inline ? <MetadataChips field="tags" value={draft.tags} guidance={guidanceFor("tags")}
+                  onEdit={value => edit({ tags: value })} /> :
                 <textarea {...guidanceFor("tags")} rows={3} value={draft.tags} maxLength={editorialStorageLimits.tags}
-                  onChange={event => edit({ tags: event.currentTarget.value })} />
+                  onChange={event => edit({ tags: event.currentTarget.value })} />}
                 <FieldIssues id={fieldId("tags") + "-issues"} messages={problems.tags} />
               </div>
             </div>

@@ -686,3 +686,50 @@
 .contextTools button:disabled { cursor: default; color: var(--muted); text-decoration: none; }
 .contextTools > div { border-top: 1px solid var(--studio-rule); padding-block-start: .65rem; }
 .contextTools :is(summary,button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Let the existing motion controller measure real pane sizes at each stop. */
+.surface:not([data-brief-stage="brief"]) :global(.studio-entry[data-studio-surface="new"]) :global(.studio-main) :global(.studio-title) {
+  font-size: clamp(1.45rem, 2vw, 2rem);
+  letter-spacing: -.04em;
+}
+.continuousFlow:not([data-stage="brief"]) .writing textarea {
+  font-size: 1rem;
+  line-height: 1.6;
+  max-block-size: 13rem;
+}
+.continuousFlow:not([data-stage="brief"]) .composer:not(:focus-within) .exactPerimeterClip { opacity: .18; }
+.continuousFlow:not([data-stage="brief"]) .composer { --composer-corner: .8rem; }
+.continuousFlow:not([data-stage="brief"]) .attachmentPanel { font-size: .84rem; }
+.generatedPane { container: release / inline-size; }
+.flowSummary > * { max-inline-size: 100%; min-inline-size: 0; }
+.flowSummary .flowLabel { margin-block-start: .8rem; }
+.summaryTitle { font-size: 1.1rem; line-height: 1.35; font-weight: 620; letter-spacing: -.02em; }
+.summaryDescription {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--secondary);
+  line-height: 1.55;
+  font-size: .9rem;
+}
+.summaryHashes { color: var(--studio-link); font-size: .85rem; line-height: 1.5; }
+.summaryTags { display: flex; gap: .35rem; flex-wrap: wrap; }
+.summaryTags span {
+  max-inline-size: 100%;
+  padding: .26rem .55rem;
+  border-radius: .45rem;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font-size: .79rem;
+}
+.summaryBack { margin-block-start: .65rem; min-block-size: 2.75rem; color: var(--studio-link); font-size: .88rem; font-weight: 580; }
+.summaryBack:hover { text-decoration: underline; }
+@media (min-width: 62rem) {
+  .continuousFlow[data-stage="copy"] { grid-template-columns: minmax(17.5rem, .43fr) minmax(0, 1fr); }
+  .continuousFlow:not([data-stage="brief"]) .briefPane > .flowLabel,
+  .flowSummary h2 { font-size: 1rem; font-weight: 620; color: var(--ink); letter-spacing: -.025em; margin-block-end: .65rem; }
+}
+@media (min-width: 86rem) {
+  .continuousFlow[data-stage="review"] { grid-template-columns: minmax(16.5rem, .47fr) minmax(14rem, .49fr) minmax(0, 1fr); }
+  .continuousFlow[data-stage="review"] .briefPane { --window-padding: clamp(.9rem, 1.25vw, 1.35rem); }
+}

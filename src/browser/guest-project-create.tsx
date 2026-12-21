@@ -121,7 +121,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
   const [hasOpenedCopy, setHasOpenedCopy] = useState(false);
   const [showGeneration, setShowGeneration] = useState(false);
-  const [generatedTitle, setGeneratedTitle] = useState("");
+  const [generatedSummary, setGeneratedSummary] = useState<ManualCopyFields>();
   const [manualCopy, setManualCopy] = useState<ManualCopyFields>({ title: "", description: "", hashtags: "", tags: "" });
   const [manualTitle, setManualTitle] = useState("");
   const [saving, setSaving] = useState(false);
@@ -483,6 +483,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
 
   // Only prepared pixels reach the visible preview. Neither previewing nor
   // switching its artwork changes what the existing save and send paths use.
+  const summary = showGeneration ? generatedSummary : manualCopy;
   const reviewArtwork = stage === "review" && primaryImage
     ? <ReferenceStill blob={primaryImage.prepared.resized} /> : undefined;
 
@@ -565,7 +566,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               <AccountQuickReview key={quickResult.requestId + ":" + quickResult.kit.id} kit={quickResult.kit} inline={{
                 stage: stage === "review" ? "review" : "copy",
                 onStageChange: moveToStage,
-                onTitleSummary: setGeneratedTitle,
+                onCopySummary: setGeneratedSummary,
                 artwork: showGeneration ? reviewArtwork : undefined,
               }} />
               {hasManualEdits && !quickProblem && <button className="guest-quiet" type="button" onClick={openManualCopy}>
@@ -774,7 +775,16 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           {stage === "review" && <section ref={titlesTray} className={styles.flowSummary} data-studio-tray="titles" aria-label="Copy summary">
             <h2>Titles &amp; copy</h2>
             <p className={styles.flowLabel}>Selected title</p>
-            <p dir="auto">{(showGeneration ? generatedTitle : manualCopy.title).trim() || "No title selected yet."}</p>
+            <p dir="auto" className={styles.summaryTitle}>{summary?.title.trim() || "No title selected yet."}</p>
+            {summary?.description.trim() && <><p className={styles.flowLabel}>Description</p>
+              <p dir="auto" className={styles.summaryDescription}>{summary.description}</p></>}
+            {summary?.hashtags.trim() && <p className={styles.summaryHashes} dir="auto">{summary.hashtags.trim().split(/\s+/u).join(" ")}</p>}
+            {summary?.tags.trim() && <><p className={styles.flowLabel}>YouTube tags</p>
+              <div className={styles.summaryTags}>{summary.tags.split(/\r?\n/u).filter(Boolean).map((tag, i) =>
+                <span dir="auto" key={i}>{tag}</span>)}</div></>}
+            <button type="button" className={styles.summaryBack} onClick={() => moveToStage("copy")}>
+              <span aria-hidden="true">← </span>Refine copy
+            </button>
           </section>}
         </div>
 
