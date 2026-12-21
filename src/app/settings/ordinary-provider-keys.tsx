@@ -118,6 +118,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     setBusy(true);
     setConfirm(false);
     setFeedback(undefined);
+    let updated: z.infer<typeof credential> | undefined;
     let message: { text: string; error?: true } = {
       text: "Couldn’t confirm the change. Check the saved key status before trying again.", error: true,
     };
@@ -129,7 +130,9 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
       if (response.ok) {
         const parsed = mutation.safeParse(await response.json());
         if (parsed.success && parsed.data.credential.provider === selected &&
+            parsed.data.credential.version === (row?.version ?? 0) + 1 &&
             parsed.data.credential.status === (key === undefined ? "not-stored" : "stored-not-verified")) {
+          updated = parsed.data.credential;
           message = { text: key === undefined ? "Key removed." : "Key saved." };
           if (!controller.signal.aborted) broadcastStudioProviderKeyChange();
         }
@@ -141,16 +144,18 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     } catch { /* Never retry a write automatically or show server-supplied error text. */ }
     if (controller.signal.aborted) return;
     setFeedback(message);
-    const latest = await readVault(controller.signal);
+    // Use the original session stamp and the exact revision acknowledged by
+    // the write. A fresh inventory GET could bind this click to another user.
+    const latest: Vault = updated ? { kind: "ready", data: {
+      ...account, credentials: [...account.credentials.filter(item => item.provider !== selected), updated],
+    } } : await readVault(controller.signal);
     if (controller.signal.aborted) return;
     pendingFocus.current = { origin: focused, input: Boolean(message.error && key !== undefined) };
     setVault(latest);
     writing.current = null;
     setBusy(false);
-    if (key !== undefined && !message.error && latest.kind === "ready") {
-      const saved = latest.data.credentials.filter(item => item.provider === selected &&
-        item.status === "stored-not-verified" && item.version === (row?.version ?? 0) + 1);
-      if (saved.length) void connection.checkAccess("retry", undefined, { ...latest.data, credentials: saved });
+    if (updated?.status === "stored-not-verified") {
+      void connection.checkAccess("retry", undefined, { ...account, credentials: [updated] });
     }
   }
 

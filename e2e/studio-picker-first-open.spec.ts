@@ -495,3 +495,30 @@ test("reopening the ordinary picker preserves a typed public topic without reche
     unblock();
   }
 });
+
+test("saving a personal key verifies its model without approval or generation", async ({ page, context }) => {
+  const { origin, accountStamp, readyPayloads, grant, posts, denied } =
+    await mountQuickGeneration(context, undefined, { ordinary: true });
+  let reads = 0;
+  await page.route(origin + "/api/studio/provider-keys", async route => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      reads++;
+      return route.fulfill({ json: { schemaVersion: 1, ok: true, accountStamp,
+        availableProviders: ["groq", "google"],
+        credentials: [{ provider: "google", status: "stored-not-verified", version: 1 }] } });
+    }
+    expect(request.method()).toBe("POST");
+    expect(request.postDataJSON()).toMatchObject({ accountStamp, provider: "groq", expectedVersion: null });
+    return route.fulfill({ json: { schemaVersion: 1, ok: true,
+      credential: { provider: "groq", version: 1, status: "stored-not-verified" } } });
+  });
+  await page.goto(origin + "/settings");
+  await page.getByLabel("API key", { exact: true }).fill("fixture-personal-key-for-tests-only");
+  await page.getByRole("button", { name: "Save key", exact: true }).click();
+  await expect(page.getByText("Model verified", { exact: true })).toBeVisible();
+  expect(readyPayloads).toEqual([{ schemaVersion: 1, accountStamp, selection: grant, version: 1 }]);
+  expect(reads).toBe(1);
+  expect(posts).toEqual([]);
+  expect(denied).toEqual([]);
+});

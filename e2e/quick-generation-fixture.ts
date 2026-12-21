@@ -55,10 +55,11 @@ export async function mountQuickGeneration(context: BrowserContext, receiptMetri
           import StudioLayout from '@/app/studio/layout';
           import { GuestProjectCreate } from '@/browser/guest-project-create';
           import { GuestProjectView } from '@/browser/guest-project-view';
+          import { OrdinaryProviderKeys } from '@/app/settings/ordinary-provider-keys';
           import { AppearanceSettings } from '@/app/settings/appearance-settings';
           const draft = location.pathname.match(/^\\/studio\\/project\\/([a-f0-9-]+)$/i);
           createRoot(document.getElementById('fixture')).render(<StudioLayout>
-            {location.pathname === "/settings" ? <AppearanceSettings /> :
+            {location.pathname === "/settings" ? (${ordinary} ? <OrdinaryProviderKeys /> : <AppearanceSettings />) :
               draft ? <GuestProjectView id={draft[1]} initialStage="copy" /> : <GuestProjectCreate mayCheckAccess={true} ordinaryByok={${ordinary}} />}
           </StudioLayout>);
         `;

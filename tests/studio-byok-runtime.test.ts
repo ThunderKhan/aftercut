@@ -165,6 +165,11 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
   expect(mock.catalog).not.toHaveBeenCalled();
   vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", "approved-exact-grants-v2");
 
+  // Settings verifies the new key, then Studio opens immediately on a fresh form.
+  expect((await POST(req("ready", model))).status).toBe(200);
+  const fresh = await (await GET(req("keys"))).json() as { accountStamp: string };
+  expect(fresh.accountStamp).not.toBe(accountStamp);
+  model.accountStamp = fresh.accountStamp;
   const ready = await POST(req("ready", model));
   expect(ready.status).toBe(200);
   const permit = await ready.json() as { revision: string };
@@ -217,7 +222,7 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
   const superseded = await POST(req("ready", model));
   expect(superseded.status).toBe(409);
   expect(await superseded.json()).toMatchObject({ code: "STALE_VERSION" });
-  expect(supersedingStamp).not.toBe(accountStamp);
+  expect(supersedingStamp).not.toBe(model.accountStamp);
   expect(mock.catalog).toHaveBeenCalledTimes(2);
   supersedeDuringVaultRead = false;
 
