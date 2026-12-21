@@ -35,6 +35,10 @@ const row = z.strictObject({
 }).refine(value => value.removed === (value.key_version === null));
 
 type Actor = Readonly<{ accountId: string; sessionId: string; projectUrl: string }>;
+const access = new WeakMap<Actor, string>();
+export function hostedBearer(actor: Actor) {
+  return isCurrentStudioVaultActor(actor) ? access.get(actor) : undefined;
+}
 const expires = new WeakMap<Actor, number>();
 
 export function isCurrentStudioVaultActor(actor: Actor) {
@@ -70,6 +74,7 @@ export async function verifyStudioVaultActor(request: NextRequest): Promise<Acto
         (evidence === "verified-google-password-pair" && !hasLinkedSessionMethod(signed.data?.claims?.amr, parsed.data.aal, now))) return null;
 
     const actor: Actor = Object.freeze({ accountId: user.id, sessionId: parsed.data.session_id, projectUrl: config.supabaseUrl });
+    if (process.env.NODE_ENV === "production") access.set(actor, token);
     expires.set(actor, Math.min(parsed.data.exp * 1_000, now + 15_000));
     return actor;
   } catch {

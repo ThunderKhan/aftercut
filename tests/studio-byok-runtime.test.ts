@@ -56,21 +56,7 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
     AFTERCUT_STUDIO_VAULT_EXECUTOR_URL: endpoint("aftercut_studio_executor_login", "executor"),
   })) vi.stubEnv(key, value);
   vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", undefined);
-  mock.auth.getSession.mockResolvedValue({ data: { session: { access_token: "synthetic" } }, error: null });
-  mock.auth.getUser.mockResolvedValue({ data: { user: {
-    id: accountId, is_anonymous: false, confirmed_at: "fixture", email_confirmed_at: "fixture", email,
-    app_metadata: { provider: "email", providers: ["email", "google"] },
-    identities: [
-      { id: accountId, user_id: accountId, provider: "email", identity_data: { sub: accountId, email, email_verified: true } },
-      { id: subject, user_id: accountId, provider: "google", identity_data: { sub: subject, email, email_verified: true } },
-    ],
-  } }, error: null });
-  mock.auth.getClaims.mockResolvedValue({ data: { claims: {
-    iss: project + "/auth/v1", sub: accountId, session_id: sessionId, exp: Math.floor(Date.now() / 1000) + 120,
-    aud: "authenticated", role: "authenticated", is_anonymous: false, aal: "aal1",
-    amr: [{ method: "oauth", timestamp: Math.floor(Date.now() / 1000) }],
-  } }, error: null });
-
+  authenticateFixture();
   let metadata: Record<string, unknown> | undefined;
   let sealed: Record<string, unknown> | undefined;
   const committed = new Set<string>();
@@ -273,3 +259,70 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
   expect((await POST(directRequest())).status).toBe(409);
   expect(mock.vendor).toHaveBeenCalledTimes(3);
 }, 20_000);
+
+function authenticateFixture() {
+  mock.auth.getSession.mockResolvedValue({ data: { session: { access_token: "synthetic" } }, error: null });
+  mock.auth.getUser.mockResolvedValue({ data: { user: {
+    id: accountId, is_anonymous: false, confirmed_at: "fixture", email_confirmed_at: "fixture", email,
+    app_metadata: { provider: "email", providers: ["email", "google"] },
+    identities: [
+      { id: accountId, user_id: accountId, provider: "email", identity_data: { sub: accountId, email, email_verified: true } },
+      { id: subject, user_id: accountId, provider: "google", identity_data: { sub: subject, email, email_verified: true } },
+    ],
+  } }, error: null });
+  mock.auth.getClaims.mockResolvedValue({ data: { claims: {
+    iss: project + "/auth/v1", sub: accountId, session_id: sessionId, exp: Math.floor(Date.now() / 1000) + 120,
+    aud: "authenticated", role: "authenticated", is_anonymous: false, aal: "aal1",
+    amr: [{ method: "oauth", timestamp: Math.floor(Date.now() / 1000) }],
+  } }, error: null });
+
+}
+
+test("hosted routes share encrypted credentials and consume a ticket once across handlers", async () => {
+  const site = "https://tryaftercut.vercel.app";
+  for (const [name, value] of Object.entries({
+    NODE_ENV: "production", VERCEL_ENV: "production", AFTERCUT_AUTH_PREVIEW: "public-google-password-v1",
+    AFTERCUT_AUTH_GOOGLE: "on", AFTERCUT_AUTH_EMAIL: "on", AFTERCUT_AUTH_ORIGIN: site,
+    AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT: project, NEXT_PUBLIC_SUPABASE_URL: project,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_" + "a".repeat(24),
+    AFTERCUT_HOSTED_VAULT_KEY: Buffer.alloc(32, 11).toString("base64url"),
+    AFTERCUT_HOSTED_RPC_SECRET: Buffer.alloc(32, 12).toString("base64url"),
+  })) vi.stubEnv(name, value);
+  authenticateFixture();
+  function request(path: string, body?: unknown) {
+    const headers = new Headers(req(path, body).headers);
+    headers.set("host", new URL(site).host);
+    headers.set("origin", site);
+    return new NextRequest(site + privateApi + path, { headers, method: body ? "POST" : "GET",
+      ...(body ? { body: JSON.stringify(body) } : {}) });
+  }
+  let envelope: unknown;
+  let ticket = "";
+  const row = { account_id: accountId, provider: "groq", version: 1, removed: false, key_version: "hosted1" };
+  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+    expect(url).toBe(project + "/rest/v1/rpc/aftercut_keys_v1");
+    expect(init.body).not.toContain(fictional);
+    const { op, args } = JSON.parse(init.body);
+    expect(args).toMatchObject({ owner: accountId, session: sessionId });
+    if (op === "status" || op === "metadata") return Response.json(envelope ? [row] : []);
+    if (op === "write") { envelope = args.envelope; return Response.json(row); }
+    if (op === "check") return Response.json(envelope);
+    if (op === "issue") { ticket = args.revision; return Response.json(true); }
+    if (op === "consume" && ticket === args.revision) { ticket = ""; return Response.json(envelope); }
+    return Response.json(null);
+  }));
+  mock.catalog.mockResolvedValue(true);
+  mock.prepare.mockReturnValue({});
+  mock.vendor.mockResolvedValue({ state: "unavailable" });
+  const { accountStamp } = await (await GET(request("keys"))).json();
+  const base = { schemaVersion: 1, accountStamp };
+  expect((await POST(request("keys", { ...base, provider: "groq", expectedVersion: null, key: fictional }))).status).toBe(200);
+  const model = { ...base, version: 1, selection };
+  const { revision } = await (await POST(request("ready", model))).json();
+  expect(mock.catalog).toHaveBeenCalledWith({ ...selection, key: fictional }, expect.anything(), expect.anything());
+  const send = () => POST(request("generate", { ...model, revision, consent: true,
+    input: { topic: "A fictional film.", language: "en" } }));
+  expect((await send()).status).toBe(502);
+  expect((await send()).status).toBe(409);
+  expect(mock.vendor).toHaveBeenCalledTimes(1);
+});
