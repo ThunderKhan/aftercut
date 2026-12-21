@@ -54,9 +54,9 @@ function nextStep(project: GuestProject, row: unknown) {
   return assessManualReadiness(copy.draft).canApprove ? "Review copy" : "Check copy";
 }
 
-export type ShelfEntry = { project: GuestProject; next: ReturnType<typeof nextStep> | "Check saved draft" };
+export type ShelfEntry = { project: GuestProject; publicTitle?: string; next: ReturnType<typeof nextStep> | "Check saved draft" };
 
-// One owner-scoped snapshot, with no private image reads or copy text in the list.
+// One owner-scoped snapshot, with no private image reads and only the current title indexed for search.
 export function listReleaseShelf(): Promise<ShelfEntry[]> {
   return transactForGuest<ShelfEntry[]>(["projects", "kits"], "readonly", (ownerId, tx, read, finish) => {
     if (!ownerId) return finish([]);
@@ -69,7 +69,9 @@ export function listReleaseShelf(): Promise<ShelfEntry[]> {
       projects.forEach((project, index) => {
         read(tx.objectStore("kits").get(manualCopyKey(project.id)), (row: unknown) => {
           try {
-            entries[index] = { project, next: nextStep(project, row) };
+            const copy = storedManualCopy(row, project);
+            const publicTitle = copy?.inputRevision === project.revision ? copy.draft.title : "";
+            entries[index] = { project, publicTitle, next: nextStep(project, row) };
           } catch (error) {
             if (!(error instanceof GuestProjectError) || error.issue !== "unreadable") throw error;
             entries[index] = { project, next: "Check saved draft" };

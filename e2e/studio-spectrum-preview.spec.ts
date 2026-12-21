@@ -28,7 +28,7 @@ test("all five Spectrum titles can be applied directly and reach both preview wi
   await expect(review).toBeEnabled();
   expect(posts).toHaveLength(1);
 
-  const audition = page.getByRole("region", { name: "Title audition", exact: true });
+  const audition = page.getByRole("region", { name: "Title options", exact: true });
   const compare = audition.getByText("Compare two titles", { exact: true });
   const all = audition.getByRole("list", { name: "Choose from all titles", exact: true });
   await expect(all.getByRole("button")).toHaveCount(5);
@@ -73,7 +73,9 @@ test("all five Spectrum titles can be applied directly and reach both preview wi
   
       await preview.getByRole("radio", { name: "Watch", exact: true }).check();
     }
-    await preview.getByRole("checkbox", { name: "Show full text", exact: true }).check();
+    const expand = preview.getByRole("button", { name: /^Show (full text|less)$/ });
+    if (await expand.getAttribute("aria-expanded") === "false") await expand.click();
+    await expect(expand).toHaveAttribute("aria-expanded", "true");
     await expect(preview.getByText(originalDescription, { exact: true })).toBeVisible();
     await expect(button("Download TXT")).toHaveCount(0);
     const approve = button("Approve for export");

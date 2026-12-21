@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -17,7 +16,7 @@ vi.mock("@/server/auth/session", async original => ({
 vi.mock("postgres", () => ({ default: mock.database }));
 vi.mock("@/server/byok/model-catalog", () => ({ catalogListsQualifiedModel: mock.catalog }));
 vi.mock("@/server/byok/provider-adapters", () => ({
-  prepareProviderAttempt: mock.prepare, callPreparedProviderOnce: mock.vendor,
+  preparePersonalAttempt: mock.prepare, callPreparedProviderOnce: mock.vendor,
 }));
 
 const origin = "http://localhost:3002";
@@ -46,7 +45,6 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
   vi.setSystemTime(new Date("2030-01-02T12:00:00.000Z"));
   const hostname = "db." + project.substring(8);
   const endpoint = (role: string, suffix: string) => "postgresql://" + role + ":" + ("fixture" + suffix) + "@" + hostname + ":5432/postgres";
-  const expiresAt = new Date(Date.now() + 120_000).toISOString();
   for (const [key, value] of Object.entries({
     NODE_ENV: "development", AFTERCUT_AUTH_PREVIEW: "public-google-password-v1", AFTERCUT_AUTH_GOOGLE: "on",
     AFTERCUT_AUTH_EMAIL: "on", AFTERCUT_AUTH_ORIGIN: origin, AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT: project,
@@ -56,11 +54,8 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
     AFTERCUT_STUDIO_VAULT_KEY: Buffer.alloc(32, 17).toString("base64url"),
     AFTERCUT_STUDIO_VAULT_WRITER_URL: endpoint("aftercut_studio_writer_login", "writer"),
     AFTERCUT_STUDIO_VAULT_EXECUTOR_URL: endpoint("aftercut_studio_executor_login", "executor"),
-    AFTERCUT_STUDIO_BYOK_PERMITS: JSON.stringify([{ accountId, evidenceSha256: "a".repeat(64),
-      policy: { selection, expiresAt, costPolicy: "verified-no-charge", keyFingerprint: createHash("sha256").update(fictional).digest("hex"),
-        maxProviderBytes: 4000, maxPromptTokens: 4000, maxCompletionTokens: 700, maxCombinedTokens: 4700,
-        maxResponseBytes: 8000, deadlineMs: 4000 } }]),
   })) vi.stubEnv(key, value);
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", undefined);
   mock.auth.getSession.mockResolvedValue({ data: { session: { access_token: "synthetic" } }, error: null });
   mock.auth.getUser.mockResolvedValue({ data: { user: {
     id: accountId, is_anonymous: false, confirmed_at: "fixture", email_confirmed_at: "fixture", email,
@@ -110,7 +105,7 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
         if (statement.includes("select key_version, nonce")) {
           expect(writer).toBe(false);
           expect(values).toEqual([accountId, selection.provider, 1]);
-          if (revokeDuringVaultRead) vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", "[]");
+          if (revokeDuringVaultRead) vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", undefined);
           if (supersedeDuringVaultRead) {
             const fresh = await GET(req("keys"));
             expect(fresh.status).toBe(200);
@@ -166,10 +161,15 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
   vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", "approved-one-per-day-v1");
   const legacy = await POST(req("ready", model));
   expect(legacy.status).toBe(409);
-  expect(await legacy.json()).toMatchObject({ code: "NOT_READY", reason: "approval-required" });
+  expect(await legacy.json()).toMatchObject({ code: "NOT_READY", reason: "catalog-unavailable" });
   expect(mock.catalog).not.toHaveBeenCalled();
   vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", "approved-exact-grants-v2");
 
+  // Settings verifies the new key, then Studio opens immediately on a fresh form.
+  expect((await POST(req("ready", model))).status).toBe(200);
+  const fresh = await (await GET(req("keys"))).json() as { accountStamp: string };
+  expect(fresh.accountStamp).not.toBe(accountStamp);
+  model.accountStamp = fresh.accountStamp;
   const ready = await POST(req("ready", model));
   expect(ready.status).toBe(200);
   const permit = await ready.json() as { revision: string };
@@ -206,63 +206,47 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
 
   // A policy revocation during the executor read cannot send the stored key
   // to even the first model-catalog page.
-  const permits = process.env.AFTERCUT_STUDIO_BYOK_PERMITS!;
   vi.advanceTimersByTime(10_001);
   revokeDuringVaultRead = true;
   const revoked = await POST(req("ready", model));
   expect(revoked.status).toBe(409);
-  expect(await revoked.json()).toMatchObject({ code: "NOT_READY", reason: "approval-required" });
+  expect(await revoked.json()).toMatchObject({ code: "NOT_READY", reason: "catalog-unavailable" });
   expect(mock.catalog).toHaveBeenCalledTimes(2);
   revokeDuringVaultRead = false;
 
   // Another legitimate metadata refresh may supersede this session's form
   // while the vault read is pending. The obsolete check cannot reach egress.
   vi.advanceTimersByTime(10_001);
-  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", permits);
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", "approved-exact-grants-v2");
   supersedeDuringVaultRead = true;
   const superseded = await POST(req("ready", model));
   expect(superseded.status).toBe(409);
   expect(await superseded.json()).toMatchObject({ code: "STALE_VERSION" });
-  expect(supersedingStamp).not.toBe(accountStamp);
+  expect(supersedingStamp).not.toBe(model.accountStamp);
   expect(mock.catalog).toHaveBeenCalledTimes(2);
   supersedeDuringVaultRead = false;
 
   // The adapter's guarded transport is rechecked on every attempt. Synthetic
-  // pagination expires the exact policy while the actor and form stay current.
+  // Disable sending between catalog pages while the actor and form stay current.
   vi.advanceTimersByTime(10_001);
-  const rows = JSON.parse(permits);
-  rows[0].policy.expiresAt = new Date(Date.now() + 2_000).toISOString();
-  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify(rows));
   const fakeTransport = vi.fn(async () => new Response(null, { status: 200 }));
   vi.stubGlobal("fetch", fakeTransport);
   mock.catalog.mockImplementationOnce(async (_input, signal, transport: typeof fetch) => {
     expect((await transport("https://catalog.invalid/first", { signal })).status).toBe(200);
-    vi.advanceTimersByTime(2_000);
+    vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", undefined);
     expect((await transport("https://catalog.invalid/next", { signal })).status).toBe(403);
     return true;
   });
   const checkedModel = { ...model, accountStamp: supersedingStamp };
   const timedPolicy = await POST(req("ready", checkedModel));
   expect(timedPolicy.status).toBe(409);
-  expect(await timedPolicy.json()).toMatchObject({ code: "NOT_READY", reason: "approval-expired" });
+  expect(await timedPolicy.json()).toMatchObject({ code: "NOT_READY", reason: "catalog-unavailable" });
   expect(mock.catalog).toHaveBeenCalledTimes(3);
   expect(fakeTransport).toHaveBeenCalledTimes(1);
 
-  // Stored same-session key/revision alone cannot qualify an unapproved
-  // credential, and a credential mismatch does not call the upstream.
+  // Provider refusal remains authoritative even without operator permits.
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_SEND", "approved-exact-grants-v2");
   vi.advanceTimersByTime(10_001);
-  rows[0].policy.expiresAt = new Date(Date.now() + 35_000).toISOString();
-  rows[0].policy.keyFingerprint = "5".repeat(64);
-  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify(rows));
-  const mismatch = await POST(req("ready", checkedModel));
-  expect(await mismatch.json()).toMatchObject({ code: "NOT_READY", reason: "key-mismatch" });
-  expect(fakeTransport).toHaveBeenCalledTimes(1);
-
-  // An already authorized simulated catalog refusal is categorized without
-  // returning the provider body or any account/credential information.
-  vi.advanceTimersByTime(10_001);
-  rows[0].policy = JSON.parse(permits)[0].policy;
-  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify(rows));
   fakeTransport.mockResolvedValueOnce(new Response("PRIVATE_UPSTREAM_RESULT", { status: 403 }));
   mock.catalog.mockImplementationOnce(async (_input, signal, transport: typeof fetch) =>
     (await transport("https://catalog.invalid/refused", { signal })).ok);
@@ -274,4 +258,18 @@ test("ordinary sends use separate durable grants while keeping split TLS roles a
     expect(JSON.stringify(body)).not.toContain(privateValue);
   expect(fakeTransport).toHaveBeenCalledTimes(2);
   expect(mock.vendor).toHaveBeenCalledTimes(2);
+
+  // Legacy expired approvals must not block a valid personal key.
+  vi.advanceTimersByTime(10_001);
+  vi.stubEnv("AFTERCUT_STUDIO_BYOK_PERMITS", JSON.stringify([{ accountId, policy: {
+    selection, expiresAt: "2000-01-01T00:00:00.000Z" } }]));
+  const verified = await POST(req("ready", checkedModel));
+  expect(verified.status).toBe(200);
+  const direct = await verified.json() as { revision: string };
+  const directRequest = () => req("generate", { ...checkedModel, revision: direct.revision,
+    consent: true, input: { topic: "A fictional film.", language: "en" } });
+  expect((await POST(directRequest())).status).toBe(200);
+  expect(mock.prepare).toHaveBeenLastCalledWith(selection, { topic: "A fictional film.", language: "en" }, fictional);
+  expect((await POST(directRequest())).status).toBe(409);
+  expect(mock.vendor).toHaveBeenCalledTimes(3);
 }, 20_000);

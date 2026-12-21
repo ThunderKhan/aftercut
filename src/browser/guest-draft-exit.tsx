@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 
-export function useGuestDraftExit({ dirty, heading, description, guardDocument = false }: {
+export function useGuestDraftExit({ dirty, heading, description, onDiscard, guardDocument = false }: {
   dirty: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
   description: string;
+  onDiscard?: () => void;
   guardDocument?: boolean;
 }) {
   const router = useRouter();
@@ -50,13 +51,19 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
   }
 
   function restoreFocus(target: HTMLDialogElement) {
+    // A queued close from a previous interaction must not clear a new exit.
+    if (target.open) return;
     const active = previousFocus.current;
     previousFocus.current = null;
     pendingExit.current = null;
     if (target.returnValue === "discard") return;
-    if (active?.isConnected) active.focus();
+    // Native close can restore focus before the queued close event. Respect
+    // a subsequent keyboard move, but recover if the opener became hidden.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused !== active && !target.contains(focused)) return;
+    if (active?.isConnected && focused !== active) active.focus();
     // A mobile navigation disclosure can collapse while the dialog is open.
-    if (document.activeElement !== active) heading.current?.focus();
+    if (!active || document.activeElement !== active) heading.current?.focus();
   }
 
   const prompt = (
@@ -69,6 +76,7 @@ export function useGuestDraftExit({ dirty, heading, description, guardDocument =
         <button type="button" className="guest-quiet guest-delete-trigger" onClick={() => {
           const exit = pendingExit.current;
           if (!exit) return;
+          onDiscard?.();
           allowExit();
           dialog.current?.close("discard");
           exit();

@@ -4,13 +4,21 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 import { byokPublicInput, type ByokPublicInput } from "@/services/generation/byok-quick";
-import { namedModels, type NamedProviderSelection } from "@/services/generation/provider-catalog";
+import { namedModels, reviewedOpenRouterRoute, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
 import { assessReleaseReadiness } from "@/services/release-readiness";
 
 import { buildGroqBody, callGroqOnce } from "./groq";
 import { openRouterHasExactStrictZdrRoute } from "./model-catalog";
 import { readBoundedJson } from "./json-body";
 import { qualification, type QualifiedProviderPolicy } from "./provider-policy";
+
+// Personal billing makes no claim about account entitlements or workspace privacy settings.
+type DispatchPolicy = QualifiedProviderPolicy | {
+  selection: NamedProviderSelection; costPolicy: "personal-key"; keyFingerprint: string;
+  maxProviderBytes: number; maxPromptTokens: number; maxCompletionTokens: number; maxCombinedTokens: number;
+  maxResponseBytes: number; deadlineMs: number; expiresAt: string;
+  openRouter?: Pick<typeof reviewedOpenRouterRoute, "endpoint" | "reportedProvider">;
+};
 
 const strategies = ["cinematic", "emotional", "curiosity", "discovery", "minimalist"] as const;
 const system = [
@@ -128,7 +136,7 @@ export type NamedProviderReply =
   | { state: "unavailable"; reason: "transport" | "permission" | "allowance" }
   | { state: "valid"; adapter: Adapter };
 
-function readReceipt(raw: unknown, policy: QualifiedProviderPolicy): TextReceipt | null {
+function readReceipt(raw: unknown, policy: DispatchPolicy): TextReceipt | null {
   switch (policy.selection.provider) {
     case "xai": {
       const result = grokReceipt.safeParse(raw);
@@ -165,7 +173,7 @@ const endpoints = {
   google: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
   openrouter: "https://openrouter.ai/api/v1/chat/completions",
 } as const;
-function buildNamedBody(input: ByokPublicInput, policy: QualifiedProviderPolicy): string | null {
+function buildNamedBody(input: ByokPublicInput, policy: DispatchPolicy): string | null {
   const data = JSON.stringify({ topic: input.topic, type: input.type ?? "unspecified", language: input.language });
   const messages = [{ role: "system", content: system }, { role: "user", content: data }];
   const { selection, maxCompletionTokens } = policy;
@@ -200,21 +208,41 @@ function buildNamedBody(input: ByokPublicInput, policy: QualifiedProviderPolicy)
 
 const operation = Symbol("qualified-provider-operation");
 export type PreparedProviderAttempt = Readonly<{ [operation]: true }>;
-const pending = new WeakMap<PreparedProviderAttempt, { body: string; topic: string; policy: QualifiedProviderPolicy }>();
+const pending = new WeakMap<PreparedProviderAttempt, { body: string; topic: string; policy: DispatchPolicy }>();
 const looksLikeCredential = /(?:\b(?:gsk_|sk-|xai-|AIza)[A-Za-z0-9_-]{20,})/u;
 const keyShape = /^[!-~]{16,256}$/u;
-const timeRemaining = (policy: QualifiedProviderPolicy) => Date.parse(policy.expiresAt) - Date.now();
+const timeRemaining = (policy: DispatchPolicy) => Date.parse(policy.expiresAt) - Date.now();
 
 export function prepareProviderAttempt(
   selection: NamedProviderSelection, input: ByokPublicInput, operatorPolicy: QualifiedProviderPolicy,
 ): PreparedProviderAttempt | null {
   const parsed = qualification.safeParse(operatorPolicy);
-  const draft = byokPublicInput.safeParse(input);
-  if (!parsed.success || !draft.success || selection.provider !== parsed.data.selection.provider ||
-      selection.model !== parsed.data.selection.model || looksLikeCredential.test(draft.data.topic) ||
-      /\b(?:https?:\/\/|www\.)/iu.test(draft.data.topic)) return null;
+  if (!parsed.success || selection.provider !== parsed.data.selection.provider ||
+      selection.model !== parsed.data.selection.model) return null;
+  return prepareBoundAttempt(input, parsed.data);
+}
 
-  const policy = parsed.data;
+// Only the authenticated personal vault calls this entry point. All limits and
+// endpoint restrictions are fixed here, never parsed from browser input.
+export function preparePersonalAttempt(selection: NamedProviderSelection, input: ByokPublicInput, key: string) {
+  const pair = providerSelection.safeParse(selection);
+  if (!pair.success || pair.data.provider === "xai" || !key) return null;
+  return prepareBoundAttempt(input, {
+    selection: pair.data, costPolicy: "personal-key",
+    keyFingerprint: createHash("sha256").update(key).digest("hex"),
+    maxProviderBytes: 8192, maxPromptTokens: 6000, maxCompletionTokens: 2000,
+    maxCombinedTokens: 8000, maxResponseBytes: 65536, deadlineMs: 15000,
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    ...(pair.data.provider === "openrouter" ? { openRouter: {
+      endpoint: reviewedOpenRouterRoute.endpoint, reportedProvider: reviewedOpenRouterRoute.reportedProvider,
+    } } : {}),
+  });
+}
+
+function prepareBoundAttempt(input: ByokPublicInput, policy: DispatchPolicy): PreparedProviderAttempt | null {
+  const draft = byokPublicInput.safeParse(input);
+  if (!draft.success || looksLikeCredential.test(draft.data.topic) ||
+      /\b(?:https?:\/\/|www\.)/iu.test(draft.data.topic)) return null;
   const remaining = timeRemaining(policy);
   if (remaining <= 0 || remaining > 60 * 60 * 1_000) return null;
   const body = buildNamedBody(draft.data, policy);
@@ -234,7 +262,7 @@ function unavailable(reason: "transport" | "permission" | "allowance"): NamedPro
   return { state: "unavailable", reason };
 }
 
-function parseKit(raw: TextReceipt, policy: QualifiedProviderPolicy, key: string) {
+function parseKit(raw: TextReceipt, policy: DispatchPolicy, key: string) {
   if (raw.inputTokens > policy.maxPromptTokens || raw.outputTokens > policy.maxCompletionTokens ||
       raw.totalTokens !== raw.inputTokens + raw.outputTokens || raw.totalTokens > policy.maxCombinedTokens) return null;
 
@@ -277,7 +305,7 @@ export async function callPreparedProviderOnce(
   if (provider === "xai") return unavailable("allowance"); // Priced; not authorized for live use.
   if (provider === "groq") return callGroqOnce(body, key, policy, signal);
   // Reconfirm the public strict-ZDR variant at Send, without the key or
-  // prompt. A current key-bound operator attestation is also required, since
+  // prompt. Only managed policies attest to account settings, since
   // zdr:true alone may permit Safety Retention on self-serve accounts.
   if (provider === "openrouter") {
     try {

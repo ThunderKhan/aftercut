@@ -8,8 +8,9 @@ import { AccountQuickReview } from "@/app/studio/generate/account-quick-review";
 import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefExactBackdrop, BriefExactOutline } from "@/browser/brief-exact-shaders";
+import { clearLegacyStudioRecovery } from "@/browser/studio-recovery";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
-import { BriefModelPicker, studioModelAccessCardId } from "@/browser/brief-model-picker";
+import { BriefModelPicker } from "@/browser/brief-model-picker";
 import {
   briefReferenceAccept, prepareBriefReferenceFiles,
   type BriefReference, type BriefReferenceIssue,
@@ -120,7 +121,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
   const [hasOpenedCopy, setHasOpenedCopy] = useState(false);
   const [showGeneration, setShowGeneration] = useState(false);
-  const [generatedTitle, setGeneratedTitle] = useState("");
+  const [generatedSummary, setGeneratedSummary] = useState<ManualCopyFields>();
   const [manualCopy, setManualCopy] = useState<ManualCopyFields>({ title: "", description: "", hashtags: "", tags: "" });
   const [manualTitle, setManualTitle] = useState("");
   const [saving, setSaving] = useState(false);
@@ -183,7 +184,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     if (!modelsOpen) return;
     const trigger = modelTrigger.current;
     const picker = document.getElementById(modelPickerId);
-    const card = document.getElementById(studioModelAccessCardId);
     const preferredWidthRem = 14.5;
     const composer = trigger?.closest("section");
     if (!trigger || !picker || !composer) return;
@@ -196,9 +196,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     function positionPicker() {
       if (!trigger || !picker || !composer) return;
       const anchor = trigger.getBoundingClientRect();
-      const visibleCard = card && !card.hidden ? card : null;
-      if (card && !visibleCard) card.style.visibility = "hidden";
-      const groupAnchor = visibleCard ? composer.getBoundingClientRect() : anchor;
       const left = viewport?.offsetLeft ?? 0;
       const top = viewport?.offsetTop ?? 0;
       const width = viewport?.width ?? document.documentElement.clientWidth;
@@ -213,52 +210,31 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
 
       const minTop = top + inset;
       const maxBottom = Math.max(minTop, top + height - inset);
-      const belowStart = Math.min(maxBottom, Math.max(minTop, groupAnchor.bottom + gap));
-      const aboveEnd = Math.max(minTop, Math.min(maxBottom, groupAnchor.top - gap));
+      const belowStart = Math.min(maxBottom, Math.max(minTop, anchor.bottom + gap));
+      const aboveEnd = Math.max(minTop, Math.min(maxBottom, anchor.top - gap));
       const availableBelow = maxBottom - belowStart;
       const availableAbove = aboveEnd - minTop;
-      const sideWidth = 13 * rootFontSize;
-      const canPlaceLeft = panelLeft - minLeft >= sideWidth + gap;
-      const canPlaceRight = left + width - inset - panelLeft - panelWidth >= sideWidth + gap;
-      const stack = Boolean(visibleCard && !canPlaceLeft && !canPlaceRight);
-      let cardHeight = 0;
-      if (visibleCard) {
-        visibleCard.style.inlineSize = (stack ? panelWidth : sideWidth) + "px";
-        cardHeight = visibleCard.scrollHeight + visibleCard.offsetHeight - visibleCard.clientHeight;
-      }
-      const preferredHeight = picker.scrollHeight + picker.offsetHeight - picker.clientHeight + (stack ? cardHeight + gap : 0);
-      // On a phone, reserve space for the card and keep the two pieces on the same side of the trigger.
+      const preferredHeight = picker.scrollHeight + picker.offsetHeight - picker.clientHeight;
       const usefulBelow = Math.max(16 * rootFontSize, preferredHeight - 3 * rootFontSize);
       const above = availableBelow < Math.min(preferredHeight, usefulBelow) && availableAbove > availableBelow;
       const room = above ? availableAbove : availableBelow;
-      const stackedHeight = stack ? Math.min(cardHeight, room * .48) : 0;
-      const reserved = stack ? Math.min(room, stackedHeight + gap) : 0;
-      picker.style.maxBlockSize = Math.max(0, room - reserved) + "px";
+      picker.style.maxBlockSize = Math.max(0, room) + "px";
       const pickerHeight = picker.getBoundingClientRect().height;
-      const pickerTop = above ? aboveEnd - pickerHeight - reserved : belowStart;
+      const pickerTop = above ? aboveEnd - pickerHeight : belowStart;
       picker.style.top = pickerTop + "px";
-      if (visibleCard) {
-        visibleCard.style.maxBlockSize = (stack ? stackedHeight : maxBottom - minTop) + "px";
-        const sideTop = Math.max(minTop, Math.min(pickerTop, maxBottom - visibleCard.getBoundingClientRect().height));
-        visibleCard.style.top = (stack ? pickerTop + pickerHeight + gap : sideTop) + "px";
-        visibleCard.style.left = (stack ? panelLeft : canPlaceLeft ? panelLeft - gap - sideWidth : panelLeft + panelWidth + gap) + "px";
-        if (visibleCard.scrollHeight > visibleCard.clientHeight) visibleCard.tabIndex = 0;
-        else visibleCard.removeAttribute("tabindex");
-        visibleCard.style.visibility = "visible";
-      }
       // Let keyboard users scroll even if this view has no selectable routes.
       if (picker.scrollHeight > picker.clientHeight) picker.tabIndex = 0;
       else if (document.activeElement === picker) picker.tabIndex = -1;
       else picker.removeAttribute("tabindex");
     }
     function schedulePosition(event?: Event) {
-      if (event?.target instanceof Node && (picker?.contains(event.target) || card?.contains(event.target))) return;
+      if (event?.target instanceof Node && picker?.contains(event.target)) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(positionPicker);
     }
     function dismissOutside(event: Event) {
       if (!(event.target instanceof Node) ||
-        trigger?.contains(event.target) || picker?.contains(event.target) || card?.contains(event.target)) return;
+        trigger?.contains(event.target) || picker?.contains(event.target)) return;
       setModelsOpen(false);
     }
 
@@ -267,7 +243,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     observer.observe(composer);
     observer.observe(trigger);
     observer.observe(picker);
-    if (card) observer.observe(card);
     briefPane?.addEventListener("animationend", schedulePosition);
     window.addEventListener("resize", schedulePosition);
     window.addEventListener("scroll", schedulePosition, true);
@@ -349,8 +324,12 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     }, 5000);
   }
 
+  const hasMaterial = Boolean(prompt.trim() || references.length || manualTitle.trim() ||
+    Object.values(manualCopy).some(value => value.trim()));
+  const canReview = hasOpenedCopy && !quickPending && (showGeneration ? Boolean(quickResult) : hasMaterial);
+
   function moveToStage(next: ManualStage, focus = true) {
-    if (!ready || next === stage || (next === "review" && (!hasOpenedCopy || quickPending || (showGeneration && !quickResult))) ||
+    if (!ready || next === stage || (next === "review" && !canReview) ||
       busy.current || reading.current) return;
     clearModelNotice();
     setModelsOpen(false);
@@ -398,7 +377,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   }
 
   async function saveLocal() {
-    if (!ready || stage !== "review" || busy.current || reading.current || quickPending) return;
+    if (!ready || stage !== "review" || !canReview || busy.current || reading.current || quickPending) return;
     const draft = guestProjectDraft.safeParse({ topic: manualTitle.trim() || "Untitled release", language,
       ...(format ? { type: format } : {}) });
     const context = releaseContextDraft.safeParse({ ...asReleaseContextDraft(), brief: prompt });
@@ -468,6 +447,10 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
         quickAccess.state === "spent" ? "Generation isn’t available for this account right now." :
         "No models available here.";
       showModelNotice(message);
+      if (hasVerifiedModels || (mayCheckAccess && quickAccess.state === "unchecked")) {
+        modelTrigger.current?.focus();
+        setModelsOpen(true);
+      }
       return;
     }
     if (!publicInput.success) return;
@@ -504,6 +487,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
 
   // Only prepared pixels reach the visible preview. Neither previewing nor
   // switching its artwork changes what the existing save and send paths use.
+  const summary = showGeneration ? generatedSummary : manualCopy;
+  const projectName = (!showGeneration && manualTitle.trim()) || summary?.title.trim() || "Untitled release";
   const reviewArtwork = stage === "review" && primaryImage
     ? <ReferenceStill blob={primaryImage.prepared.resized} /> : undefined;
 
@@ -540,16 +525,17 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
     <div className={styles.surface} data-brief-stage={stage}>
       <StudioFrame compact surface="new" headingRef={heading} recentDrafts={<StudioRecentDrafts />}
         onNewReleaseShortcut={newReleaseFromShortcut}
-        canvasBackdrop={<BriefExactBackdrop />}
+        canvasBackdrop={<BriefExactBackdrop pending={quickPending} intensity={stage !== "brief" ? "work" : prompt || quickTopic ? "writing" : "idle"} />}
         beforeIntro={
           <ol className={styles.steps} data-stage={stage} aria-label="Release progress" role="list">
             {manualSteps.map(([step, number, label]) => (
               <li key={step} aria-current={stage === step ? "step" : undefined}>
                 <button type="button" className={styles.manualStep} tabIndex={stage === step ? -1 : undefined}
                   aria-description={step === "copy" && stage === "brief" && !showGeneration ? "Write your own release copy without a model"
-                    : step === "review" && !hasOpenedCopy ? "Open Titles & copy first" : undefined}
+                    : step === "review" && !hasOpenedCopy ? "Open Titles & copy first" :
+                      step === "review" && !canReview && !quickPending ? "Add copy, a brief or a file first" : undefined}
                   disabled={!ready || saving || preparing ||
-                    (step === "review" && (!hasOpenedCopy || quickPending || (showGeneration && !quickResult)))}
+                    (step === "review" && !canReview)}
                   onClick={() => moveToStage(step)}>
                   <span className={styles.stepNumber} aria-hidden="true">{number}</span>
                   <span className={styles.stepLabel}>{label}</span>
@@ -558,8 +544,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             ))}
           </ol>
         }
+        projectName={stage === "brief" ? undefined : projectName}
         title={stage === "brief" ? "What are you releasing?" : stage === "copy" ? "Titles & copy" : "Review & export"}
-        onSignOutConfirmed={() => { cancelSendIntent(); draftExit.allowExit(); }}
+        onSignOutConfirmed={() => { cancelSendIntent(); clearLegacyStudioRecovery(); draftExit.allowExit(); }}
         onProjectExit={(event, href) => {
           if (busy.current || quickPending) event.preventDefault();
           else { cancelSendIntent(); draftExit.guardExit(event, href); }
@@ -586,7 +573,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
               <AccountQuickReview key={quickResult.requestId + ":" + quickResult.kit.id} kit={quickResult.kit} inline={{
                 stage: stage === "review" ? "review" : "copy",
                 onStageChange: moveToStage,
-                onTitleSummary: setGeneratedTitle,
+                onCopySummary: setGeneratedSummary,
                 artwork: showGeneration ? reviewArtwork : undefined,
               }} />
               {hasManualEdits && !quickProblem && <button className="guest-quiet" type="button" onClick={openManualCopy}>
@@ -598,8 +585,8 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </fieldset>}
             {!showGeneration && stage !== "brief" && <>
               {quickResult && <button type="button" className={styles.quiet} onClick={openGeneratedCopy}>Show generated kit</button>}
-              <BriefManualStage stage={stage} copy={manualCopy} artwork={reviewArtwork} saveOptions={manualSave}
-                saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={saving || preparing}>
+              <BriefManualStage canReview={canReview} stage={stage} copy={manualCopy} artwork={reviewArtwork} saveOptions={manualSave}
+                saveAction={<button type="button" className="studio-primary" onClick={() => void saveLocal()} disabled={!canReview || saving || preparing}>
                   {saving ? "Saving draft…" : "Save draft on this device"}
                 </button>}
                 onFieldChange={(field, value) => setManualCopy(current => ({ ...current, [field]: value }))}
@@ -607,7 +594,11 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </>}
           </div>
           <div ref={briefTray} className={styles.briefPane} data-studio-tray="brief">
-            {stage !== "brief" && <p className={styles.flowLabel}>{writingForModel ? "Brief" : "Brief · Private to this device"}</p>}
+            {stage !== "brief" && <div className={styles.briefHeader}>
+              <h2>Brief</h2>
+              <button type="button" onClick={() => moveToStage("brief")} disabled={saving || preparing}>Expand brief</button>
+            </div>}
+            {stage !== "brief" && !writingForModel && <p className={styles.muted}>Private to this device</p>}
         <p className={activeNotice ? styles.modelNotice : "sr-only"} role="status" aria-atomic="true">
           {activeNotice}
         </p>
@@ -647,9 +638,9 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
             </p>
             {writingForModel && <p className="sr-only" id="studio-public-disclosure">
               Public topic goes to {quickProviderName} for {publicLanguage === "hi" ? "Hindi" : "English"} output.
-              {" "}Your brief and files stay here. Check pricing and data terms.
-              {" "}{ordinaryByok ? "Every send needs its own verified approval; check provider usage after a failed request." : "Failed attempts count."}
-              {" "}Enter sends a valid topic. Shift+Enter adds a line break; remove line breaks before sending.
+              {" "}Only this topic and language are shared. Files stay local. Provider terms and costs apply.
+              {" "}{ordinaryByok ? "Check usage after failed requests." : "Failed attempts count."}
+              {" "}Enter sends. Keep the topic on one line.
             </p>}
           </div>
           {!ordinaryByok && writingForModel && !quickPending && <div className={styles.publicCredential}>
@@ -670,7 +661,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           <div className={styles.toolbar} data-compact-result={compactResultShortcut ? "" : undefined} onKeyDown={event => {
             if (event.key !== "Escape" || !modelsOpen || !(event.target instanceof HTMLElement)) return;
             if (event.target !== modelTrigger.current &&
-                !event.target.closest("#" + modelPickerId + ", #" + studioModelAccessCardId)) return;
+                !event.target.closest("#" + modelPickerId)) return;
             event.preventDefault();
             event.stopPropagation();
             closeModelPicker();
@@ -733,7 +724,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           }}>
           <div className={styles.attachmentIntro}>
             <h2 id="studio-reference-title">Reference files</h2>
-            <p id="studio-reference-help">Drop in artwork, notes, or subtitles. Files stay on this device.</p>
+            <p id="studio-reference-help">{stage === "brief" ? "Drop in artwork, notes, or subtitles. Files stay on this device." : "Files stay on this device."}</p>
           </div>
           <input ref={fileInput} className="sr-only" tabIndex={-1} type="file" aria-label="Reference files"
             accept={briefReferenceAccept} multiple disabled={!ready || preparing} aria-describedby="studio-reference-help"
@@ -791,12 +782,21 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </ul>}
           {preparing && <p role="status" className={styles.referenceFeedback}>Checking files on this device…</p>}
         </section>
-
           </div>
           {stage === "review" && <section ref={titlesTray} className={styles.flowSummary} data-studio-tray="titles" aria-label="Copy summary">
             <h2>Titles &amp; copy</h2>
-            <p className={styles.flowLabel}>Selected title</p>
-            <p dir="auto">{(showGeneration ? generatedTitle : manualCopy.title).trim() || "No title selected yet."}</p>
+            {summary?.title.trim() && <><p className={styles.flowLabel}>Selected title</p>
+              <p dir="auto" className={styles.summaryTitle}>{summary.title.trim()}</p></>}
+            {!summary?.title.trim() && <p className={styles.muted}>Add a title before exporting.</p>}
+            {summary?.description.trim() && <><p className={styles.flowLabel}>Description</p>
+              <p dir="auto" className={styles.summaryDescription}>{summary.description}</p></>}
+            {summary?.hashtags.trim() && <p className={styles.summaryHashes} dir="auto">{summary.hashtags.trim().split(/\s+/u).join(" ")}</p>}
+            {summary?.tags.trim() && <><p className={styles.flowLabel}>YouTube tags</p>
+              <div className={styles.summaryTags}>{summary.tags.split(/\r?\n/u).filter(Boolean).map((tag, i) =>
+                <span dir="auto" key={i}>{tag}</span>)}</div></>}
+            <button type="button" className={styles.summaryBack} onClick={() => moveToStage("copy")}>
+              <span aria-hidden="true">← </span>Refine copy
+            </button>
           </section>}
         </div>
 

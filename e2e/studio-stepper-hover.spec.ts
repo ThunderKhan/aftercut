@@ -44,6 +44,10 @@ test("only enabled adjacent Studio steps preview the next action without changin
   await copy.click();
   await expect(page.getByRole("heading", { name: "Titles & copy", level: 1 })).toBeFocused();
   await expect.poll(async () => (await cue(steps)).x).toBeCloseTo(copyBox.width, 0);
+  await expect(review).toBeDisabled();
+  expect((await cue(review)).content).toBe("none");
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("A working title");
+  await expect(review).toBeEnabled();
   const copyMarker = await cue(steps);
 
   expect(await cue(brief)).toMatchObject({ x: 4, opacity: 0 });

@@ -104,9 +104,9 @@ export function TitleAudition({ options, selected, onSelect, embedded = false }:
   return (
     <section className={styles.audition + (embedded ? " " + styles.embedded : "")} aria-labelledby={heading}>
       <div className={styles.auditionHeader}>
-        <h3 id={heading}>Title audition</h3>
+        <h3 id={heading}>{embedded ? "Title options" : "Title audition"}</h3>
         {embedded
-          ? <p>Choose one of {options.length} titles, then edit the copy below.</p>
+          ? <p>Choose one of {options.length} titles.</p>
           : <p>Compare two suggestions before choosing the title for your release.</p>}
       </div>
       {embedded ? (

@@ -39,18 +39,20 @@ export function ReleasePreview({ title, description, hashtags = "", artwork, con
           {artwork}<span className={styles.artworkLabel}>Local artwork · preview only</span>
         </div> : browse ? <p className={styles.noThumbnail}>No thumbnail shown</p> : null : artwork}
         <div className={styles.copy}>
-          <p className={styles.title} dir="auto">{title.trim() || <span>Your title</span>}</p>
-          {!browse && <div className={styles.watchDescription}>
-            <p className={styles.description} dir="auto">{description.trim() || <span>Your description</span>}</p>
+          {(!embedded || title.trim()) && <p className={styles.title} dir="auto">{title.trim() || <span>Your title</span>}</p>}
+          {!browse && (!embedded || description.trim() || hashtags.trim()) && <div className={styles.watchDescription}>
+            {(!embedded || description.trim()) && <p className={styles.description} dir="auto">{description.trim() || <span>Your description</span>}</p>}
             {hashtags.trim() && <p className={styles.tags} dir="auto">{hashtags.trim().split(/\s+/u).join(" ")}</p>}
           </div>}
         </div>
       </div>
-      <p className={styles.note}>Approximate layout. Clipping here doesn’t change your export.</p>
       <div className={styles.controls}>
-        <label>
-          <input type="checkbox" checked={full} onChange={event => setFull(event.currentTarget.checked)} /> Show full text
-        </label>
+        <p className={styles.note}>Approximate layout. Clipping here doesn’t change your export.</p>
+        {embedded ? <button type="button" aria-expanded={full} className={styles.expand}
+          onClick={() => setFull(current => !current)}>{full ? "Show less" : "Show full text"}</button> :
+          <label>
+            <input type="checkbox" checked={full} onChange={event => setFull(event.currentTarget.checked)} /> Show full text
+          </label>}
         {controls}
       </div>
     </section>

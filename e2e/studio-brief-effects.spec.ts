@@ -83,6 +83,12 @@ test("plain Brief always shows the exact idle border and focus sends nothing", a
   const beforeGrowth = (await composer.boundingBox())!.height;
   const release = "A short film about a performer on a ferry.\nA private second line.\nA private third line.";
   await prompt.fill(release);
+  await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "play");
+  if (gl) {
+    const backdropCanvas = background(page).locator("canvas");
+    const beforeWritingDraws = Number(await backdropCanvas.getAttribute("data-proof-draws"));
+    await expect.poll(async () => Number(await backdropCanvas.getAttribute("data-proof-draws"))).toBeGreaterThan(beforeWritingDraws);
+  }
   await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(beforeGrowth);
   const edge = page.locator('[data-slot="ai-glow-border-glow"]');
   await expect.poll(async () => (await edge.boundingBox())!.height).toBeGreaterThan(beforeGrowth);
@@ -170,7 +176,7 @@ for (const scenario of ["stop", "success", "error"] as const) {
         provider: "groq", model: "openai/gpt-oss-20b",
       } });
       expect(JSON.stringify(sent[0])).not.toMatch(/PRIVATE ONLY|PRIVATE-ATTACHMENT|private-scene/i);
-      await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", narrow ? "still" : "play");
+      await expect(background(page)).toHaveAttribute("data-studio-exact-pewter", "still");
 
       if (scenario === "stop") {
         await button("Stop waiting").click();

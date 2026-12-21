@@ -9,6 +9,7 @@ import { ReleaseSteps, type KitStage } from "@/browser/release-steps";
 import { ReleasePreview } from "@/browser/release-preview";
 import copySurface from "@/browser/release-copy-surface.module.css";
 import { StudioCopyToast, useStudioCopyToast } from "@/browser/studio-micro-feedback";
+import { MetadataChips } from "@/browser/metadata-chips";
 import { TitleAudition } from "@/browser/title-audition";
 import audition from "@/browser/title-audition.module.css";
 import workbench from "@/browser/release-workbench.module.css";
@@ -16,7 +17,7 @@ import presentation from "@/browser/studio-review-surface.module.css";
 import { ReleasePassport, PublicFields } from "@/browser/release-passport";
 import {
   approvedPublicKit, assessEditorialReadiness, editorialProjection, editorialStorageLimits, initialEditorialDraft,
-  type EditorialFields, type GeneratedKit,
+  type EditorialFields, type GeneratedKit, type ManualCopyFields,
 } from "@/services/editorial-kit";
 import { publicCopyFieldNames, publicCopyText, type PublicCopyField } from "@/services/public-release-copy";
 
@@ -55,7 +56,7 @@ function FieldIssues({ id, messages }: { id: string; messages: readonly string[]
 type InlineQuickReview = {
   stage: "copy" | "review";
   onStageChange: (stage: "copy" | "review", focus?: boolean) => void;
-  onTitleSummary: (title: string) => void;
+  onCopySummary: (copy: ManualCopyFields) => void;
   artwork?: ReactNode;
 };
 
@@ -73,12 +74,17 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
     requestAnimationFrame(() => heading.current?.focus());
   }
   const [{ draft, hadApproval }, setReview] = useState(() => ({ draft: initialEditorialDraft(kit), hadApproval: false }));
-  const reportTitle = inline?.onTitleSummary;
+  const reportCopy = inline?.onCopySummary;
   const selectedTitle = draft.titles[draft.selectedTitle];
-  useEffect(() => { reportTitle?.(selectedTitle); }, [reportTitle, selectedTitle]);
+  useEffect(() => {
+    reportCopy?.({
+      title: selectedTitle, description: draft.description, hashtags: draft.hashtags, tags: draft.tags,
+    });
+  }, [reportCopy, selectedTitle, draft.description, draft.hashtags, draft.tags]);
   const [attempted, setAttempted] = useState(false);
   const [status, setStatus] = useState("");
   const copyToast = useStudioCopyToast();
+  const downloadPanel = useRef<HTMLDetailsElement>(null);
   const [copyField, setCopyField] = useState<PublicCopyField>("kit");
   const [manualCopy, setManualCopy] = useState<{ revision: string; field: PublicCopyField; text: string } | null>(null);
   const actionSequence = useRef(0);
@@ -139,7 +145,11 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
       return;
     }
     clearActionFeedback();
-    requestAnimationFrame(() => heading.current?.focus());
+    const trigger = document.activeElement;
+    requestAnimationFrame(() => {
+      // Approval removes its trigger. Never pull focus out of a newly opened download menu.
+      if (document.activeElement === trigger || document.activeElement === document.body) heading.current?.focus();
+    });
     setReview(current => current.draft.revision === draft.revision
       ? { hadApproval: true, draft: { ...current.draft, approvedRevision: current.draft.revision } }
       : current);
@@ -174,7 +184,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
     setSavingRevision(revision);
     setFailedRevision(null);
     try {
-      const local = await saveApprovedCopyAsBrowserDraft(kitForExport);
+      const local = await saveApprovedCopyAsBrowserDraft(draft);
       copiedRevisions.current.add(revision);
       setSavedCopies(previous => new Map(previous).set(revision, local.id));
     } catch {
@@ -198,10 +208,27 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
   const leadCheck = readiness.findings.find(finding => finding.severity === "blocking")?.message ?? kit.warnings[0];
   const reviewNotes = [...new Set([...kit.warnings, ...readiness.findings.slice(0, 5).map(finding => finding.message)])]
     .filter(note => note !== leadCheck);
+  function closeDownloads() {
+    if (!downloadPanel.current?.open) return;
+    downloadPanel.current.open = false;
+    downloadPanel.current.querySelector("summary")?.focus();
+  }
+  const downloads = <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
+          closeDownloads();
+          clearActionFeedback();
+          try {
+            const receipt = downloadApprovedRelease(draft, draft.revision, format);
+            setStatus(receipt
+              ? describeReleaseDownload(receipt, "current-tab")
+              : "Approve the current revision before downloading");
+          } catch {
+            setStatus("This browser could not start the download. You can still copy the approved kit.");
+          }
+        }} />;
   const exportActions = (
     <div className={inline ? presentation.exportControls : approval.copyActions}>
       <label className={styles.field}>
-        <span>What to copy</span>
+        <span className={inline ? "sr-only" : undefined}>What to copy</span>
         <select value={copyField} disabled={!kitForExport} onChange={event => {
           const option = copyOptions.find(([field]) => field === event.currentTarget.value);
           if (!option) return;
@@ -216,17 +243,14 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
           disabled={!kitForExport} onClick={() => void copy()}>
           Copy {publicCopyFieldNames[copyField]}
         </button>
-        <ReleaseDownloads formats={["txt", "markdown", "json"]} disabled={!kitForExport} onDownload={format => {
-          clearActionFeedback();
-          try {
-            const receipt = downloadApprovedRelease(draft, draft.revision, format);
-            setStatus(receipt
-              ? describeReleaseDownload(receipt, "current-tab")
-              : "Approve the current revision before downloading");
-          } catch {
-            setStatus("This browser could not start the download. You can still copy the approved kit.");
-          }
-        }} />
+        {inline ? <details ref={downloadPanel} className={presentation.downloads}
+          onKeyDown={event => { if (event.key === "Escape") closeDownloads(); }}
+          onBlur={event => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+          }}>
+          <summary>Download</summary>
+          <div>{downloads}</div>
+        </details> : downloads}
       </div>
     </div>
   );
@@ -243,7 +267,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
         </h2>
         {(!inline || stage === "copy") && <span>{kitForExport ? "Approved" : hadApproval ? "Approval cleared" : "Draft"} · This tab only</span>}
       </div>
-      <div hidden={stage !== "copy"}>
+      <div className={inline ? copySurface.choices : undefined} hidden={stage !== "copy"}>
         <TitleAudition options={kit.titles.map(({ strategy, text, rationale }) => ({
           strategy, title: draft.titles[strategy], rationale: draft.titles[strategy] === text ? rationale : null,
         }))}
@@ -252,8 +276,9 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
           onSelect={strategy => { if (draft.selectedTitle !== strategy) edit({ selectedTitle: strategy }); }}
         />
       </div>
-      <div className={workbench.desk + " " + audition.desk} data-stage={stage}>
+      <div className={workbench.desk + " " + audition.desk + (inline ? " " + copySurface.editDesk : "")} data-stage={stage}>
         {stage === "copy" && <div className={inline ? copySurface.surface : styles.writing + " " + audition.copyPanel}>
+          {inline && <h3 className={copySurface.editorHeading}>Release copy</h3>}
           {!inline && <header className={audition.copyHeader}>
             <p>YouTube release kit</p>
             <h3>Release copy</h3>
@@ -262,9 +287,12 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
             <div className={inline ? copySurface.document : audition.copyMain}>
               <div className={inline ? copySurface.field + " " + copySurface.title : styles.field}>
                 <div className={styles.measure}><label htmlFor={fieldId("title")}>Selected title</label><span>{count("title")}</span></div>
+                {inline ? <textarea {...guidanceFor("title")} rows={2} dir="auto" value={selectedTitle}
+                  maxLength={editorialStorageLimits.title} onChange={event =>
+                    edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value.replace(/[\r\n]+/gu, " ") } })} /> :
                 <input {...guidanceFor("title")} value={draft.titles[draft.selectedTitle]}
                   maxLength={editorialStorageLimits.title} onChange={event =>
-                    edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />
+                    edit({ titles: { ...draft.titles, [draft.selectedTitle]: event.currentTarget.value } })} />}
                 <FieldIssues id={fieldId("title") + "-issues"} messages={problems.title} />
               </div>
               <div className={inline ? copySurface.field + " " + copySurface.description : styles.field}>
@@ -279,8 +307,10 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
               {inline && <h3 id={prefix + "-metadata"} className={copySurface.metadataHeading}>Metadata</h3>}
               <div className={inline ? copySurface.field : styles.field}>
                 <div className={styles.measure}><label htmlFor={fieldId("hashtags")}>Hashtags</label><span>{count("hashtags")}</span></div>
+                {inline ? <MetadataChips field="hashtags" value={draft.hashtags} guidance={guidanceFor("hashtags")}
+                  onEdit={value => edit({ hashtags: value })} /> :
                 <textarea {...guidanceFor("hashtags")} rows={3} value={draft.hashtags} maxLength={editorialStorageLimits.hashtags}
-                  onChange={event => edit({ hashtags: event.currentTarget.value })} />
+                  onChange={event => edit({ hashtags: event.currentTarget.value })} />}
                 <FieldIssues id={fieldId("hashtags") + "-issues"} messages={problems.hashtags} />
               </div>
               <div className={inline ? copySurface.field : styles.field}>
@@ -290,8 +320,10 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
                 </div> : <div className={styles.measure}>
                   <label htmlFor={fieldId("tags")}>YouTube tags (one per line)</label><span>{count("tags")}</span>
                 </div>}
+                {inline ? <MetadataChips field="tags" value={draft.tags} guidance={guidanceFor("tags")}
+                  onEdit={value => edit({ tags: value })} /> :
                 <textarea {...guidanceFor("tags")} rows={3} value={draft.tags} maxLength={editorialStorageLimits.tags}
-                  onChange={event => edit({ tags: event.currentTarget.value })} />
+                  onChange={event => edit({ tags: event.currentTarget.value })} />}
                 <FieldIssues id={fieldId("tags") + "-issues"} messages={problems.tags} />
               </div>
             </div>
@@ -349,7 +381,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
         {stage === "review" && kitForExport && <div>
           {!inline && <ReleasePassport transient kit={kitForExport} state="approved" actions={exportActions} />}
           <section className={approval.deviceCopy} aria-label="Save a browser draft">
-            <p>Keep the four approved fields in a draft on this device. Approve the copy again before exporting from it.</p>
+            <p>Save only the four public fields on this device. This copy stays approved for export until you edit it or change its brief.</p>
             <div className={styles.actions}>
               <button type="button" className="guest-quiet" aria-disabled={savingRevision !== null || Boolean(savedCopyId)}
                 onClick={() => void saveDeviceCopy()}>
@@ -363,7 +395,7 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
               )}
             </div>
             <p className={failedRevision === draft.revision ? approval.saveFailure : "sr-only"} role="status">
-              {savedCopyId ? "Browser draft saved. The copy starts unapproved." :
+              {savedCopyId ? "Browser draft saved and approved for export." :
                 failedRevision === draft.revision ? "This browser could not save the draft. Your copy is still available in this tab; try again." : ""}
             </p>
           </section>

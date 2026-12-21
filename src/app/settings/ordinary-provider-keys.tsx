@@ -1,5 +1,8 @@
 "use client";
 
+import { describeReadinessIssue } from "@/services/credentials/connection-feedback";
+import { useOrdinaryModelAccess } from "./ordinary-model-access";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -72,6 +75,8 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
   const pendingFocus = useRef<{ origin: Element | null; input: boolean } | null>(null);
 
   const account = vault.kind === "ready" ? vault.data : null;
+  const connection = useOrdinaryModelAccess(true, account ?? undefined);
+  const checking = connection.access.state === "checking";
   const available = account ? [...new Set(account.availableProviders)] : [];
   const selected = provider && available.includes(provider) ? provider : available[0];
   const row = account?.credentials.find(key => key.provider === selected);
@@ -104,14 +109,16 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
   }, [busy]);
 
   async function change(key?: string) {
-    if (!account || !selected || writing.current || (key === undefined && (!row || !stored))) return;
+    if (checking || !account || !selected || writing.current || (key === undefined && (!row || !stored))) return;
     const controller = new AbortController();
     const focused = document.activeElement;
+    connection.reset();
     onKeysChanging?.();
     writing.current = controller;
     setBusy(true);
     setConfirm(false);
     setFeedback(undefined);
+    let updated: z.infer<typeof credential> | undefined;
     let message: { text: string; error?: true } = {
       text: "Couldn’t confirm the change. Check the saved key status before trying again.", error: true,
     };
@@ -123,7 +130,9 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
       if (response.ok) {
         const parsed = mutation.safeParse(await response.json());
         if (parsed.success && parsed.data.credential.provider === selected &&
+            parsed.data.credential.version === (row?.version ?? 0) + 1 &&
             parsed.data.credential.status === (key === undefined ? "not-stored" : "stored-not-verified")) {
+          updated = parsed.data.credential;
           message = { text: key === undefined ? "Key removed." : "Key saved." };
           if (!controller.signal.aborted) broadcastStudioProviderKeyChange();
         }
@@ -135,12 +144,19 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     } catch { /* Never retry a write automatically or show server-supplied error text. */ }
     if (controller.signal.aborted) return;
     setFeedback(message);
-    const latest = await readVault(controller.signal);
+    // Use the original session stamp and the exact revision acknowledged by
+    // the write. A fresh inventory GET could bind this click to another user.
+    const latest: Vault = updated ? { kind: "ready", data: {
+      ...account, credentials: [...account.credentials.filter(item => item.provider !== selected), updated],
+    } } : await readVault(controller.signal);
     if (controller.signal.aborted) return;
     pendingFocus.current = { origin: focused, input: Boolean(message.error && key !== undefined) };
     setVault(latest);
     writing.current = null;
     setBusy(false);
+    if (updated?.status === "stored-not-verified") {
+      void connection.checkAccess("retry", undefined, { ...account, credentials: [updated] });
+    }
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -178,11 +194,18 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
     {account && !selected && <p className={styles.status}>No providers are enabled for saved keys here.</p>}
     {selected && <>
       <p className={styles.muted}>
-        Saving a key doesn’t verify model access. Open <strong>Choose model</strong> in Studio to check a saved key.
+        Saving a key checks its model with the provider. Checks send no release text. Generation uses your provider account and may incur charges.
+      </p>
+      <button type="button" className="guest-quiet" disabled={busy || confirm || connection.coolingDown || checking ||
+        !account?.credentials.some(key => key.status === "stored-not-verified")}
+        onClick={() => void connection.checkAccess("retry")}>Check model access</button>
+      <p className={styles.muted} aria-live="polite">
+        {connection.access.state === "checking" ? "Checking models…" : connection.accessExpired ? "Check again to refresh access." : connection.message}
       </p>
       <ul className={styles.providers} aria-label="Providers">
         {available.map(option => {
           const providerId = id + "-" + option;
+          const issue = describeReadinessIssue(connection.readinessIssues[option]);
           const optionSaved = account?.credentials.some(key => key.provider === option && key.status === "stored-not-verified");
           return <li key={option}>
             <button type="button" className={styles.provider} aria-pressed={option === selected}
@@ -197,7 +220,7 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
                 ? <Image src={briefProviderBrandMarks[option].path} alt="" width={28} height={28} unoptimized />
                 : <InferenceProviderMark hostId={option} theme={scheme} />}
               <span id={providerId}>{labels[option]}</span>
-              <small id={providerId + "-status"}>{optionSaved ? "Key saved" : "No key saved"}</small>
+              <small id={providerId + "-status"}>{optionSaved ? connection.grants[option] && !connection.accessExpired ? "Model verified" : issue?.text ?? "Key saved" : "No key saved"}</small>
             </button>
           </li>;
         })}
@@ -208,11 +231,11 @@ export function OrdinaryProviderKeys({ onKeysChanging }: { onKeysChanging?: () =
           <div className={styles.field}>
             <label htmlFor={id + "-key"}>{stored ? "Replacement API key" : "API key"}</label>
             <input key={selected} ref={input} id={id + "-key"} type="password" autoComplete="off"
-              autoCapitalize="none" spellCheck={false} maxLength={512} required disabled={busy || confirm} />
+              autoCapitalize="none" spellCheck={false} maxLength={512} required disabled={busy || checking || confirm} />
           </div>
           <div className={styles.actions}>
-            <button type="submit" className="studio-primary" disabled={busy || confirm}>{stored ? "Replace key" : "Save key"}</button>
-            {stored && !confirm && <button ref={remove} type="button" className="guest-quiet" disabled={busy}
+            <button type="submit" className="studio-primary" disabled={busy || checking || confirm}>{stored ? "Replace key" : "Save key"}</button>
+            {stored && !confirm && <button ref={remove} type="button" className="guest-quiet" disabled={busy || checking}
               onClick={() => { if (input.current) input.current.value = ""; setConfirm(true); }}>Remove key</button>}
           </div>
         </form>

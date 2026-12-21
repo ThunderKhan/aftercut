@@ -174,3 +174,34 @@ test("an unsaved reference file blocks the New release shortcut until discarded 
   await expect(prompt).toHaveValue("");
   await expect(file).toHaveCount(0);
 });
+
+test("Brief omits extra controls and a new manual draft is not autosaved", async ({ page }) => {
+  await page.goto("/studio");
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  for (const name of ["Write without AI", "Draft recovery", "Enable tab autosave"]) {
+    await expect(page.getByText(name, { exact: true })).toHaveCount(0);
+  }
+  await brief.fill("Fictional moon landing");
+  await page.getByRole("button", { name: "Titles & copy", exact: true }).press("Enter");
+  await expect(page.getByRole("region", { name: "Write your release copy" })).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await page.reload();
+  await expect(brief).toHaveValue("");
+  expect(await page.evaluate(() => sessionStorage.getItem("aftercut:studio:tab-text:v1"))).toBeNull();
+});
+
+test("editing a new brief leaves a previous tab backup untouched", async ({ page }) => {
+  const key = "aftercut:studio:tab-text:v1";
+  const previous = JSON.stringify({ brief: "Previous session text", topic: "", name: "",
+    manual: { title: "", description: "", hashtags: "", tags: "" }, generated: null });
+  await page.goto("/studio");
+  await page.evaluate(({ key, previous }) => sessionStorage.setItem(key, previous), { key, previous });
+  await page.reload();
+  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
+  await expect(brief).toHaveValue("");
+  await brief.fill("Separate working copy");
+  page.once("dialog", dialog => dialog.accept());
+  await page.reload();
+  await expect(brief).toHaveValue("");
+  expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(previous);
+});

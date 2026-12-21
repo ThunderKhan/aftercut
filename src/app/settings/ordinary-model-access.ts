@@ -120,7 +120,7 @@ async function verifyExactRoute(
 
 // Only deliberate checks contact ordinary Studio endpoints; key material and
 // the private brief never enter this hook. Save status alone never grants access.
-export function useOrdinaryModelAccess(enabled: boolean) {
+export function useOrdinaryModelAccess(enabled: boolean, inventory?: z.infer<typeof metadata>) {
   const [previousEnabled, setPreviousEnabled] = useState(enabled);
   const [snapshot, setSnapshot] = useState(() => beforeCheck(enabled ? "unchecked" : "closed"));
   const [expiredAt, setExpiredAt] = useState(0);
@@ -175,13 +175,13 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     });
   }
 
-  async function checkAccess(trigger: "open" | "retry", onStarted?: () => void) {
+  async function checkAccess(trigger: "open" | "retry", onStarted?: () => void, saved?: z.infer<typeof metadata>) {
     if (!enabled || operation.current || snapshot.access.state === "sign-in") return;
     const started = Date.now();
     // Opening is for the initial discovery only. Expiry or failure does not
     // make ordinary browsing start a new inventory-wide provider check.
     if (trigger === "open" && snapshot.access.state !== "unchecked") return;
-    if (started - lastCheckStarted.current < checkCooldownMs) {
+    if (!saved && started - lastCheckStarted.current < checkCooldownMs) {
       setSnapshot(previous => ({ ...previous, retry: true }));
       return;
     }
@@ -218,13 +218,18 @@ export function useOrdinaryModelAccess(enabled: boolean) {
     setSnapshot(beforeCheck("checking"));
     try {
       onStarted?.();
-      const response = await fetch("/api/studio/provider-keys", { ...network, signal });
-      if (!current()) return;
-      if (!response.ok) {
-        setSnapshot(beforeCheck(authExpired(response.status) ? "sign-in" : "closed"));
-        return;
+      // Settings already holds a form stamp. Another inventory GET would invalidate it.
+      let source: unknown = saved ?? inventory;
+      if (!source) {
+        const response = await fetch("/api/studio/provider-keys", { ...network, signal });
+        if (!current()) return;
+        if (!response.ok) {
+          setSnapshot(beforeCheck(authExpired(response.status) ? "sign-in" : "closed"));
+          return;
+        }
+        source = await response.json();
       }
-      const parsed = metadata.safeParse(await response.json());
+      const parsed = metadata.safeParse(source);
       if (!current()) return;
       if (!parsed.success) {
         setSnapshot(beforeCheck("closed"));

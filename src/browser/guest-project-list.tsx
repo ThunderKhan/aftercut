@@ -6,7 +6,7 @@ import Link from "next/link";
 import styles from "./release-shelf.module.css";
 
 import {
-  deleteGuestProject, GuestProjectError, guestStorageMessage, listReleaseShelf, type ShelfEntry, renameGuestProject,
+  deleteGuestProject, getGuestPreviewArtwork, GuestProjectError, guestStorageMessage, listReleaseShelf, type ShelfEntry, renameGuestProject,
   reviewGuestProjectDeletion, type GuestDeleteReview, type RenameReview,
 } from "@/browser/guest-project-store";
 import { guestFormatLabel, guestTopic, type GuestProject } from "@/services/guest-project";
@@ -232,11 +232,44 @@ function EditProjectDialog({
   );
 }
 
-function format(project: GuestProject) {
+function formatLabel(project: GuestProject) {
   return [guestFormatLabel(project.type), project.language === "hi" ? "Hindi" : "English"].join(" · ");
 }
 
+function LocalThumbnail({ project, artworkId }: { project: GuestProject; artworkId: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let active = true;
+    const target = canvas.current;
+    if (!target) return;
+    async function paint(node: HTMLCanvasElement) {
+      const blob = await getGuestPreviewArtwork(project, artworkId);
+      if (!active) return;
+      const bitmap = await createImageBitmap(blob);
+      try {
+        if (!active) return;
+        const size = Math.min(bitmap.width, bitmap.height);
+        const context = node.getContext("2d");
+        if (!context) return;
+        context.drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, 72, 72);
+        node.hidden = false;
+      } finally { bitmap.close(); }
+    }
+    void paint(target).catch(() => { if (active) target.hidden = true; });
+    return () => {
+      active = false;
+      target.hidden = true;
+      target.getContext("2d")?.clearRect(0, 0, 72, 72);
+    };
+  }, [project, artworkId]);
+  return <canvas hidden width={72} height={72} ref={canvas} />;
+}
+
 export function GuestProjectList() {
+  const [thumbnails, setThumbnails] = useState(false);
+  const [format, setFormat] = useState("");
+  const [approval, setApproval] = useState("");
+  const [order, setOrder] = useState("recent");
   const [query, setQuery] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -288,7 +321,14 @@ export function GuestProjectList() {
 
   const all = outcome.kind === "loaded" ? outcome.projects : [];
   const search = query.trim().normalize("NFC").toLowerCase();
-  const matches = all.filter(({ project }) => project.topic.normalize("NFC").toLowerCase().includes(search));
+  const formats = Array.from(new Set(all.map(({ project }) => guestFormatLabel(project.type))));
+  const matches = all.filter(({ project, publicTitle, next }) =>
+    (!format || format === guestFormatLabel(project.type)) &&
+    (!approval || (approval === "approved") === (next === "Approved")) &&
+    [project.topic, publicTitle ?? ""].some(value => value.normalize("NFC").toLowerCase().includes(search)));
+  if (order === "created") matches.sort((a, b) => b.project.createdAt.localeCompare(a.project.createdAt));
+  if (order === "oldest") matches.reverse();
+  if (order === "name") matches.sort((a, b) => a.project.topic.localeCompare(b.project.topic));
   function manage(kind: Selection["kind"], project: GuestProject, button: HTMLButtonElement) {
     const disclosure = button.closest("details");
     const opener = disclosure?.querySelector("summary") ?? button;
@@ -332,6 +372,21 @@ export function GuestProjectList() {
               <Link className="studio-primary" href="/studio" prefetch={false}>New release</Link>
             </div>
           </div>
+          <div className={styles.filters}>
+            {all.some(({ project }) => project.artwork?.retention === "keep-resized") && <label>
+              <input type="checkbox" checked={thumbnails} onChange={event => setThumbnails(event.target.checked)} /> Show saved artwork here
+            </label>}
+            <select aria-label="Filter by format" value={format} onChange={event => setFormat(event.target.value)}>
+              <option value="">All formats</option>
+              {Array.from(new Set([...formats, format])).filter(Boolean).map(label => <option key={label}>{label}</option>)}
+            </select>
+            <select aria-label="Filter by approval" value={approval} onChange={event => setApproval(event.target.value)}>
+              <option value="">All releases</option><option value="draft">Drafts</option><option value="approved">Approved</option>
+            </select>
+            <select aria-label="Sort releases" value={order} onChange={event => setOrder(event.target.value)}>
+              <option value="created">Newest release</option><option value="recent">Recently edited</option><option value="oldest">Oldest edit</option><option value="name">Name A–Z</option>
+            </select>
+          </div>
           {matches.length ? <ul className={styles.list} role="list" aria-label={search ? "Search results" : "Saved releases"}>
             {matches.map(({ project, next }) => {
               const route = "/studio/project/" + project.id;
@@ -342,6 +397,8 @@ export function GuestProjectList() {
                   <Link className={styles.releaseOpen} href={route + (next === "Approved" ? "?view=review" : "")}
                     aria-labelledby={titleId} aria-describedby={nextId} prefetch={false}>
                     <span className={styles.releaseMark} aria-hidden="true">
+                      {thumbnails && project.artwork?.retention === "keep-resized" &&
+                        <LocalThumbnail key={project.revision} project={project} artworkId={project.artwork.id} />}
                       <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.35"
                         strokeLinecap="round" strokeLinejoin="round">
                         <path d="M5 3.5h6l4 4v9H5z"/><path d="M11 3.5v4h4M7.5 10.5h5m-5 2.5H11"/>
@@ -350,7 +407,7 @@ export function GuestProjectList() {
                     <span className={styles.releaseInfo}>
                       <strong id={titleId} dir="auto">{project.topic}</strong>
                       <span className={styles.releaseMeta}>
-                        <span>{format(project)}</span>
+                        <span>{formatLabel(project)}</span>
                         <time dateTime={project.updatedAt}>Brief updated {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(project.updatedAt))}</time>
                       </span>
                     </span>

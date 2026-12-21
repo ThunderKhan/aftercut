@@ -25,6 +25,7 @@ test("Appearance pauses the same Studio backdrop and cannot override Reduced Mot
 
   const steps = page.getByRole("list", { name: "Release progress" });
   await steps.getByRole("button", { name: "Titles & copy", exact: true }).press("Enter");
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Motion check");
   await steps.getByRole("button", { name: "Review & export", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Review & export", level: 1 })).toBeFocused();
   await expect(page.getByRole("region", { name: "Review and save this draft" }).getByRole("button", { name: "Edit copy", exact: true })).toBeVisible();
@@ -33,6 +34,8 @@ test("Appearance pauses the same Studio backdrop and cannot override Reduced Mot
 
   await pause.press("Space");
   await expect(pause).not.toBeChecked();
+  await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
+  await steps.getByRole("button", { name: "Brief", exact: true }).press("Enter");
   await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
   expect(await canvas.evaluate((node, initial) => node === initial, original)).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });

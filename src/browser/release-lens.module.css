@@ -119,3 +119,12 @@
   background: #161616ee;
   font-size: .75rem;
 }
+
+.lens[data-studio-preview] .controls { justify-content: space-between; gap: .25rem .75rem; }
+.lens[data-studio-preview] .toolbar h4 { display: flex; gap: .55rem; align-items: center; font-size: 1rem; }
+.lens[data-studio-preview] .widths label { min-block-size: 2.25rem; font-size: .78rem; padding-inline: .7rem; }
+.lens[data-studio-preview] .artwork { border-radius: .85rem; }
+.lens[data-studio-preview] .stage[data-width="phone"] { padding: .8rem; border: 1px solid var(--studio-rule); border-radius: 1.25rem; }
+.lens[data-studio-preview] .note { font-size: .76rem; color: var(--muted); }
+.expand { min-block-size: 2.5rem; color: var(--studio-link); font-size: .82rem; font-weight: 580; }
+.expand:hover { text-decoration: underline; }

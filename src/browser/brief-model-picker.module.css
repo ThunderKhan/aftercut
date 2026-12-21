@@ -186,11 +186,10 @@
   .mode input:disabled:not(:checked) + .modeFace, .modeStatus { color: GrayText; }
 }
 
-/* Feedback remains next to the chooser, never in the prompt or model list. */
+.modeFace:has(.soon) { flex-direction: column; gap: .1rem; height: auto; padding-block: .35rem; }
+.soon { font-size: .68rem; line-height: 1.25; text-align: center; white-space: normal; }
 .accessCard {
-  position: fixed;
-  visibility: hidden;
-  z-index: 6;
+  position: relative;
   box-sizing: border-box;
   min-inline-size: 0;
   overflow: auto;

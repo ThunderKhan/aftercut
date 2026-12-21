@@ -126,6 +126,7 @@ test("eligible ordinary Studio checks once at picker open and never sends before
     await generated.getByRole("button", { name: "Review & export", exact: true }).press("Enter");
     await expect(generated.getByRole("button", { name: "Download JSON", exact: true })).toHaveCount(0);
     await generated.getByRole("button", { name: "Approve for export", exact: true }).press("Enter");
+    await generated.locator("summary").filter({ hasText: /^Download$/ }).press("Enter");
     await generated.getByRole("button", { name: "Download JSON", exact: true }).press("Enter");
     await expect.poll(async () => await page.locator("html").getAttribute("data-synthetic-export")).toContain(editedTitle);
     const exported = (await page.locator("html").getAttribute("data-synthetic-export"))!;
@@ -178,8 +179,9 @@ test("ordinary readiness feedback stays outside the picker list and does not ret
   await expect(page.locator("#studio-brief-model-status")).toHaveText("Model access not verified. Wait a few seconds before retrying.");
   const panel = (await picker.boundingBox())!;
   const feedback = (await card.boundingBox())!;
-  expect(feedback.y).toBeGreaterThanOrEqual(panel.y + panel.height - 1);
-  expect(feedback.y + feedback.height).toBeLessThanOrEqual(610);
+  expect(feedback.x).toBeGreaterThanOrEqual(panel.x);
+  expect(feedback.x + feedback.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+  await expect(picker.getByRole("complementary")).toBeAttached();
 
   await choose.press("Escape");
   await expect(card).toHaveCount(0);
@@ -197,7 +199,7 @@ test("ordinary readiness feedback stays outside the picker list and does not ret
   expect(denied).toEqual([]);
 });
 
-test("named approval issues are outside the clean picker and do not block a verified route", async ({ page, context }) => {
+test("named approval issues appear in the picker and do not block a verified route", async ({ page, context }) => {
   test.setTimeout(120_000);
   const { origin, accountStamp, posts, denied } = await mountQuickGeneration(context, undefined, { ordinary: true });
   const google = { provider: "google", model: "gemini-3.8-flash" };
@@ -230,7 +232,7 @@ test("named approval issues are outside the clean picker and do not block a veri
   await expect(picker.getByText(/approval expired|pricing|retry/i).filter({ visible: true }).and(picker.locator(":not(.sr-only)"))).toHaveCount(0);
   const card = page.getByRole("complementary", { name: "Some models are not verified", exact: true });
   await expect(card.getByText("Groq", { exact: true })).toBeVisible();
-  await expect(card.getByText("The route approval expired.", { exact: true })).toBeVisible();
+  await expect(card.getByText("This server uses an expired connection configuration.", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "Retry model check", exact: true })).toHaveCount(0);
   await expect(page.getByText("Synthetic upstream text must not appear.", { exact: true })).toHaveCount(0);
   expect(exactChecks).toEqual([google, groq, openrouter]);
@@ -493,4 +495,31 @@ test("reopening the ordinary picker preserves a typed public topic without reche
   } finally {
     unblock();
   }
+});
+
+test("saving a personal key verifies its model without approval or generation", async ({ page, context }) => {
+  const { origin, accountStamp, readyPayloads, grant, posts, denied } =
+    await mountQuickGeneration(context, undefined, { ordinary: true });
+  let reads = 0;
+  await page.route(origin + "/api/studio/provider-keys", async route => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      reads++;
+      return route.fulfill({ json: { schemaVersion: 1, ok: true, accountStamp,
+        availableProviders: ["groq", "google"],
+        credentials: [{ provider: "google", status: "stored-not-verified", version: 1 }] } });
+    }
+    expect(request.method()).toBe("POST");
+    expect(request.postDataJSON()).toMatchObject({ accountStamp, provider: "groq", expectedVersion: null });
+    return route.fulfill({ json: { schemaVersion: 1, ok: true,
+      credential: { provider: "groq", version: 1, status: "stored-not-verified" } } });
+  });
+  await page.goto(origin + "/settings");
+  await page.getByLabel("API key", { exact: true }).fill("fixture-personal-key-for-tests-only");
+  await page.getByRole("button", { name: "Save key", exact: true }).click();
+  await expect(page.getByText("Model verified", { exact: true })).toBeVisible();
+  expect(readyPayloads).toEqual([{ schemaVersion: 1, accountStamp, selection: grant, version: 1 }]);
+  expect(reads).toBe(1);
+  expect(posts).toEqual([]);
+  expect(denied).toEqual([]);
 });

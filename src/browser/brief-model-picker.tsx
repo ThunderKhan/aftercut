@@ -7,7 +7,7 @@ import { useStudioAccountAccess } from "@/app/studio/studio-profile-menu";
 import { subscribeStudioProviderKeyChanges } from "@/browser/studio-provider-key-changes";
 
 import type { ModelAccess } from "@/app/settings/model-access";
-import type { OrdinaryReadinessIssue } from "@/services/credentials/ordinary-readiness";
+import { describeReadinessIssue } from "@/services/credentials/connection-feedback";
 import type { OrdinaryModelCheckStatus } from "@/app/settings/ordinary-model-access";
 import { providerCatalog, providerSelection, type NamedProviderSelection } from "@/services/generation/provider-catalog";
 import { briefProviderBrandMarks, identityAssets } from "@/services/identity/asset-manifest";
@@ -40,28 +40,6 @@ type Props = {
 export const studioModelAccessCardId = "studio-model-access-card";
 
 const issueProviders = [["groq", "Groq"], ["google", "Gemini"], ["openrouter", "OpenRouter"]] as const;
-const issueCopy = {
-  "approval-required": { text: "This route needs operator approval." },
-  "approval-expired": { text: "The route approval expired." },
-  "approval-invalid": { text: "The route approval does not match this setup." },
-  "key-mismatch": { text: "The saved key does not match the approved key.", settings: true },
-  "key-unavailable": { text: "Could not read the saved key.", settings: true },
-  "catalog-refused": { text: "The provider refused the model check." },
-  "catalog-rate-limited": { text: "The provider rate-limited the model check.", retry: true },
-  "catalog-timeout": { text: "The provider check timed out.", retry: true },
-  "catalog-unavailable": { text: "Could not complete the provider check.", retry: true },
-  "model-not-verified": { text: "The provider did not verify this exact model." },
-  "check-cooldown": { text: "Wait before checking again.", retry: true },
-  "check-timeout": { text: "The model check did not finish.", retry: true },
-  "check-unavailable": { text: "Could not check this saved model.", retry: true },
-  stale: { text: "The key or session changed during the check.", retry: true },
-} satisfies Record<OrdinaryReadinessIssue, { text: string; settings?: true; retry?: true }>;
-
-function describeReadinessIssue(reason: string | undefined): { text: string; settings?: true; retry?: true } | undefined {
-  if (!reason || !Object.hasOwn(issueCopy, reason)) return;
-  return issueCopy[reason as keyof typeof issueCopy];
-}
-
 // This is the baseline catalog, never a list of upstream discovery candidates.
 const groups = providerCatalog.filter(row =>
   row.billing === "review-required" || row.billing === "advertised-free-variant");
@@ -265,12 +243,11 @@ export function BriefModelPicker({
               aria-labelledby="studio-brief-deep-label" aria-describedby="studio-brief-deep-status" />
             <span className={styles.modeFace}>
               <span id="studio-brief-deep-label">Deep</span>
-              <span className="sr-only" id="studio-brief-deep-status">Not available yet</span>
+              <span className={styles.soon} id="studio-brief-deep-status">Not available yet</span>
             </span>
           </label>
         </div>
       </fieldset>
-    </section>
     <aside id={studioModelAccessCardId} className={styles.accessCard} hidden={!showCard}
       aria-labelledby={studioModelAccessCardId + "-title"}>
       <h3 id={studioModelAccessCardId + "-title"} className={legacyCheck ? "sr-only" : undefined}>{cardTitle}</h3>
@@ -291,9 +268,10 @@ export function BriefModelPicker({
             onCheckAccess();
           }}>{legacyCheck ? "Check access" : "Retry"}</button>}
         {showSettings && <Link href="/settings" prefetch={false} className={styles.accessAction}
-          onNavigate={onSettingsNavigate}>Settings</Link>}
+          onNavigate={onSettingsNavigate}>Manage keys</Link>}
       </div>}
     </aside>
+    </section>
     </>
   );
 }
