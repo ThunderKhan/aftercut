@@ -8,6 +8,31 @@ import { X } from "./icons";
 import "./landing-navigation.css";
 
 export function Nav({ publicSignup }: { publicSignup: boolean }) {
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    if (!publicSignup) return;
+    let pending: AbortController | undefined;
+    function refresh() {
+      pending?.abort();
+      pending = new AbortController();
+      const { signal } = pending;
+      fetch("/auth/session-status", { cache: "no-store", signal })
+        .then(response => response.ok ? response.json() : null)
+        .then(status => {
+          if (!signal.aborted) setSignedIn(status?.signedIn === true && status.access === "studio");
+        })
+        .catch(() => { if (!signal.aborted) setSignedIn(false); });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      pending?.abort();
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, [publicSignup]);
+
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
@@ -59,8 +84,8 @@ export function Nav({ publicSignup }: { publicSignup: boolean }) {
           {!publicSignup && <LandingAccessLink href="/login" className="mobile-login">Log in</LandingAccessLink>}
         </nav>
         <div className="top-actions">
-          <LandingAccessLink className="landing-nav-login" href="/login">Log in</LandingAccessLink>
-          {publicSignup
+          {!signedIn && <LandingAccessLink className="landing-nav-login" href="/login">Log in</LandingAccessLink>}
+          {publicSignup && !signedIn
             ? <LandingAccessLink className="btn" href="/signup">Sign up</LandingAccessLink>
             : <Link className="btn" href="/studio" prefetch={false}>Open Studio</Link>}
         </div>

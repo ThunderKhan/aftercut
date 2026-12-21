@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { getPasswordAuth, getPreviewAuth, getPublicGoogleAuth, getRestrictedGoogleAuth, previewOrigin } from "@/server/auth/config";
+import { getStudioGoogleAuth, getPasswordAuth, getPreviewAuth, getPublicGoogleAuth, getRestrictedGoogleAuth, previewOrigin } from "@/server/auth/config";
 
 vi.mock("server-only", () => ({}));
 
@@ -78,4 +78,25 @@ test.each([
   expect(getPreviewAuth()).toBeNull();
   expect(getRestrictedGoogleAuth()).toBeNull();
   expect(getPasswordAuth()).toBeNull();
+});
+
+test("only the production Studio origin can enroll public accounts on Vercel", () => {
+  const origin = "https://tryaftercut.vercel.app";
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("AFTERCUT_AUTH_ORIGIN", origin);
+  vi.stubEnv("AFTERCUT_AUTH_PREVIEW", "public-google-password-v1");
+  vi.stubEnv("AFTERCUT_AUTH_EMAIL", "on");
+  vi.stubEnv("AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT", project);
+  expect(getStudioGoogleAuth()).toMatchObject({ origin, publicPassword: true });
+  expect(getPreviewAuth()).toBeNull();
+  expect(getRestrictedGoogleAuth()).toBeNull();
+  vi.stubEnv("VERCEL_ENV", "preview");
+  expect(getStudioGoogleAuth()).toBeNull();
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("AFTERCUT_AUTH_ORIGIN", origin + ".example.org");
+  expect(getStudioGoogleAuth()).toBeNull();
+  vi.stubEnv("AFTERCUT_AUTH_ORIGIN", origin);
+  vi.stubEnv("AFTERCUT_PUBLIC_GOOGLE_PASSWORD_PROJECT", "");
+  expect(getStudioGoogleAuth()).toBeNull();
 });
