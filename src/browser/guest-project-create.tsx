@@ -631,7 +631,7 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
                     !quickAccess.selections.some(entry => entry.provider === quickSelected.provider && entry.model === quickSelected.model)) return;
                 generateOrNotify();
               }}
-              placeholder={writingForModel ? "Write the public topic to send…" : "Describe your release…"} />
+              placeholder="Describe your release…" />
             <p className={invalidPublicPrompt ? styles.publicGuidance : "sr-only"} id="studio-prompt-guidance">
               {writingForModel ? "One line, up to " + byokTopicLength + " characters. Leave out links and keys." :
                 "Your brief and files stay on this device."}
