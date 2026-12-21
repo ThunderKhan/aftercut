@@ -145,7 +145,11 @@ export function AccountQuickReview({ kit, inline }: { kit: GeneratedKit; inline?
       return;
     }
     clearActionFeedback();
-    requestAnimationFrame(() => heading.current?.focus());
+    const trigger = document.activeElement;
+    requestAnimationFrame(() => {
+      // Approval removes its trigger. Never pull focus out of a newly opened download menu.
+      if (document.activeElement === trigger || document.activeElement === document.body) heading.current?.focus();
+    });
     setReview(current => current.draft.revision === draft.revision
       ? { hadApproval: true, draft: { ...current.draft, approvedRevision: current.draft.revision } }
       : current);
