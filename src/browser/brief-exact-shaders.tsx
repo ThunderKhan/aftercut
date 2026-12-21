@@ -33,11 +33,11 @@ function subscribe(query: string, notify: () => void) {
 const watchMotion = (notify: () => void) => subscribe(motion, notify);
 const watchForced = (notify: () => void) => subscribe(forced, notify);
 
-export function BriefExactBackdrop({ intensity }: { intensity: "idle" | "writing" | "work" }) {
+export function BriefExactBackdrop({ intensity, pending = false }: { intensity: "idle" | "writing" | "work"; pending?: boolean }) {
   const devicePaused = useSyncExternalStore(watchMotion, getMotion, server);
   const userPaused = useStudioBackdropPaused();
-  // Preserve the existing canvas and freeze the simulation once work begins.
-  const paused = devicePaused || userPaused || intensity !== "idle";
+  // Keep the Brief moving while writing; pause during generation or later steps.
+  const paused = devicePaused || userPaused || pending || intensity === "work";
   const forcedColors = useSyncExternalStore(watchForced, getForced, server);
 
   return (

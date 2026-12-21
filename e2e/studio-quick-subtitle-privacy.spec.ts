@@ -55,17 +55,20 @@ test("one prompt keeps private text, subtitles and references out of the explici
   expect(denied).toEqual([]);
 });
 
-test("a JPG stays local without pausing the idle shader or populating the public topic", async ({ page, context }) => {
+test("a private draft and a JPG keep the Brief shader moving without populating the public topic", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const { origin, posts, denied } = await mountQuickGeneration(context);
   await page.goto(origin + "/studio");
+  const privateBrief = "PRIVATE DRAFT CANARY: The sleeper car is locked.";
   const publicTopic = "A film about an evening train.";
   const filename = "private-frame.jpg";
+  const backdrop = page.locator("[data-studio-exact-pewter]");
+  await page.getByRole("textbox", { name: "Release prompt", exact: true }).fill(privateBrief);
+  await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
   await chooseQuickFixtureModel(page);
   const topic = page.getByRole("textbox", { name: "Public topic", exact: true });
   const refs = page.getByRole("region", { name: "Reference files", exact: true });
-  const backdrop = page.locator("[data-studio-exact-pewter]");
   await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
   const jpeg = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -76,9 +79,18 @@ test("a JPG stays local without pausing the idle shader or populating the public
     drawing.fillRect(0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/jpeg").split(",")[1]!;
   });
-  await refs.getByLabel("Reference files", { exact: true }).setInputFiles({
-    name: filename, mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64"),
-  });
+  const dropHandled = await refs.evaluate((section, { filename, jpeg }) => {
+    const bytes = Uint8Array.from(atob(jpeg), byte => byte.charCodeAt(0));
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([bytes], filename, { type: "image/jpeg" }));
+    const init = { bubbles: true, cancelable: true, dataTransfer };
+    const dragover = new DragEvent("dragover", init);
+    const drop = new DragEvent("drop", init);
+    section.dispatchEvent(dragover);
+    section.dispatchEvent(drop);
+    return dragover.defaultPrevented && drop.defaultPrevented;
+  }, { filename, jpeg });
+  expect(dropHandled).toBe(true);
   await expect(refs.getByText(filename, { exact: true })).toBeVisible();
   await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
   await expect(page.getByText("Choose details to add to the public topic", { exact: true })).toHaveCount(0);
@@ -87,11 +99,12 @@ test("a JPG stays local without pausing the idle shader or populating the public
   expect(posts).toEqual([]);
 
   await topic.fill(publicTopic);
-  await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "still");
+  await expect(backdrop).toHaveAttribute("data-studio-exact-pewter", "play");
   await page.getByRole("button", { name: "Send to Groq and generate", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ input: { topic: publicTopic, language: "en" } });
-  for (const privateValue of [filename, jpeg]) {
+  expect((posts[0] as { input: unknown }).input).toEqual({ topic: publicTopic, language: "en" });
+  for (const privateValue of [privateBrief, filename, jpeg]) {
     expect(JSON.stringify(posts)).not.toContain(privateValue);
   }
   expect(denied).toEqual([]);
