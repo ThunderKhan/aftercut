@@ -35,7 +35,7 @@ test("one prompt keeps private text, subtitles and references out of the explici
   await files.setInputFiles({ name: "shareable-note.txt", mimeType: "text/plain", buffer: Buffer.from(note) });
   await expect(refs.getByText("shareable-note.txt", { exact: true })).toBeVisible();
   await expect(topic).toHaveValue(publicTopic);
-  await expect(composer.getByText("Use reference cues (optional)", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Choose details to add to the public topic", { exact: true })).toHaveCount(0);
   expect(posts).toEqual([]);
 
   await send.click();
@@ -55,20 +55,40 @@ test("one prompt keeps private text, subtitles and references out of the explici
   expect(denied).toEqual([]);
 });
 
-test("a reviewed excerpt changes only the editable topic until explicit Send", async ({ page, context }) => {
-  const { origin, posts } = await mountQuickGeneration(context);
+test("a JPG stays in Reference files and does not populate the public topic", async ({ page, context }) => {
+  const { origin, posts, denied } = await mountQuickGeneration(context);
   await page.goto(origin + "/studio");
-  const brief = page.getByRole("textbox", { name: "Release prompt", exact: true });
-  await brief.fill("An evening train\nSecret ending");
+  const privateBrief = "An evening train\nSecret ending";
+  const publicTopic = "A film about an evening train.";
+  const filename = "private-frame.jpg";
+  await page.getByRole("textbox", { name: "Release prompt", exact: true }).fill(privateBrief);
   await chooseQuickFixtureModel(page);
   const topic = page.getByRole("textbox", { name: "Public topic", exact: true });
+  const refs = page.getByRole("region", { name: "Reference files", exact: true });
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 16;
+    const drawing = canvas.getContext("2d")!;
+    drawing.fillStyle = "#214578";
+    drawing.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg").split(",")[1]!;
+  });
+  await refs.getByLabel("Reference files", { exact: true }).setInputFiles({
+    name: filename, mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64"),
+  });
+  await expect(refs.getByText(filename, { exact: true })).toBeVisible();
+  await expect(page.getByText("Choose details to add to the public topic", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add to topic", exact: true, includeHidden: true })).toHaveCount(0);
   await expect(topic).toHaveValue("");
-  await page.getByText("Choose details to add to the public topic", { exact: true }).click();
-  await page.getByRole("button", { name: "Add to topic", exact: true }).click();
-  await expect(topic).toHaveValue("An evening train");
   expect(posts).toEqual([]);
+
+  await topic.fill(publicTopic);
   await page.getByRole("button", { name: "Send to Groq and generate", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
-  expect(posts[0]).toMatchObject({ input: { topic: "An evening train" } });
-  expect(JSON.stringify(posts)).not.toContain("Secret ending");
+  expect(posts[0]).toMatchObject({ input: { topic: publicTopic, language: "en" } });
+  for (const privateValue of [filename, "Secret ending", jpeg]) {
+    expect(JSON.stringify(posts)).not.toContain(privateValue);
+  }
+  expect(denied).toEqual([]);
 });

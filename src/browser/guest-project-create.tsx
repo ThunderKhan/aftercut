@@ -9,7 +9,6 @@ import { useQuickGeneration } from "@/app/studio/generate/use-quick-generation";
 import { StudioFrame } from "@/app/studio/studio-frame";
 import { BriefExactBackdrop, BriefExactOutline } from "@/browser/brief-exact-shaders";
 import { clearLegacyStudioRecovery } from "@/browser/studio-recovery";
-import { appendBriefPublicCue, briefImageColorCue, briefReferenceExcerpt } from "@/services/generation/brief-public-cues";
 import { BriefManualStage } from "@/browser/brief-manual-stage";
 import { BriefModelPicker } from "@/browser/brief-model-picker";
 import {
@@ -404,17 +403,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
   const activeNotice = !quickSelected && modelNotice?.access === quickAccess ? modelNotice.text : "";
   const publicLanguage = requestedOutputLanguage(quickTopic);
   const publicInput = byokPublicInput.safeParse({ topic: quickTopic, language: publicLanguage });
-  const cues = writingForModel ? [
-    { id: "brief", name: "Brief", text: briefReferenceExcerpt(prompt) },
-    ...references.map(item => {
-      const source = item.prepared;
-      if ("artwork" in source) return { id: item.id, name: item.name,
-        text: briefImageColorCue(source.artwork.palette.map(color => color.hex)) };
-      const first = source.spans[0];
-      return { id: item.id, name: item.name, text: first ?
-        briefReferenceExcerpt(source.text.slice(first.start, first.end)) : null };
-    }),
-  ].filter(item => item.text) : [];
   const invalidPublicPrompt = writingForModel && Boolean(quickTopic.trim()) && !publicInput.success;
   const sendDisabled = !ready || preparing || quickPending || quickRefreshingAccess || saving ||
     (writingForModel && (!quickSelected || quickPickerRefreshRequired || !publicInput.success));
@@ -710,25 +698,6 @@ function GuestProjectComposer({ mayCheckAccess, focusOnOpen, startNewRelease, or
           </div>
         </section>
 
-        {writingForModel && cues.length > 0 && <details className={styles.contextTools}>
-          <summary>Choose details to add to the public topic</summary>
-          <p>Review these short excerpts and colors. Adding text only edits the topic. Remove anything private before sending.</p>
-          {cues.map(({ id, name, text }) => {
-            if (!text) return null;
-            const next = quickTopic.trim() ? appendBriefPublicCue(quickTopic, text) : { ok: true as const, topic: text };
-            return <div key={id}>
-              <bdi>{name}</bdi><p dir="auto">{text}</p>
-              <button type="button" disabled={!next.ok || quickPending || quickRefreshingAccess} onClick={() => {
-                if (!next.ok) return;
-                cancelSendIntent();
-                quickSetTopic(next.topic);
-                quickSetProblem("");
-                briefInput.current?.focus();
-              }}>{next.ok ? "Add to topic" : next.reason === "duplicate" ? "Already included" :
-                next.reason === "length" ? "Shorten the topic first" : "Check the topic first"}</button>
-            </div>;
-          })}
-        </details>}
         <section className={styles.attachmentPanel} aria-labelledby="studio-reference-title"
           data-has-reference={references.length ? "true" : undefined}
           onDragOver={event => {
